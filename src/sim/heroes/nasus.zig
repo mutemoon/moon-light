@@ -1,4 +1,3 @@
-//! 内瑟斯 (Nasus) — 沙漠死神，被动吸血、无限叠加汲魂、渐强枯萎、灵魂烈火削甲与死神降临。
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -205,7 +204,6 @@ fn upsertSlowDebuff(b: *comp.Buffs, src: Entity, slow_val: f32, dur: f32) void {
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    // Passive: Soul Eater lifesteal 12% / 18% / 24% by level.
     s.lifesteal += if (h.level >= 13) 0.24 else if (h.level >= 7) 0.18 else 0.12;
 
     if (rActive(h)) {
@@ -382,7 +380,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
 
-    // E Spirit Fire windup ground telegraph.
     if (h.cast.slot == 2 and h.cast.t > def.abilities[2].windup - 1.5 * c.dt) {
         const pos = c.posOf(g, e);
         const to = h.cast.at.sub(pos);
@@ -397,7 +394,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         });
     }
 
-    // Primed Q expiration.
     if (d.u[0] == 1) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
@@ -410,7 +406,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Wither ramping slow & attack speed cripple.
     if (d.f[2] > 0) {
         const tgt = d.ent[1];
         if (g.aliveUnit(tgt) == null) {
@@ -434,7 +429,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Spirit Fire armor shred and DoT magic damage inside zone.
     if (d.f[3] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
@@ -468,7 +462,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Fury of the Sands aura and duration.
     if (d.f[4] > 0) {
         d.f[4] -= c.dt;
         d.f[5] += c.dt;
@@ -524,8 +517,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ---------------------------------------------------------------------- tests
-
 fn setupFoe(g: *Game, at: Vec2) Entity {
     const foe = g.heroes[1][0];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
@@ -564,7 +555,6 @@ test "nasus Q: siphoning strike empowers attack and stacks +3 on minion, +12 on 
     refillMana(g, p);
     const h = g.w.get(p, .hero).?;
 
-    // Low-HP lane minion killed by Q grants +3 stacks.
     const minion = g.spawnMinion(.melee, 1, 1, .{ .x = 6550, .y = 7000 }, false);
     g.w.get(minion, .health).?.hp = 40;
     g.tick();
@@ -575,7 +565,6 @@ test "nasus Q: siphoning strike empowers attack and stacks +3 on minion, +12 on 
     g.command(p, .stop);
     try std.testing.expectEqual(@as(u16, 3), c.dynConst(h).perm_u);
 
-    // Low-HP enemy hero killed by Q grants +12 stacks.
     const foe = setupFoe(g, .{ .x = 6550, .y = 7000 });
     g.w.get(foe, .health).?.hp = 60;
     h.cd[0] = 0;
@@ -676,7 +665,6 @@ test "nasus R: fury grants HP, resistances, size, aura damage, and halves Q CD" 
     }
     try std.testing.expect(saw_r_field);
 
-    // Q cooldown is halved during R.
     refillMana(g, p);
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
     g.command(p, .{ .attack = foe });

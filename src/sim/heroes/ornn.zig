@@ -1,4 +1,3 @@
-//! Ornn (奥恩) — kit definition, mechanics, AI combo, and tests.
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -848,7 +847,6 @@ test "ornn passive living forge amplifies bonus tank stats and upgrades legendar
     c.runSim(g, 0.15);
 
     const st = g.w.get(p, .stats).?.*;
-    // Sunfire (+450 HP, +50 Armor) + Masterwork (+250 HP, +15 Armor) + 14% Living Forge bonus.
     try std.testing.expect(st.hp > base_st.hp + 450.0 + 250.0 + 50.0);
     try std.testing.expect(st.armor > base_st.armor + 50.0 + 15.0 + 5.0);
     try std.testing.expect(st.mr > base_st.mr + 15.0);
@@ -944,7 +942,6 @@ test "ornn W applies brittle mark and basic attack shatters brittle" {
     c.runSim(g, 0.9);
     g.command(p, .{ .stop = {} });
 
-    // Brittle shatter deals 18% max HP magic damage + knockup.
     try std.testing.expect(!hasBrittle(h, foe));
     try std.testing.expect(!hasBrittleBuff(g.w.get(foe, .buffs).?, p));
     try std.testing.expect(fhp.hp < hp_before_aa - 150.0);

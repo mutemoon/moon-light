@@ -1,4 +1,3 @@
-//! Signature hero mechanics registry and dispatch (`kit_api.VTable`). Spec: docs/heroes.md.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -58,7 +57,6 @@ pub const DynState = struct {
     perm_u: u16 = 0,
 };
 
-/// Per-hero signature state, embedded in comp.Hero.
 pub const State = struct {
     cracks: f32 = 0,
     shell: f32 = 0,

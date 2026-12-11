@@ -1,4 +1,3 @@
-//! Brush contact sheet: `zig build look -- brush`.
 const std = @import("std");
 const look = @import("look.zig");
 const App = @import("app.zig").App;
@@ -8,7 +7,6 @@ const sandbox = look.sandbox;
 const warm = look.warm;
 const u = look.u;
 
-/// Brush thins to glass around our own hero and closes again behind; an enemy inside leaves it whole.
 pub fn brushSheet(a: *App, topic: []const u8) !void {
     const T = @import("sim/map.zig").terrain;
     const um = @import("sim/map.zig").unit_per_m;
@@ -16,7 +14,6 @@ pub fn brushSheet(a: *App, topic: []const u8) !void {
     a.hide_ui = true;
     try sandbox(a, .warden);
     const g = a.g;
-    // The largest patch on our half, and the cell of it nearest its middle.
     var cnt: [256]u32 = @splat(0);
     var sum: [256]Vec2 = @splat(.{ .x = 0, .y = 0 });
     var y: f32 = 0.5;

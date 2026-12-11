@@ -1,5 +1,3 @@
-//! One match on the server: seats, connections, commands in, snapshots out. No sockets and no clock of its own,
-//! so tests and the soak drive it with virtual time. One thread owns it.
 const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
@@ -14,31 +12,22 @@ pub const Out = struct {
     send: *const fn (ctx: *anyopaque, to: Addr, bytes: []const u8) void,
 };
 
-/// A host's own hand on a room: nothing starts until they say so, with the bots they chose. Shared with their screen.
 pub const Gate = struct {
     bots: std.atomic.Value(u16) = .init(0),
     begin: std.atomic.Value(bool) = .init(false),
-    /// Seats with a person, and whether the match is on. Written by the room.
     taken: std.atomic.Value(u16) = .init(0),
     started: std.atomic.Value(bool) = .init(false),
 };
 
 pub const Config = struct {
     key: wire.Key,
-    /// Set for a match the control plane arranged: it is played once and reported.
     match: wire.Id = wire.no_id,
-    /// Seats without a hero, by bit.
     empty: u10 = 0,
-    /// Start without the missing once this many seconds have passed and somebody is here; 0 = wait forever.
     patience: f64 = 0,
     gate: ?*Gate = null,
-    /// Humans to wait for before the clock starts.
     wait_for: u4 = 2,
-    /// Seconds after the last packet before a bot takes over.
     takeover: f32 = 8,
-    /// Seconds without any human before the room resets and waits again.
     abandon: f32 = 60,
-    /// Seconds the result stays up before the next match begins; 0 = never.
     rematch: f32 = 25,
 };
 
@@ -56,7 +45,6 @@ const Link = struct {
 const SeatState = struct {
     ident: wire.Id = wire.no_id,
     live: ?Link = null,
-    /// A newer handshake, promoted by the first packet sealed with its keys.
     pending: ?Link = null,
     last_heard: f64 = -1e9,
     here: bool = false,
@@ -66,7 +54,6 @@ const SeatState = struct {
     tokens: f32 = 60,
 };
 
-/// `Globals.waiting_for` while only the host's word is missing.
 pub const waiting_for_host = 15;
 pub const Stats = struct { sent_bytes: u64 = 0, packets: u64 = 0, snapshots: u64 = 0, full: u64 = 0, commands: u64 = 0, forged: u64 = 0, limited: u64 = 0, max_snapshot: u32 = 0, oversize: u64 = 0, dropped_events: u64 = 0 };
 
@@ -130,7 +117,6 @@ pub const Host = struct {
     fn vacant(h: *const Host, seat: usize) bool {
         return h.cfg.empty >> @intCast(seat) & 1 != 0;
     }
-    /// Bots sit in every seat that is not empty; a present human only silences one.
     pub fn control(h: *Host, seat: rep.Seat, human: bool) void {
         h.seat[seat].here = human;
         if (h.vacant(seat)) return;
@@ -142,8 +128,6 @@ pub const Host = struct {
         for (h.seat) |s| n += @intFromBool(s.here);
         return n;
     }
-
-    // -------------------------------------------------------------- packets
 
     pub fn receive(h: *Host, from: Addr, pkt: []const u8, now: f64, now_ms: u64, out: Out) void {
         if (pkt.len == 0) return;
@@ -158,7 +142,6 @@ pub const Host = struct {
         var buf: [wire.mtu]u8 = undefined;
         var rnd: [12]u8 = undefined;
         h.rng.bytes(&rnd);
-        // Nothing is ever sent to somebody who does not hold a valid grant.
         const c = wire.openConnect(pkt, h.cfg.key) catch {
             h.stats.forged += 1;
             return;
@@ -167,7 +150,6 @@ pub const Host = struct {
         if (!c.same_version) return h.emit(out, from, wire.sealAccept(&buf, c.grant.key, c.crand, null, rnd));
         const seat = h.assign(c.grant) orelse return;
         const s = &h.seat[seat];
-        // A repeated request repeats the answer. An old one of ours must not reset a working link.
         var link = blk: {
             if (s.pending) |p| if (std.mem.eql(u8, &p.crand, &c.crand)) break :blk p;
             if (s.live) |l| if (std.mem.eql(u8, &l.crand, &c.crand)) break :blk l;
@@ -203,7 +185,6 @@ pub const Host = struct {
             h.seat[grant.seat].ident = grant.ident;
             return grant.seat;
         }
-        // Any seat: fill the sides evenly.
         for (0..rep.seats) |k| {
             const i = (k % 2) * game.team_size + k / 2;
             if (!idle(h.seat[i].ident) or h.vacant(i)) continue;
@@ -225,7 +206,7 @@ pub const Host = struct {
                     return;
                 };
                 if (!l.window.fresh(o.seq)) return;
-                l.addr = from; // authenticated, so a roaming client just keeps going
+                l.addr = from;
                 if (slot == &s.pending) {
                     s.live = s.pending;
                     s.pending = null;
@@ -252,7 +233,7 @@ pub const Host = struct {
         for (0..head.count) |k| {
             var cmd = try codec.decode(&r, game.Command);
             const seq = head.first +% @as(u16, @intCast(k));
-            if (seq != s.next_cmd) continue; // already done
+            if (seq != s.next_cmd) continue;
             s.next_cmd +%= 1;
             if (head.match != h.match or !h.started) continue;
             if (s.tokens < 1) {
@@ -270,15 +251,11 @@ pub const Host = struct {
         }
     }
 
-    // ----------------------------------------------------------------- time
-
-    /// One 30 Hz step: simulate, capture, send.
     pub fn step(h: *Host, now: f64, out: Out) !void {
         if (h.humans() > 0) h.last_human = now;
         const abandoned = h.cfg.rematch > 0 and h.started and now - h.last_human > h.cfg.abandon;
         if (abandoned or (h.over > 0 and now >= h.over)) {
             h.started = !abandoned;
-            // Seats are kept for people who are here, or may still be reconnecting.
             for (&h.seat) |*s| if (!s.here) {
                 s.* = .{};
             };
@@ -291,7 +268,6 @@ pub const Host = struct {
         for (&h.seat, 0..) |*s, i| {
             s.tokens = @min(60, s.tokens + 30 * game.dt);
             if (s.here and now - s.last_heard > h.cfg.takeover) h.control(@intCast(i), false);
-            // Before the start an absent player frees the seat for somebody else.
             if (!h.started and !s.here and !idle(s.ident) and now - s.last_heard > h.cfg.takeover) s.* = .{};
         }
         if (h.born == 0) h.born = now;
@@ -324,10 +300,9 @@ pub const Host = struct {
         for (&h.seat, 0..) |*s, i| if (s.live != null and s.here) h.snapshot(s, @intCast(i), f, out);
     }
 
-    /// An arranged match that has run its course and may be reported and dropped.
     pub fn finished(h: *const Host, now: f64) bool {
         if (idle(h.cfg.match)) return false;
-        if (h.ended > 0) return now - h.ended > 8; // leave the result on screen a moment
+        if (h.ended > 0) return now - h.ended > 8;
         return h.born > 0 and now - @max(h.born, h.last_human) > h.cfg.abandon;
     }
 
@@ -339,7 +314,6 @@ pub const Host = struct {
         const held = s.ack != 0 and h.tick - s.ack < rep.ring;
         const base = if (held) h.frame(s.ack) else h.empty;
         var between: [rep.ring]*const rep.Frame = undefined;
-        // Without a baseline only the newest tick's events go along.
         const from = if (held) s.ack + 1 else h.tick;
         const n = h.tick + 1 - from;
         for (0..n) |k| between[k] = h.frame(from + @as(u32, @intCast(k)));

@@ -1,10 +1,7 @@
-//! Shared procedural animation library: 15 combat/locomotion `rig.Set` archetypes,
-//! 35 signature skill cast `rig.Clip`s, and 8 sustained channel hold `rig.Pose`s.
 const rig = @import("rig.zig");
 const Clip = rig.Clip;
 const Pose = rig.Pose;
 
-// Shared reusable death & fidget clips
 const death_collapse: Clip = .{ .hit = 0.35, .keys = &.{
     .{ .t = 0.0, .p = .{} },
     .{ .t = 0.25, .e = .out, .p = .{ .hip = .{ -0.06, -0.18, 0 }, .spine = .{ 0.25, 0, 0 }, .chest = .{ 0.30, 0, 0 }, .head = .{ -0.25, 0, 0 }, .hand_r = .{ 0.10, -0.35, 0.25 }, .hand_l = .{ 0.08, -0.35, -0.25 } } },
@@ -16,8 +13,6 @@ const fidget_idle: Clip = .{ .hit = 0.5, .keys = &.{
     .{ .t = 0.6, .e = .io, .p = .{ .chest = .{ -0.02, 0, 0.12 }, .head = .{ -0.05, 0.04, 0.14 }, .hand_r = .{ 0.26, -0.20, 0.16 } } },
     .{ .t = 1.2, .e = .io, .p = .{} },
 } };
-
-// ============================== 35 SIGNATURE CAST CLIPS ==============================
 
 pub const slash_wind: Clip = .{ .hit = 0.26, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.0, .p = .{} },
@@ -271,8 +266,6 @@ pub const self_flourish: Clip = .{ .hit = 0.22, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.56, .e = .io, .p = .{} },
 } };
 
-// ============================== 8 SUSTAINED CHANNEL POSES ==============================
-
 pub const chan_beam: Pose = .{ .hip = .{ -0.04, -0.08, 0 }, .spine = .{ -0.12, 0, 0 }, .chest = .{ -0.12, 0, 0 }, .hand_r = .{ 0.46, -0.02, 0.08 }, .hand_l = .{ 0.46, -0.02, -0.08 }, .weapon = .{ -1.52, 0, 0 }, .fx = .{ 1.5, 0.7, 0 } };
 pub const chan_whirl: Pose = .{ .hip = .{ 0, -0.08, 0 }, .chest = .{ -0.08, 0, 0.40 }, .hand_r = .{ 0.38, -0.10, 0.28 }, .hand_l = .{ 0.38, -0.10, -0.28 }, .weapon = .{ -1.55, 0, 0.2 }, .fx = .{ 1.4, 0.6, 0 } };
 pub const chan_bow_draw: Pose = .{ .hip_r = .{ 0, 0, -0.35 }, .chest = .{ 0.04, 0, -0.45 }, .head = .{ 0, 0, 0.45 }, .hand_l = .{ 0.52, -0.02, -0.08 }, .hand_r = .{ 0.0, 0.02, 0.24 }, .fx = .{ 1.1, 0.4, 0 } };
@@ -281,8 +274,6 @@ pub const chan_shield_brace: Pose = .{ .hip = .{ -0.04, -0.14, 0 }, .chest = .{ 
 pub const chan_gun_barrage: Pose = .{ .hip = .{ -0.04, -0.08, 0 }, .chest = .{ 0.04, 0, 0 }, .hand_r = .{ 0.44, -0.06, 0.12 }, .hand_l = .{ 0.44, -0.06, -0.12 }, .weapon = .{ -1.48, 0, 0 }, .shield = .{ -1.48, 0, 0 }, .fx = .{ 1.3, 0.5, 0 } };
 pub const chan_sky_cast: Pose = .{ .hip = .{ 0, 0.04, 0 }, .spine = .{ 0.14, 0, 0 }, .chest = .{ 0.18, 0, 0 }, .head = .{ -0.24, 0, 0 }, .hand_r = .{ 0.24, 0.36, 0.18 }, .hand_l = .{ 0.24, 0.36, -0.18 }, .weapon = .{ 0, 0, 0 }, .fx = .{ 1.4, 0.7, 0 } };
 pub const chan_tether: Pose = .{ .chest = .{ -0.10, 0, 0.18 }, .hand_r = .{ 0.48, -0.06, 0.08 }, .hand_l = .{ 0.34, -0.16, -0.14 }, .weapon = .{ -1.32, 0, 0 }, .fx = .{ 1.2, 0.5, 0 } };
-
-// ============================== 15 LOCOMOTION / COMBAT SETS ==============================
 
 const swing_a: Clip = .{ .hit = 0.26, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.0, .p = .{} },

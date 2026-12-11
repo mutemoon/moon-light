@@ -1,4 +1,3 @@
-//! Shared headless Vulkan offscreen context (instance, device, LDR target, readback) for look-ui and look-vfx.
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
@@ -16,6 +15,7 @@ pub const Offscreen = struct {
     inst: c.VkInstance,
     phys: c.VkPhysicalDevice,
     mp: c.VkPhysicalDeviceMemoryProperties,
+    max_aniso: f32,
     qf: u32,
     dev: c.VkDevice,
     queue: c.VkQueue,
@@ -68,10 +68,16 @@ pub const Offscreen = struct {
         if (phys == null) return error.NoSuitableGpu;
         var mp: c.VkPhysicalDeviceMemoryProperties = undefined;
         c.vkGetPhysicalDeviceMemoryProperties(phys, &mp);
+        var pfeats: c.VkPhysicalDeviceFeatures = undefined;
+        c.vkGetPhysicalDeviceFeatures(phys, &pfeats);
+        var pprops: c.VkPhysicalDeviceProperties = undefined;
+        c.vkGetPhysicalDeviceProperties(phys, &pprops);
+        const max_aniso: f32 = if (pfeats.samplerAnisotropy != 0) @min(pprops.limits.maxSamplerAnisotropy, 16.0) else 1.0;
 
         const prio: f32 = 1;
         const qci: c.VkDeviceQueueCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = qf, .queueCount = 1, .pQueuePriorities = &prio };
         var f13: c.VkPhysicalDeviceVulkan13Features = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1, .synchronization2 = 1 };
+        const en_feats: c.VkPhysicalDeviceFeatures = .{ .samplerAnisotropy = pfeats.samplerAnisotropy };
         const portability = hasDeviceExt(phys, "VK_KHR_portability_subset");
         var psub: c.VkPhysicalDevicePortabilitySubsetFeaturesKHR = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR, .mutableComparisonSamplers = 1 };
         if (portability) f13.pNext = &psub;
@@ -84,6 +90,7 @@ pub const Offscreen = struct {
             .pQueueCreateInfos = &qci,
             .enabledExtensionCount = if (portability) 1 else 0,
             .ppEnabledExtensionNames = &dext,
+            .pEnabledFeatures = &en_feats,
         }, null, &dev));
         errdefer c.vkDestroyDevice(dev, null);
         var queue: c.VkQueue = undefined;
@@ -101,7 +108,7 @@ pub const Offscreen = struct {
         const target = try vk.createImage(dev, mp, w, h, format, c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
         errdefer vk.destroyImage(dev, target);
         const readback = try vk.createBuffer(dev, mp, @as(usize, w) * h * 4, c.VK_BUFFER_USAGE_TRANSFER_DST_BIT);
-        return .{ .inst = inst, .phys = phys, .mp = mp, .qf = qf, .dev = dev, .queue = queue, .cpool = cpool, .cmd = cmd, .fence = fence, .target = target, .readback = readback, .w = w, .h = h };
+        return .{ .inst = inst, .phys = phys, .mp = mp, .max_aniso = max_aniso, .qf = qf, .dev = dev, .queue = queue, .cpool = cpool, .cmd = cmd, .fence = fence, .target = target, .readback = readback, .w = w, .h = h };
     }
 
     pub fn deinit(o: *Offscreen) void {

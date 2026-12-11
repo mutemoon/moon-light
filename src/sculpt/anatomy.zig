@@ -1,5 +1,3 @@
-//! Shared sculpting kit: part/material types, body masses, the mask, cape. One file per hero imports this.
-//! Authored in bind pose on the right side (+z); `mirror` adds the left.
 pub const std = @import("std");
 pub const s = @import("sdf.zig");
 pub const sk = @import("../skeleton.zig");
@@ -21,7 +19,6 @@ pub const pi = std.math.pi;
 
 pub const Link = struct { b: B, y: f32 = 99 };
 pub const Part = struct {
-    /// Bone for the mirrored copy when it is not a hero limb.
     mbone: ?u8 = null,
     name: []const u8,
     f: *const fn (V) S,
@@ -33,7 +30,6 @@ pub const Part = struct {
     fixed_blend: f32 = 0,
     mirror: bool = false,
     loose: bool = false,
-    /// Leaf blades laid over the sculpted body.
     leaves: []const @import("foliage.zig").Spray = &.{},
 };
 
@@ -46,7 +42,6 @@ pub fn c(x: M) u8 {
 pub fn sat(x: f32) f32 {
     return s.clamp(x, 0, 1);
 }
-/// Band region lo < y < hi.
 pub fn yb(p: V, lo: f32, hi: f32) f32 {
     return @max(lo - p.y, p.y - hi);
 }
@@ -54,11 +49,8 @@ pub fn radial(p: V, cx: f32, cz: f32) f32 {
     return @sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz));
 }
 
-// ------------------------------------------------------------------ anatomy
-
 pub const Body = struct { sz: f32, hz: f32, bulk: f32 };
 
-/// Fist closed around a grip running along x.
 pub fn hand(b: Body, p: V) f32 {
     const z = b.sz;
     const k: f32 = 1.12 * b.bulk / 1.12;
@@ -76,7 +68,6 @@ pub fn hand(b: Body, p: V) f32 {
     return d * k;
 }
 pub const Face = struct { male: bool, glow: M, mark: enum { none, seam } };
-/// Every character wears a glazed mask: no flesh, no uncanny faces. The glow in the eyes is the soul.
 pub fn mask(fc: Face, p: V) S {
     const q = s.mirrorZ(p);
     var d = ell(p, v(-0.012, 1.875, 0), v(0.126, 0.140, 0.106));
@@ -85,19 +76,18 @@ pub fn mask(fc: Face, p: V) S {
     } else {
         d = smin(d, ell(p, v(0.055, 1.785, 0), v(0.052, 0.052, 0.042)), 0.07);
     }
-    d = smin(d, cap(p, v(0.112, 1.910, 0), v(0.136, 1.832, 0), 0.006, 0.012), 0.022); // nose ridge
+    d = smin(d, cap(p, v(0.112, 1.910, 0), v(0.136, 1.832, 0), 0.006, 0.012), 0.022);
     const ty: f32 = if (fc.male) -0.10 else 0.16;
-    d = smin(d, cap(q, v(0.112, 1.893, 0.014), v(0.080, 1.897 + ty * 0.07, 0.080), 0.012, 0.005), 0.016); // brow
-    // Eye: a tapering slit that follows the brow
+    d = smin(d, cap(q, v(0.112, 1.893, 0.014), v(0.080, 1.897 + ty * 0.07, 0.080), 0.012, 0.005), 0.016);
     const z = q.z - 0.044;
     const slit = @abs(p.y - (1.866 + ty * z)) - 0.0085 * @max(0, 1 - z * z / 0.00085);
     const eye = p.x > 0.03 and @abs(z) < 0.029;
     if (eye) d += 0.010 * s.smooth(0.004, -0.004, slit);
     var r = m(d, c(.porcelain));
     if (eye and slit < 0.004) r.m = if (slit < -0.0005) c(fc.glow) else c(.lacquer);
-    if (p.x > 0.06 and @abs(p.y - 1.792 + 12 * q.z * q.z) < 0.0032 and q.z < 0.017) r.m = c(.lacquer); // mouth line
+    if (p.x > 0.06 and @abs(p.y - 1.792 + 12 * q.z * q.z) < 0.0032 and q.z < 0.017) r.m = c(.lacquer);
     switch (fc.mark) {
-        .seam => { // a gold-mended break running across the brow
+        .seam => {
             const zz = p.z + 0.030 + 0.012 * @sin(p.y * 90) + (p.y - 1.87) * 0.35;
             if (p.x > 0.0 and @abs(zz) < 0.0042 and p.y > 1.80) r = m(d - 0.003, c(.gold));
         },
@@ -109,7 +99,6 @@ pub fn capeShape(p: V, w0: f32, w1: f32, y0: f32, y1: f32, x0: f32) S {
     const t = sat((y0 - p.y) / (y0 - y1));
     const half = w0 + (w1 - w0) * t;
     const a = p.z / @max(half, 0.05);
-    // Wraps forward at the sides; folds deepen toward the hem
     const fold = @sin(p.z * 26 + @sin(p.y * 4) * 0.8) * 0.030 * t + @sin(p.z * 61 + 1) * 0.008 * t;
     const x = x0 - 0.10 * t + 0.10 * a * a * (1 - t * 0.5) + fold;
     const rag = 0.030 * @sin(p.z * 37) + 0.022 * @sin(p.z * 83 + 2);

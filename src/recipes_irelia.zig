@@ -1,4 +1,3 @@
-//! 翎 (Plume): 双刃 3D 瓷带、瓷鸣叠层瓷光、掠瓷突进、敛屏瓷盾蓄放、双引钉针与丝线眩晕、裂印标、千片瓷阵。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -55,6 +54,24 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     }
 }
 
+fn pinPlant(v: *Vfx, p: Vec2) void {
+    v.splinter(at(p, 1.8), .init(0, -1, 0), 1.6, 0.10, k3(moon, 1.5), 0.16, .cut);
+    v.mark(.{ .p = p, .r = 0.85, .ry = 0.85, .dur = 0.55, .col = hue, .a = 0.85, .kind = .vital, .seed = -4.0, .add = 1 });
+    v.stamp(p, 0.9, 0.9, v.rnd() * 6, tx(T, .mark, .{}), 1.0, hue, 0.85, 0.05);
+    v.stamp(p, 1.0, 1.0, v.rnd() * 6, tx(T, .mark_crack, .{}), 1.2, m3(hue, moon, 0.3), 0.7, 0);
+    v.flash(at(p, 0.9), 0.9, m3(moon, hue, 0.55), 0.18);
+    v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.1, .drag = 2.5, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.5), .col2 = moon });
+}
+
+fn drawPin(v: *Vfx, b: Builder, ep: Vec2, rad: f32, pulse: f32) void {
+    const r = @max(0.68, rad * 0.78);
+    b.ring(ep, r, 0.085, hue, 0.86);
+    b.ring(ep, r * 1.08, 0.04, m3(hue, moon, 0.4), 0.42 + 0.28 * pulse);
+    v.line(b, at(ep, 0.10), at(ep, 1.55), 0.046, moon, 0.92);
+    v.line(b, at(ep, 0.18), at(ep, 1.45), 0.086, hue, 0.42 + 0.28 * pulse);
+    v.part1(at(ep, 1.55), 0.24 + 0.06 * pulse, k3(hue, 1.4));
+}
+
 pub fn area(v: *Vfx, e: anytype) void {
     _ = v;
     _ = e;
@@ -89,24 +106,33 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         },
         .irelia_e => {
             if (k.seg == 0) {
-                v.splinter(at(p, 1.8), .init(0, -1, 0), 1.6, 0.10, k3(moon, 1.5), 0.16, .cut);
-                v.mark(.{ .p = p, .r = 0.85, .ry = 0.85, .dur = 0.55, .col = hue, .a = 0.85, .kind = .vital, .seed = -4.0, .add = 1 });
-                v.stamp(p, 0.9, 0.9, v.rnd() * 6, tx(T, .mark, .{}), 1.0, hue, 0.85, 0.05);
-                v.stamp(p, 1.0, 1.0, v.rnd() * 6, tx(T, .mark_crack, .{}), 1.2, m3(hue, moon, 0.3), 0.7, 0);
-                v.flash(at(p, 0.9), 0.9, m3(moon, hue, 0.55), 0.18);
-                v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.1, .drag = 2.5, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.5), .col2 = moon });
-            } else if (d.len() > 0.05) {
+                pinPlant(v, p);
+            } else if (k.seg == 1) {
+                pinPlant(v, p);
+                if (d.len() > 0.05) {
+                    v.flash(at(p.lerp(to, 0.5), 0.9), 0.75, k3(hue, 1.15), 0.14);
+                }
+            } else {
                 v.anims.get(k.src).play(&clips.e2);
-                const ang = d.angle();
-                v.splinter(at(p, 1.0), dir3(ang), d.len(), 0.20, k3(hue, 1.6), 0.28, .cut);
-                v.splinter(at(p, 1.0), dir3(ang), d.len(), 0.09, k3(moon, 1.6), 0.24, .cut);
-                v.mark(.{ .p = p.lerp(to, 0.5), .r = d.len() * 0.5, .ry = 0.45, .dur = 0.35, .col = hue, .a = 0.72, .kind = .trail, .rot = ang, .add = 1 });
-                v.flash(at(p.lerp(to, 0.5), 1.0), 1.3, m3(moon, hue, 0.55), 0.20);
-                v.stamp(p.lerp(to, 0.5), d.len() * 0.5, 0.4, ang, tx(T, .link, .{}), 0.45, k3(hue, 1.05), 1.0, 0);
-                v.sprite(at(p.lerp(to, 0.5), 1.0), tx(T, .link_glow, .{ .erode = 0.5 }), 0.6, 1.8, 0.24, k3(hue, 1.15), 1, 0.3);
-                v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
-                v.emit(.{ .kind = .star, .n = 6, .p = at(to, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
-                v.bump(p.lerp(to, 0.5), 0.22);
+                if (d.len() > 0.05) {
+                    const ang = d.angle();
+                    const mid = p.lerp(to, 0.5);
+                    v.splinter(at(p, 1.0), dir3(ang), d.len(), 0.22, k3(hue, 1.65), 0.28, .cut);
+                    v.splinter(at(to, 1.0), dir3(ang + pi), d.len(), 0.12, k3(moon, 1.65), 0.24, .cut);
+                    v.mark(.{ .p = mid, .r = d.len() * 0.5, .ry = 0.45, .dur = 0.35, .col = hue, .a = 0.78, .kind = .trail, .rot = ang, .add = 1 });
+                    v.flash(at(mid, 1.0), 1.4, m3(moon, hue, 0.55), 0.22);
+                    v.stamp(mid, d.len() * 0.5, 0.42, ang, tx(T, .link, .{}), 0.48, k3(hue, 1.15), 1.0, 0);
+                    v.sprite(at(mid, 1.0), tx(T, .link_glow, .{ .erode = 0.5 }), 0.7, 2.0, 0.26, k3(hue, 1.25), 1, 0.35);
+                    v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
+                    v.emit(.{ .kind = .star, .n = 6, .p = at(to, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
+                    v.light(at(mid, 1.2), k3(hue, 2.0), d.len() * 0.5 + 2.5, 0.26);
+                    v.bump(mid, 0.24);
+                } else {
+                    v.flash(at(p, 1.0), 1.2, m3(moon, hue, 0.55), 0.22);
+                    v.sprite(at(p, 1.0), tx(T, .link_glow, .{ .erode = 0.5 }), 0.6, 1.7, 0.24, k3(hue, 1.2), 1, 0.3);
+                    v.emit(.{ .kind = .star, .n = 8, .p = at(p, 1.0), .jitter = 0.3, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
+                    v.bump(p, 0.20);
+                }
             }
         },
         .irelia_cage => {
@@ -132,7 +158,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const def = data.hero(h.kind);
     const o_opt = st.out;
 
-    // Dual 3D weapon ribbons (right + left feather daggers).
     if (st.clip) |c| {
         const right_on = c == &clips.attack_a or c == &clips.q or c == &clips.w_rel or c == &clips.e or c == &clips.e2 or c == &clips.r;
         const left_on = c == &clips.attack_b or c == &clips.q or c == &clips.w_rel or c == &clips.e or c == &clips.e2 or c == &clips.r;
@@ -148,7 +173,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (st.nt_l >= 3) v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 18)], 0.26, 0.20, m3(hue, moon, 0.45), 1.1);
     }
 
-    // Passive 瓷鸣 (1..4 stacks): glowing twin dagger edges + full-stack gold petal shimmer.
     if (pk.stacks > 0) {
         const sc = if (pk.stacks >= 4) m3(hue, gold, 0.35) else hue;
         const sf = @as(f32, @floatFromInt(pk.stacks)) / 4.0;
@@ -161,7 +185,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // W 敛屏 charge: team-colored forward sweep strip + rotating porcelain shield.
     if (pk.w_t > 0) {
         const f = std.math.clamp(1 - pk.w_t / data.irelia.w_max_hold, 0, 1);
         const wr = mm(def.abilities[1].range);
@@ -171,15 +194,37 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p, 1.45, 1.45, hue, 0.45, .dial, v.time * 2.5, 1, 0.07, 1, 0, 1);
     }
 
-    // E1 ground porcelain pin.
+    const e_rad = mm(def.abilities[2].radius);
     if (pk.e1_t > 0) {
-        const ep = wm(pk.e1_p);
-        b.ring(ep, 0.65, 0.08, hue, 0.85);
-        v.line(b, at(ep, 0.1), at(ep, 1.5), 0.04, moon, 0.88);
-        v.part1(at(ep, 1.5), 0.24, k3(hue, 1.4));
+        drawPin(v, b, wm(pk.e1_p), e_rad, 0.35 + 0.25 * @sin(v.time * 7.0));
+    }
+    if (pk.e_snap_t > 0) {
+        const prog = std.math.clamp(1.0 - pk.e_snap_t / data.irelia.e_snap_delay, 0.0, 1.0);
+        const p1 = wm(pk.e1_p);
+        const p2 = wm(pk.e2_p);
+        drawPin(v, b, p1, e_rad, 0.5 + 0.5 * prog);
+        drawPin(v, b, p2, e_rad, 0.5 + 0.5 * prog);
+        const seg = p2.sub(p1);
+        const len = seg.len();
+        if (len > 0.05) {
+            const ang = seg.angle();
+            const mid = p1.lerp(p2, 0.5);
+            b.decalX(mid, len * 0.5, e_rad, style.ink, 0.45 + 0.20 * prog, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.decalX(mid, len * 0.5, e_rad * (0.90 - 0.32 * prog), tc, 0.22 + 0.26 * prog, .strip, ang, 0, 0.06, 1, 0, 0);
+            b.decalX(mid, len * 0.56, e_rad * 1.15, m3(hue, moon, 0.35 + 0.45 * prog), 0.72 + 0.24 * prog, .trapezoid, ang, 1.0, 0.06, 1, prog, 0);
+            v.line(b, at(p1, 0.88), at(p2, 0.88), 0.05 + 0.04 * prog, hue, 0.62 + 0.34 * prog);
+            v.line(b, at(p1, 0.88), at(p2, 0.88), 0.02 + 0.024 * prog, moon, 0.78 + 0.20 * prog);
+            const slide = 0.5 * prog * prog;
+            const c1 = p1.lerp(p2, slide);
+            const c2 = p2.lerp(p1, slide);
+            v.part1(at(c1, 0.90), 0.22 + 0.14 * prog, k3(m3(hue, moon, prog), 1.5));
+            v.part1(at(c2, 0.90), 0.22 + 0.14 * prog, k3(m3(hue, moon, prog), 1.5));
+        } else {
+            b.ring(p1, e_rad * (1.0 - 0.45 * prog), 0.08, m3(hue, moon, prog), 0.75 + 0.20 * prog);
+            v.part1(at(p1, 0.90), 0.28 + 0.18 * prog, k3(hue, 1.5));
+        }
     }
 
-    // Enemy 裂印 marks.
     for (pk.mark_dst, pk.mark_t) |md, mt| {
         if (mt <= 0 or g.aliveUnit(md) == null) continue;
         const tp = wm(g.w.get(md, .pos).?.p);
@@ -204,7 +249,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.part1(at(tp, cy), 0.44, k3(hue, 0.9));
     }
 
-    // R 千片阵 porcelain cage.
     if (pk.cage_t > 0) {
         const cp = wm(pk.cage_p);
         const cr = data.irelia.cage_r * toM;

@@ -1,4 +1,3 @@
-//! Sion (赛恩) — The Undead Juggernaut: Glory in Death, Decimating Smash, Soul Furnace, Roar of the Slayer, Unstoppable Onslaught.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -9,22 +8,15 @@ const Entity = c.Entity;
 
 const tag_w_shield: f32 = 7201.0;
 
-// DynState.u indices
-const u_zombie: usize = 0; // 0 = alive, 1 = reanimating (1.5s), 2 = zombie active
-const u_zombie_ticks: usize = 1; // reanim countdown or zombie elapsed ticks
-const u_saved_respawn: usize = 2; // saved respawn seconds (clamped u8)
+const u_zombie: usize = 0;
+const u_zombie_ticks: usize = 1;
+const u_saved_respawn: usize = 2;
 const u_q_charging: usize = 3;
-const u_w_active: usize = 4; // 0 = off, 1 = shield active
+const u_w_active: usize = 4;
 const u_w_ticks: usize = 5;
-const u_w_hp_lo: usize = 6; // u16 bonus HP from W passive (low byte)
-const u_w_hp_hi: usize = 7; // u16 bonus HP from W passive (high byte)
+const u_w_hp_lo: usize = 6;
+const u_w_hp_hi: usize = 7;
 
-// Wait: we only have 8 u8 slots in DynState.u! For E flight window / R state / W detonate guard,
-// we can pack compactly or use tagged non-stat Buff markers in `b.list` or pack flags in `u_q_charging` / `u_w_active`!
-// Let's pack cleanly:
-// - u_q_charging: bit 0 = Q charging, bit 1 = R active, bit 2 = death surge used in zombie
-// - u_r_ticks: shares u_zombie_ticks when u_zombie == 0 (since Sion cannot be zombie and casting R simultaneously!)
-// - E flight window & W detonate guard: use a 0-stat tagged buff in `b.list` (exact f32 timing via combat.buffSystem!).
 const flag_q: u8 = 1;
 const flag_r: u8 = 2;
 const flag_surge: u8 = 4;
@@ -349,7 +341,6 @@ pub fn canCast(_: *Game, _: Entity, h: *const comp.Hero, slot: u8, _: ?Vec2) boo
 }
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
-    // Death Surge while in Zombie form
     if (h.kit.dyn.u[u_zombie] == 2 and !hasFlag(h, flag_surge)) {
         setFlag(h, flag_surge, true);
         if (g.w.get(e, .buffs)) |b| {
@@ -434,7 +425,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 
 pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.u[u_zombie] == 2) {
-        // Zombie was slain by enemy damage -> finalize death
         h.kit.dyn.u[u_zombie] = 0;
         h.kit.dyn.u[u_zombie_ticks] = 0;
         setFlag(h, flag_surge, false);
@@ -442,7 +432,6 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (h.kit.dyn.u[u_zombie] != 0) return;
 
-    // Cancel active abilities on death
     if (hasFlag(h, flag_q)) {
         h.kit.dyn.channel = .{};
         setFlag(h, flag_q, false);
@@ -456,7 +445,6 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.u[u_w_active] = 0;
     h.kit.dyn.u[u_w_ticks] = 0;
 
-    // Save respawn timer and enter 1.5s reanimation
     const saved: u8 = @intFromFloat(std.math.clamp(@ceil(h.respawn), 4.0, 255.0));
     h.kit.dyn.u[u_saved_respawn] = saved;
     h.kit.dyn.u[u_zombie] = 1;
@@ -477,7 +465,6 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // 1. Passive Zombie state machine
     if (h.kit.dyn.u[u_zombie] == 1) {
         if (h.kit.dyn.u[u_zombie_ticks] > 0) h.kit.dyn.u[u_zombie_ticks] -|= 1;
         if (h.kit.dyn.u[u_zombie_ticks] == 0) {
@@ -512,7 +499,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         return;
     }
 
-    // 2. Q channel handling
     if (hasFlag(h, flag_q)) {
         if (g.w.get(e, .buffs)) |b| {
             if (c.effect.blocksCast(b)) {
@@ -533,7 +519,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 3. W shield & auto-detonation
     if (h.kit.dyn.u[u_w_active] == 1) {
         h.kit.dyn.u[u_w_ticks] +|= 1;
         const hp = g.w.get(e, .health);
@@ -555,7 +540,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 4. R Unstoppable Onslaught movement & collision
     if (hasFlag(h, flag_r)) {
         h.kit.dyn.u[u_zombie_ticks] +|= 1;
         const elapsed = @as(f32, @floatFromInt(h.kit.dyn.u[u_zombie_ticks])) * c.dt;
@@ -594,7 +578,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Decimating Smash: start up to 2.0s channel with ground cone telegraph
             const dir_ang = c.dirTo(my_p, ctx.cursor).angle();
             if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
             setFlag(h, flag_q, true);
@@ -613,7 +596,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W - Soul Furnace: shield 60-120 (+8-16% max HP)
             if (h.kit.dyn.u[u_w_active] == 1) {
                 detonateW(g, e, h);
                 return;
@@ -642,7 +624,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[u_w_ticks] = 0;
         },
         2 => {
-            // E - Roar of the Slayer: shockwave (800 base, extends to 1350 if punting a non-hero)
             const r_idx = c.rankIdx(h.rank[2], 5);
             const dmg = 65.0 + 35.0 * @as(f32, @floatFromInt(r_idx)) + 0.55 * ctx.stats.ap;
             const dir = c.dirTo(my_p, ctx.cursor);
@@ -684,7 +665,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         3 => {
-            // R - Unstoppable Onslaught: start up to 8s unstoppable charge (wall-crossing)
             if (hasFlag(h, flag_r)) {
                 slamR(g, e, h);
                 return;
@@ -758,8 +738,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ========================================================================= Tests
-
 test "sion Q charge knocks up after 1s and stuns" {
     const g = try c.testDuel(.sion);
     defer g.destroy();
@@ -785,7 +763,6 @@ test "sion Q charge knocks up after 1s and stuns" {
 
     c.runSim(g, 0.9);
     g.events.clearRetainingCapacity();
-    // Recast Q after >1s charge -> knockup + stun + damage + area event
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.3);
     g.command(e, .stop);
@@ -874,7 +851,6 @@ test "sion E slows and shreds armor, R charges and stuns" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(g.w.get(foe, .stats).?.armor < armor_before);
 
-    // Cast R and collide with foe
     h.mp = g.w.get(e, .stats).?.mp;
     const foe_hp = g.w.get(foe, .health).?;
     const before_hp = foe_hp.hp;
@@ -901,14 +877,12 @@ test "sion passive Glory in Death reanimates after 1.5s" {
     c.runSim(g, 0.05);
     const h = g.w.get(e, .hero).?;
 
-    // Deal lethal damage to Sion
     const hp = g.w.get(e, .health).?;
     g.hit(.{ .src = foe, .dst = e, .amount = hp.hp + 5000.0, .dtype = .true_damage });
     c.runSim(g, 0.3);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[u_zombie]);
     try std.testing.expect(untargetable(h));
 
-    // Wait past 1.5s reanimation -> enters zombie form with decaying HP
     c.runSim(g, 1.6);
     try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[u_zombie]);
     try std.testing.expect(!untargetable(h));

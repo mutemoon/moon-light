@@ -515,7 +515,6 @@ test "pyke converts bonus HP to AD, heals grey HP in W, E stuns, R executes" {
     c.runSim(g, 2.2);
     try std.testing.expect(g.w.get(p, .health).?.hp > hurt_hp);
 
-    // R executes low-HP foe, spawns slot-3 telegraph field during 0.40s windup & cleans it up on hit.
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.w.get(foe, .health).?.hp = 200;
     const gold0 = g.w.get(p, .hero).?.gold;
@@ -550,7 +549,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     g.teleport(foe, .{ .x = 6300, .y = 7000 });
     g.tick();
 
-    // Tap Q (cursor <= 380) delays hit by q_tap_windup (0.22s) and slows 90%.
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.10);
@@ -559,7 +557,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // W spawns slot-1 field and cleans it up when broken by ability cast.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.12);
     var w_fields: usize = 0;
@@ -568,7 +565,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     };
     try std.testing.expectEqual(@as(usize, 1), w_fields);
 
-    // E breaks W field, dashes, and stuns enemy along return path after 1.0s.
     g.teleport(foe, .{ .x = 6250, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.50);
@@ -581,7 +577,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Hold Q (cursor > 380) channels, fires hook on intercept, spawns non-pull slot-0 tether, and pulls enemy toward Pyke.
     g.w.get(p, .hero).?.cd[0] = 0;
     g.w.get(p, .hero).?.mp = 400;
     g.teleport(p, .{ .x = 6000, .y = 7000 });

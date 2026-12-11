@@ -1,4 +1,3 @@
-//! `zig build proto` writes everything the web side takes from Zig; `--check` fails when a committed file is stale.
 const std = @import("std");
 const gen_ts = @import("net/gen_ts.zig");
 const gen_site = @import("net/gen_site.zig");

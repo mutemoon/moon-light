@@ -1,5 +1,3 @@
-//! 32 bone-local modular weapons baked around grip origin (0,0,0) along +Y (or vertical shield plane).
-//! Uses GPU `pal_slot`: 6=cloth_drk/leather, 7=metal/main, 8=trim/gold, 9=accent (hero hue/emissive).
 const std = @import("std");
 const math = @import("ui_kit").math;
 const hs = @import("hero_spec.zig");
@@ -69,7 +67,7 @@ fn buildWpn(out: *BakeMesh, kind: WeaponAsset, lod_level: u8) !void {
     const blade = slot(7, 1.0, 0.90, 0.20, 0.82, 0.0);
     const trim = slot(8, 1.0, 0.88, 0.24, 0.76, 0.0);
     const glow = slot(9, 1.0, 0.10, 0.28, 0.65, 0.55);
-    const bone: hs.GameBone = .hips; // index 0 in single-bone world draw
+    const bone: hs.GameBone = .hips;
 
     switch (kind) {
         .wpn_sword_short => {
@@ -94,7 +92,6 @@ fn buildWpn(out: *BakeMesh, kind: WeaponAsset, lod_level: u8) !void {
         .wpn_katana => {
             try mu.addOctPrism(out, Vec3.init(0, -0.26, 0), Vec3.init(0, 0.06, 0), .{ 0.015, 0.013 }, .{ 0.017, 0.014 }, 6, grip, bone);
             try mu.addCylinderLimb(out, Vec3.init(0, 0.06, 0), Vec3.init(0, 0.08, 0), .{ 0.046, 0.046 }, .{ 0.046, 0.046 }, 8, trim, bone);
-            // Gently curved single-edged blade curving toward +X at the tip
             const segs = [_][2]f32{ .{ 0.08, 0.0 }, .{ 0.45, 0.014 }, .{ 0.85, 0.042 }, .{ 1.15, 0.072 } };
             for (0..segs.len - 1) |i| {
                 const w0: f32 = if (i == 2) 0.022 else 0.026;
@@ -184,7 +181,6 @@ fn buildWpn(out: *BakeMesh, kind: WeaponAsset, lod_level: u8) !void {
             }
         },
         .wpn_claw => {
-            // Fist-mounted 3-blade tiger claw (around forearm/hand extending along +Y)
             try mu.addCylinderLimb(out, Vec3.init(0, -0.05, 0), Vec3.init(0, 0.08, 0), .{ 0.052, 0.052 }, .{ 0.056, 0.056 }, 6, body, bone);
             for ([3]f32{ -0.042, 0.0, 0.042 }) |ox| {
                 const len: f32 = if (ox == 0.0) 0.36 else 0.30;
@@ -198,7 +194,6 @@ fn buildWpn(out: *BakeMesh, kind: WeaponAsset, lod_level: u8) !void {
             try mu.addFacetedGem(out, Vec3.init(0, 0.06, 0.115), Vec3.init(0, 0, 1), Vec3.init(0, 1, 0), 0.048, 0.056, 0.024, glow, bone);
         },
         .wpn_bow => {
-            // Vertical bow held along Y, string on -X, limbs arching forward +X
             const pts = [_][2]f32{ .{ -0.60, -0.14 }, .{ -0.34, 0.04 }, .{ 0.0, 0.14 }, .{ 0.34, 0.04 }, .{ 0.60, -0.14 } };
             for (0..pts.len - 1) |i| {
                 const r0: f32 = if (i == 1 or i == 2) 0.022 else 0.016;
@@ -296,14 +291,12 @@ fn buildWpn(out: *BakeMesh, kind: WeaponAsset, lod_level: u8) !void {
             try mu.addCylinderLimb(out, Vec3.init(0, 0.34, 0), Vec3.init(0, 0.40, 0), .{ 0.22, 0.22 }, .{ 0.22, 0.22 }, s6, trim, bone);
         },
         .wpn_shield_kite => {
-            // Left-hand (-Z outer facing) kite heater shield
             try mu.addBox(out, Vec3.init(0, 0.14, -0.06), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.19, 0.26, 0.026 }, body, bone);
             try mu.addBox(out, Vec3.init(0, 0.14, -0.072), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.21, 0.28, 0.012 }, trim, bone);
             try mu.addOctPrism(out, Vec3.init(0, -0.12, -0.06), Vec3.init(0, -0.34, -0.06), .{ 0.17, 0.022 }, .{ 0.015, 0.010 }, 4, body, bone);
             try mu.addFacetedGem(out, Vec3.init(0, 0.18, -0.085), Vec3.init(0, 0, -1), Vec3.init(0, 1, 0), 0.055, 0.075, 0.022, glow, bone);
         },
         .wpn_shield_tower => {
-            // Narrower beveled fortress vault shield mounted cleanly at offhand forearm
             const shield_glow = slot(9, 1.0, 0.10, 0.28, 0.65, 0.25);
             try mu.addOctPrism(out, Vec3.init(0, -0.32, -0.075), Vec3.init(0, 0.36, -0.075), .{ 0.15, 0.026 }, .{ 0.15, 0.026 }, 6, body, bone);
             try mu.addOctPrism(out, Vec3.init(0, -0.34, -0.088), Vec3.init(0, 0.38, -0.088), .{ 0.165, 0.014 }, .{ 0.165, 0.014 }, 6, trim, bone);

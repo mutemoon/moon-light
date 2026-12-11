@@ -1,14 +1,3 @@
-//! 3D Causal Provenance & Sculpt Process Overlay Geometry Generator (`pipeline/overlay_gen.zig`).
-//! Turns `SculptTrace` + `(stage, progress)` into crisp 3D line/marker geometry illustrating
-//! how EVERY step is geometrically derived from the previous sculpted result:
-//!   - Step 0: ANSUR II 20-joint skeleton & stature/breadth rulers (+ baseline ghost)
-//!   - Step 1: L1 Bone region sculpting + parameter shift arrows (baseline -> new bone)
-//!   - Step 2: L1 Cortical OsteoAnchors extracted from sculpted bones (+ parameter displacement vectors)
-//!   - Step 3: L2 Muscle origin/insertion BVH snaps onto NEW bone anchors + bone-wrapped trajectories
-//!   - Step 4: Active-front muscle bone attachments highlighted as 232 muscles sculpt along Step 3 paths
-//!   - Step 5: L3 Fat pads sampling NEW L2 muscle / L1 bone outer surface + outward fascia lift arrows
-//!   - Step 6: L4/L5 Skin wrap osteo-support landmarks & containment envelope
-//!   - Step 7: Clean final presentation (optional subtle key landmarks)
 const std = @import("std");
 const math = @import("ui_kit").math;
 const trace_mod = @import("../anatomy/trace.zig");
@@ -49,7 +38,6 @@ pub const OverlayBuffers = struct {
         try self.addLine(a, b, col, col);
     }
 
-    /// Emits a crisp 3D octahedron marker (8 triangles, zero pointSize hardware issues!).
     fn addMarker(self: *OverlayBuffers, c: Vec3, r: f32, col: [4]f32) !void {
         const px = Vec3.init(c.x + r, c.y, c.z);
         const nx = Vec3.init(c.x - r, c.y, c.z);
@@ -80,8 +68,6 @@ pub const OverlayBuffers = struct {
         }
     }
 
-    /// Emits a solid 3D directional arrow (4-sided thin prism shaft + solid 4-sided pyramid tip)
-    /// so causal displacement & fascia-normal lift vectors read razor-sharp at any DPI!
     fn addArrow(self: *OverlayBuffers, a: Vec3, b: Vec3, col_a: [4]f32, col_b: [4]f32, head_r: f32) !void {
         const d = b.sub(a);
         const l2 = d.dot(d);
@@ -101,13 +87,11 @@ pub const OverlayBuffers = struct {
         const dirs = [4]Vec3{ u, v, u.mul(-1.0), v.mul(-1.0) };
         for (0..4) |i| {
             const j = (i + 1) % 4;
-            // Solid pyramid arrowhead facet
             const hb0 = neck.add(dirs[i].mul(head_w));
             const hb1 = neck.add(dirs[j].mul(head_w));
             try self.tris.append(self.gpa, .{ .pos = .{ b.x, b.y, b.z }, .color = col_b });
             try self.tris.append(self.gpa, .{ .pos = .{ hb0.x, hb0.y, hb0.z }, .color = col_b });
             try self.tris.append(self.gpa, .{ .pos = .{ hb1.x, hb1.y, hb1.z }, .color = col_b });
-            // Thin 3D shaft prism (2 tris per side)
             const sa0 = a.add(dirs[i].mul(shaft_r));
             const sa1 = a.add(dirs[j].mul(shaft_r));
             const sn0 = neck.add(dirs[i].mul(shaft_r));
@@ -122,7 +106,6 @@ pub const OverlayBuffers = struct {
     }
 };
 
-// Linear RGB semantic palette for 3D causal overlays
 const COL_CYAN_DIM = [4]f32{ 0.14, 0.55, 0.68, 0.45 };
 const COL_CYAN = [4]f32{ 0.22, 0.82, 0.95, 0.95 };
 const COL_GOLD = [4]f32{ 1.00, 0.78, 0.20, 0.98 };
@@ -150,7 +133,6 @@ pub fn buildOverlay(
 
     switch (stage) {
         .blueprint => {
-            // Baseline ghost skeleton (if shifted by parameters) + current active ANSUR II skeleton
             for (tr.joint_links.items) |jl| {
                 const dp = jl.child.sub(jl.base_child);
                 if (dp.dot(dp) > 1e-6) {
@@ -164,7 +146,6 @@ pub fn buildOverlay(
             }
         },
         .bones => {
-            // Show active skeleton axis + parameter displacement arrows for bone regions sculpted so far!
             const active_regions: usize = @min(5, @max(1, @as(usize, @intFromFloat(@ceil(prog * 5.0)))));
             for (tr.joint_links.items) |jl| {
                 try out.addSeg(jl.parent, jl.child, COL_CYAN_DIM);
@@ -182,7 +163,6 @@ pub fn buildOverlay(
             }
         },
         .bone_anchors => {
-            // Highlight ALL newly extracted cortical OsteoAnchors + displacement vectors from preset baseline!
             const n_anc = tr.anchors.items.len;
             const show_n = @max(1, @as(usize, @intFromFloat(@ceil(prog * @as(f32, @floatFromInt(n_anc))))));
             for (tr.anchors.items[0..@min(show_n, n_anc)]) |a| {
@@ -195,7 +175,6 @@ pub fn buildOverlay(
             }
         },
         .muscle_paths => {
-            // Show newly extracted bone anchors (soft gold) + muscle Origin/Insertion cortex snaps & wrapped trajectories!
             for (tr.anchors.items) |a| {
                 try out.addMarker(a.pos, 0.0036, COL_GOLD_SOFT);
             }
@@ -212,7 +191,6 @@ pub fn buildOverlay(
                 if (is_recent or (mi % 3 == 0)) {
                     try out.addMarker(m.snapped_origin, if (is_recent) 0.0052 else 0.0032, COL_ORIGIN);
                     try out.addMarker(m.snapped_insert, if (is_recent) 0.0052 else 0.0032, COL_INSERT);
-                    // Draw actual BVH snap correction vectors (raw landmark -> newly sculpted bone cortex)!
                     if (m.raw_origin.sub(m.snapped_origin).dot(m.raw_origin.sub(m.snapped_origin)) > 1e-7) {
                         try out.addArrow(m.raw_origin, m.snapped_origin, COL_CYAN_DIM, COL_SNAP, 0.004);
                     }
@@ -223,7 +201,6 @@ pub fn buildOverlay(
             }
         },
         .muscles => {
-            // Highlight bone attachments for the frontier muscles currently being sculpted!
             const nm = tr.muscles.items.len;
             const show_m = @min(nm, @max(1, @as(usize, @intFromFloat(@ceil(prog * @as(f32, @floatFromInt(nm)))))));
             const front_lo = if (show_m > 12) show_m - 12 else 0;
@@ -238,18 +215,14 @@ pub fn buildOverlay(
             }
         },
         .fat_attach => {
-            // Show TRUE L2 Muscle / L1 Bone outer surface samples + outward normal lift arrows -> seated fat centers!
             const nf = tr.fats.items.len;
             const show_f = @min(nf, @max(1, @as(usize, @intFromFloat(@ceil(prog * @as(f32, @floatFromInt(nf)))))));
             for (tr.fats.items[0..show_f]) |f| {
-                // Connect the 3 seated fat spine stations
                 try out.addSeg(f.final_pts[0], f.final_pts[1], COL_FAT_CENTER);
                 try out.addSeg(f.final_pts[1], f.final_pts[2], COL_FAT_CENTER);
                 for (0..3) |si| {
                     const surf_col = if (f.support_kind[si] == 1) COL_FAT_SURF else COL_FAT_BONE;
-                    // Mark where the BVH sampled the newly sculpted muscle/bone outer surface
                     try out.addMarker(f.surface_pts[si], 0.0062, surf_col);
-                    // Draw outward lift arrow from muscle outer surface -> seated adipose depot!
                     const lift_end = f.final_pts[si];
                     const diff = lift_end.sub(f.surface_pts[si]);
                     if (diff.dot(diff) > 1e-7) {
@@ -258,7 +231,6 @@ pub fn buildOverlay(
                         const n_tip = f.surface_pts[si].add(f.surface_normals[si].mul(0.018));
                         try out.addArrow(f.surface_pts[si], n_tip, surf_col, COL_FAT_LIFT, 0.006);
                     }
-                    // Also draw faint guide from raw candidate -> new snapped surface if shifted
                     const rdiff = f.surface_pts[si].sub(f.raw_pts[si]);
                     if (rdiff.dot(rdiff) > 1e-6) {
                         try out.addLine(f.raw_pts[si], f.surface_pts[si], COL_CYAN_DIM, surf_col);
@@ -268,7 +240,6 @@ pub fn buildOverlay(
             }
         },
         .skin_wrap => {
-            // Highlight key bony prominence support points & fat pads supporting the shrinking elastic skin shell
             for (tr.anchors.items) |a| {
                 try out.addMarker(a.pos, 0.0038, COL_GOLD_SOFT);
             }
@@ -277,7 +248,6 @@ pub fn buildOverlay(
             }
         },
         .styled_final => {
-            // Subtle key osteological landmarks only when guides explicitly enabled in final view
             for (tr.anchors.items, 0..) |a, ai| {
                 if (ai % 4 == 0) try out.addMarker(a.pos, 0.0036, COL_GOLD_SOFT);
             }

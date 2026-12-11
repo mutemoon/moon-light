@@ -1,28 +1,8 @@
-//! 约里克 (Yorick) — 牧魂人：掘墓唤鬼、黑暗围墙、迷雾小姐推进的近战战士。
 const std = @import("std");
 const c = @import("common.zig");
 
 const dyn = c.dyn;
 const dynConst = c.dynConst;
-
-// DynState slot layout:
-// f[0]: Q empowered basic-attack window (s)
-// f[1]: W telegraph delay timer (s)
-// f[2]: W active wall timer (s)
-// f[3]: E mist glob flight timer (s)
-// f[4]: E haste buff visual timer (s)
-// f[5]: R summon vortex delay timer (s)
-// f[6], f[7]: W target center (x, y)
-// f[8], f[9]: E target landing point (x, y)
-// f[10], f[11]: R summon spawn point (x, y)
-// u[0]: stored grave count (0..4)
-// u[1]: primed Q rank (1..5)
-// u[2]: W pending telegraph active (0/1)
-// u[3]: W wall active for expiry burst (0/1)
-// u[4]: E projectile in flight rank (0 = none, 1..5 = rank)
-// u[5]: R vortex pending rank (0 = none, 1..3 = rank)
-// u[6]: Q2 Awakening armed flag (0/1)
-// pt[0..4]: grave positions
 
 const max_graves: u8 = 4;
 const max_ghouls: u8 = 4;
@@ -446,7 +426,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const a = ctx.spell.def;
 
     switch (ctx.slot) {
-        0 => { // Q1: Last Rites
+        0 => {
             d.f[0] = q_buff_dur;
             d.u[1] = rank;
             d.u[6] = 1;
@@ -455,7 +435,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 at.windup = 0;
             }
         },
-        1 => { // W: Dark Procession (0.65s telegraph ring -> ring wall)
+        1 => {
             const delta = ctx.cursor.sub(p);
             const dist = @min(delta.len(), a.range);
             const center = g.nav.snap(p.add(delta.norm().mul(dist)));
@@ -466,7 +446,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.fx(center, .{ .kind = .telegraph_ring, .dur = w_delay, .radius = w_ring_radius, .inner = 135, .team = u.team, .color = a.color });
             g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_ring_radius, .a = a, .src = e, .variant = 1 } });
         },
-        2 => { // E: Mourning Mist (lobbed arc projectile -> splash + curse mark + haste)
+        2 => {
             const delta = ctx.cursor.sub(p);
             const dist = @min(delta.len(), a.range);
             const dir = delta.norm();
@@ -496,7 +476,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[3] = flight_t;
             d.u[4] = rank;
         },
-        3 => { // R: Eulogy of the Isles (0.45s inward mist vortex -> Maiden + ghouls)
+        3 => {
             const delta = ctx.cursor.sub(p);
             const dist = @min(delta.len(), a.range);
             const spawn_p = g.nav.snap(p.add(delta.norm().mul(dist)));
@@ -551,7 +531,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
 
     syncMaidenTether(g, e);
 
-    // If Q1 expired and graves remain while Q is off cooldown, allow AI/player Q2 Awakening automatically if Q2 wasn't manually pressed? No: keep Q2 explicit via intercept, and trigger AI Q2 in tick if AI has >= 3 graves and is attacking.
     if (d.u[6] != 0 and d.u[0] >= 3 and h.cd[0] > 0 and g.w.get(e, .bot) != null) {
         const st = if (g.w.get(e, .stats)) |sp| sp.* else c.data.Stats{};
         _ = awakenGraves(g, e, h, c.teamOf(g, e), st);
@@ -609,7 +588,6 @@ test "yorick Q1 resets attack, empowers damage, heals missing HP, and Q2 awakens
     const h = g.w.get(me, .hero).?;
     h.mp = g.w.get(me, .stats).?.mp;
 
-    // Seed 3 graves via kills
     for (0..3) |i| {
         const mp = p.add(.{ .x = -120, .y = @as(f32, @floatFromInt(i)) * 40 });
         const m_e = g.w.spawnWith(.{
@@ -624,20 +602,17 @@ test "yorick Q1 resets attack, empowers damage, heals missing HP, and Q2 awakens
     }
     try std.testing.expectEqual(@as(u8, 3), dynConst(h).u[0]);
 
-    // Hurt Yorick so missing-HP heal is measurable
     const my_hp = g.w.get(me, .health).?;
     my_hp.hp = my_hp.max * 0.4;
     const hp_before_heal = my_hp.hp;
 
     const at = g.w.get(me, .attack).?;
     at.cd = 0.9;
-    // Q1 activates empowered basic attack without immediately consuming graves
     g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     try std.testing.expect(at.cd <= 0);
     try std.testing.expect(empoweredAttack(h));
     try std.testing.expectEqual(@as(u8, 3), dynConst(h).u[0]);
 
-    // Q1 empowered basic attack deals bonus damage and heals
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .attack = foe });
     c.runSim(g, 0.5);
@@ -648,7 +623,6 @@ test "yorick Q1 resets attack, empowers damage, heals missing HP, and Q2 awakens
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(me, .health).?.hp > hp_before_heal + 100);
 
-    // Q2 Awakening recast raises Mist Walkers from all 3 graves
     g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.05);
     try std.testing.expectEqual(@as(u8, 0), dynConst(h).u[0]);
@@ -677,7 +651,6 @@ test "yorick W telegraphs ring, then creates 4s ring wall, displaces rim, and tr
     g.command(me, .{ .cast = .{ .slot = 1, .at = center } });
     c.runSim(g, 0.30);
 
-    // During telegraph window, ring marker exists and walls have not erupted yet
     var saw_ring = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
@@ -685,7 +658,6 @@ test "yorick W telegraphs ring, then creates 4s ring wall, displaces rim, and tr
     };
     try std.testing.expect(saw_ring);
 
-    // After windup (0.22s) + delay (0.65s), walls erupt
     c.runSim(g, 0.70);
 
     var wall_count: u8 = 0;
@@ -698,12 +670,10 @@ test "yorick W telegraphs ring, then creates 4s ring wall, displaces rim, and tr
     try std.testing.expectEqual(@as(u8, 1), cage_count);
     try std.testing.expect(c.posOf(g, foe_rim).dist(center) > rim_before + 20);
 
-    // Trapped enemy tries to walk far away, remains caged within ring radius
     g.command(foe_in, .{ .move = center.add(.{ .x = 800, .y = 0 }) });
     c.runSim(g, 1.0);
     try std.testing.expect(c.posOf(g, foe_in).dist(center) <= w_ring_radius + 5);
 
-    // After 4s total, walls and cage expire
     c.runSim(g, 3.2);
     var active_after: u8 = 0;
     for (g.fields.list) |f| {
@@ -728,7 +698,6 @@ test "yorick E lobs arc mist glob, deals max-hp magic damage, slows, shreds armo
     const h = g.w.get(me, .hero).?;
     h.mp = g.w.get(me, .stats).?.mp;
 
-    // Spawn a Mist Walker nearby to verify E redirects it onto the marked target
     spawnMistWalker(g, me, h, 0, g.w.get(me, .stats).?.*, p.add(.{ .x = 40, .y = 0 }));
     g.tick();
 
@@ -739,7 +708,6 @@ test "yorick E lobs arc mist glob, deals max-hp magic damage, slows, shreds armo
     g.command(me, .{ .cast = .{ .slot = 2, .at = target_p } });
     c.runSim(g, 0.30);
 
-    // Arc projectile should be in flight with telegraph_ring
     var saw_arc_proj = false;
     var pq = g.w.query(&.{.proj});
     while (pq.next()) |pr| if (pr.get(.proj).src.eql(me) and pr.get(.proj).arc_h > 0) {
@@ -747,12 +715,11 @@ test "yorick E lobs arc mist glob, deals max-hp magic damage, slows, shreds armo
     };
     try std.testing.expect(saw_arc_proj);
 
-    // Wait for flight completion
     c.runSim(g, 0.45);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 50);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-    try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.80); // 25% armor shred at rank 5
+    try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.80);
     try std.testing.expect(g.w.get(me, .buffs).?.has(.ms));
     try std.testing.expect(g.w.get(ghoul_e, .order).?.target.eql(foe));
 }
@@ -773,10 +740,8 @@ test "yorick R channels mist vortex, summons persistent Maiden with drain tether
     g.command(me, .{ .cast = .{ .slot = 3, .at = p.add(.{ .x = 200, .y = 0 }) } });
     c.runSim(g, 0.35);
 
-    // During vortex delay, telegraph ring is active and Maiden hasn't materialized yet
     try std.testing.expectEqual(@as(u8, 0), c.summon.countOwned(g, me, maiden_tag));
 
-    // After windup (0.25s) + r_delay (0.45s), Maiden + 4 Mist Walkers materialize
     c.runSim(g, 0.50);
     try std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, me, maiden_tag));
     try std.testing.expectEqual(@as(u8, 4), c.summon.countOwned(g, me, ghoul_tag));

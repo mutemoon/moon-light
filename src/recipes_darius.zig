@@ -1,4 +1,3 @@
-//! 砺 (Grit): 3D 重斧血弧丝带、敌人 1..5 层流血浮标、旋斧双环、拽斧铁钩耙、断坯真伤处刑柱。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -131,7 +130,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const def = data.hero(h.kind);
     const o_opt = st.out;
 
-    // 3D Greataxe Ribbon on swings & abilities.
     if (st.clip) |c| {
         const swing = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q or c == &clips.w or c == &clips.e or c == &clips.r;
         const win = if (c.hit == 0) st.clip_t < 0.28 else (@abs(st.clip_t - c.hit) < 0.18);
@@ -142,7 +140,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Dynamic Q & E telegraphs.
     if (h.cast.slot == 0) {
         const f = std.math.clamp(1 - h.cast.t / @max(def.abilities[0].windup, 0.01), 0, 1);
         const outer = mm(def.abilities[0].radius);
@@ -160,12 +157,10 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p, mm(a2.range), mm(a2.range), tc, 0.22 + 0.24 * f, .cone, face, a2.radius, 0.05, 0, f, 0);
     }
 
-    // W armed axe edge.
     if (gk.w_ready) if (o_opt) |o| {
         v.line(b, o.grip, o.head, 0.04, hue, 0.90);
     };
 
-    // Enemy 1..5 bleed stack markers & 5-stack execution crest.
     for (gk.bleeds) |bl| {
         if (bl.t <= 0 or bl.stacks == 0 or g.aliveUnit(bl.dst) == null) continue;
         const tp = wm(g.w.get(bl.dst, .pos).?.p);
@@ -202,7 +197,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Wrath 5-stack vortex.
     if (gk.wrath_t > 0) {
         const pulse = 0.5 + 0.5 * @sin(v.time * 6.0);
         b.ring(p, 1.25, 0.10, hue, 0.65 + 0.20 * pulse);

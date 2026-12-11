@@ -1,4 +1,3 @@
-//! 亚托克斯 (Aatrox) kit unit tests (docs/heros/aatrox/skills.md).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
@@ -65,7 +64,6 @@ test "aatrox: Q 裂斩 3 stages, sweetspot knockup + CD refund" {
     try expect(dmg1 > 0);
     try expect(h.kit.aatrox.passive_cd < 6.5);
 
-    // Cast Q2 & Q3 (wait out q_recast_lock = 0.45s)
     run(g, 0.50);
     g.teleport(foe, at(47, 53).add(.{ .x = 200, .y = 0 }));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(47, 53).add(.{ .x = 400, .y = 0 }) } });
@@ -102,7 +100,6 @@ test "aatrox: W trapezoid cage pulls inside and breaks on lateral exit" {
     const p0 = at(47, 53);
     const foe = put(g, 0, p0.add(.{ .x = 400, .y = 0 }));
 
-    // Cast W along +X; foe steps into the wide far trapezoid region (fwd = +180, lat = 200 <= 255) and stays inside.
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = p0.add(.{ .x = 600, .y = 0 }) } });
     run(g, 0.55);
     try expect(h.kit.aatrox.tether_t > 0.2);
@@ -115,7 +112,6 @@ test "aatrox: W trapezoid cage pulls inside and breaks on lateral exit" {
     run(g, 0.25);
     try expect(g.w.get(foe, .pos).?.p.dist(tether_c) < 80.0);
 
-    // Second cast: foe moves laterally past the wall (y > 275) before 1s -> tether breaks without pulling.
     h.cd[1] = 0;
     g.teleport(foe, p0.add(.{ .x = 400, .y = 0 }));
     g.tick();
@@ -130,6 +126,46 @@ test "aatrox: W trapezoid cage pulls inside and breaks on lateral exit" {
     run(g, 1.0);
     try expect(g.w.get(foe, .health).?.hp >= hp_hit2);
     try expect(g.w.get(foe, .pos).?.p.dist(exit_p) < 5.0);
+}
+
+test "aatrox: W trapezoid extended far and near height bounds hold inside and break just outside" {
+    const g = try duel();
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const p0 = at(47, 53);
+    const foe = put(g, 0, p0.add(.{ .x = 400, .y = 0 }));
+
+    const Case = struct { off: Vec2, pull: bool };
+    for ([_]Case{
+        .{ .off = .{ .x = 340, .y = 250 }, .pull = true },
+        .{ .off = .{ .x = -270, .y = 150 }, .pull = true },
+        .{ .off = .{ .x = 360, .y = 0 }, .pull = false },
+        .{ .off = .{ .x = -290, .y = 0 }, .pull = false },
+    }) |c| {
+        h.cd[1] = 0;
+        g.teleport(foe, p0.add(.{ .x = 400, .y = 0 }));
+        g.tick();
+        g.command(g.player, .{ .cast = .{ .slot = 1, .at = p0.add(.{ .x = 600, .y = 0 }) } });
+        run(g, 0.55);
+        try expect(h.kit.aatrox.tether_t > 0.2);
+        const tc = h.kit.aatrox.tether_p;
+        const hp0 = g.w.get(foe, .health).?.hp;
+        const dst_p = tc.add(c.off);
+        g.teleport(foe, dst_p);
+        if (c.pull) {
+            run(g, 1.0);
+            try expect(h.kit.aatrox.tether_t == 0);
+            try expect(g.w.get(foe, .health).?.hp < hp0);
+            run(g, 0.25);
+            try expect(g.w.get(foe, .pos).?.p.dist(tc) < 80.0);
+        } else {
+            run(g, 0.10);
+            try expect(h.kit.aatrox.tether_t == 0);
+            run(g, 1.0);
+            try expect(g.w.get(foe, .health).?.hp >= hp0);
+            try expect(g.w.get(foe, .pos).?.p.dist(dst_p) < 5.0);
+        }
+    }
 }
 
 test "aatrox: E 掠步 dashes during Q windup without cancelling Q and resets AA" {
@@ -160,7 +196,6 @@ test "aatrox: E 掠步 keeps 300 dash distance with halved duration" {
     const pos = g.w.get(g.player, .pos).?;
     const m = g.w.get(g.player, .mover).?;
 
-    // Normal E: 300 units in 300 / 1600 = 0.1875s.
     const p0 = pos.p;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = p0.add(.{ .x = 500, .y = 0 }) } });
     try expect(@abs(m.dash_t - 300.0 / data.aatrox.e_speed) < 0.001);
@@ -168,7 +203,6 @@ test "aatrox: E 掠步 keeps 300 dash distance with halved duration" {
     try expect(m.dash_t == 0);
     try expect(@abs(pos.p.dist(p0) - 300.0) < 2.0);
 
-    // During R: 300 units in 300 / 2680 ≈ 0.112s.
     h.cd[2] = 0;
     const p1 = pos.p;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = p1 } });

@@ -1,4 +1,3 @@
-//! Vel'Koz — The Eye of the Void (维克兹). Clean-room implementation from docs/wiki/velkoz.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -134,20 +133,6 @@ pub const def: c.data.HeroDef = .{
         },
     },
 };
-
-// DynState layout:
-// ent[0..3]: tracked targets for Organic Deconstruction
-// u[0..3]:   Deconstruction stack count (0..3)
-// f[0..3]:   stack decay timer
-// f[4..7]:   Research mark remaining timer
-// u[4]:      1 while Q primary bolt is in flight
-// pt[0..1]:  last known Q primary bolt pos & dir
-// f[8], f[9], pt[2], u[5]:   W rift slot A (timer, angle, origin, rank)
-// f[10], f[11], pt[3], u[6]: W rift slot B (timer, angle, origin, rank)
-// u[7]:      R channel ticks fired (0..13), or 255 while R telegraph is pending
-// spell.charges[0].timer/recharge: E caster origin (x, y) for close knockback
-// spell.charges[2].timer/recharge: E detonation delay timer & dmg
-// spell.charges[3].timer/recharge: E target center (x, y)
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
     _ = g;
@@ -297,7 +282,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const st = g.w.get(e, .stats).?.*;
 
-    // Maintain W 2-charge bank
     const w_rank = h.rank[1];
     const base_w_cd: f32 = if (w_rank > 0) 19.0 - @as(f32, @floatFromInt(w_rank - 1)) else 19.0;
     const w_recharge = @max(1.0, base_w_cd * 100.0 / (100.0 + st.haste));
@@ -307,7 +291,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         h.spell.charges[1].recharge = w_recharge;
     }
 
-    // Decay passive stacks & research timers
     for (0..4) |i| {
         if (d.f[i] > 0) {
             d.f[i] -= c.dt;
@@ -323,7 +306,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (d.u[i] == 0 and d.f[4 + i] <= 0) d.ent[i] = .none;
     }
 
-    // Tick Q recast window and split on impact or max range
     if (d.recast.tick(c.dt)) |_| {}
     if (d.u[4] == 1) {
         var found_q: Entity = .none;
@@ -344,7 +326,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             }
         }
         if (found_q.isNone() and d.u[4] == 1) {
-            // Primary bolt impacted an enemy and was removed by projectile.system
             const dir = if (d.pt[1].len() > 1e-3) d.pt[1].norm() else Vec2.init(1, 0);
             spawnQSplitBolts(g, e, h, d.pt[0], dir, true);
             d.u[4] = 0;
@@ -352,11 +333,9 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick W delayed detonations
     tickWRift(g, e, h, st, &d.f[8], d.f[9], d.pt[2], d.u[5]);
     tickWRift(g, e, h, st, &d.f[10], d.f[11], d.pt[3], d.u[6]);
 
-    // Tick E delayed detonation
     if (h.spell.charges[2].timer > 0) {
         h.spell.charges[2].timer -= c.dt;
         if (h.spell.charges[2].timer <= 0) {
@@ -364,7 +343,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Emit R windup telegraph line once windup begins
     if (h.cast.slot == 3 and h.cast.t > 0 and d.u[7] == 255) {
         const pos = c.posOf(g, e);
         const dir = c.dirTo(pos, h.cast.at);
@@ -381,7 +359,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         d.u[7] = 0;
     }
 
-    // Tick R channel beam
     if (d.channel.active and d.channel.slot == 3) {
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
         if (g.w.get(e, .order)) |o| o.* = .{};
@@ -438,8 +415,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     }
     return false;
 }
-
-// ----------------------------------------------------------------- helpers
 
 fn findAndKillPrimaryQ(g: *Game, e: Entity) ?Vec2 {
     var q = g.w.query(&.{ .proj, .pos });
@@ -623,17 +598,14 @@ test "velkoz passive 3 stacks trigger true damage and research R" {
     g.tick();
 
     const hp_before = g.w.get(foe, .health).?.hp;
-    // W hits twice (initial + detonation) = 2 passive stacks
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.90);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
 
-    // E hits for 3rd stack -> knockup + true damage + Research mark after detonation delay
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.85);
     try std.testing.expect(isResearched(c.dynConst(h), foe));
 
-    // R deals true damage to researched foe and applies slow
     const hp_pre_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 1.0);
@@ -660,7 +632,6 @@ test "velkoz Q splits on recast and W uses 2 charges" {
     c.runSim(g, 0.25);
     try std.testing.expectEqual(@as(u8, 0), h.spell.charges[1].charges);
 
-    // Cast Q and recast mid-flight past cast_lock (0.30s)
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7200, .y = 7000 } } });
     c.runSim(g, 0.35);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[4]);

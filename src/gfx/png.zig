@@ -1,4 +1,3 @@
-//! Minimal PNG writer (RGB8).
 const std = @import("std");
 
 pub fn write(gpa: std.mem.Allocator, io: std.Io, path: []const u8, rgb: []const u8, w: u32, h: u32) !void {

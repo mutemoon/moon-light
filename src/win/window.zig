@@ -1,4 +1,3 @@
-//! Win32 window, input and clipboard behind the GLFW calls in include/GLFW/glfw3.h. One window, main thread only.
 const std = @import("std");
 const c = @import("c");
 const vulkan = @import("vulkan.zig");
@@ -99,7 +98,7 @@ var on_key: c.GLFWkeyfun = null;
 var on_mouse: c.GLFWmousebuttonfun = null;
 var on_scroll: c.GLFWscrollfun = null;
 var on_char: c.GLFWcharfun = null;
-var high_half: u16 = 0; // first half of a character outside the basic plane
+var high_half: u16 = 0;
 var on_size: c.GLFWframebuffersizefun = null;
 var on_cursor_enter: c.GLFWcursorenterfun = null;
 var on_focus: c.GLFWwindowfocusfun = null;
@@ -113,7 +112,6 @@ fn win() ?*c.GLFWwindow {
     return @ptrCast(hwnd);
 }
 
-/// There is no console: keep stderr (panics, Vulkan errors) in %TEMP%\moon-light.log unless it is redirected.
 pub fn keepLog() void {
     const stderr: u32 = @bitCast(@as(i32, -12));
     if (GetStdHandle(stderr)) |h| if (@intFromPtr(h) != std.math.maxInt(usize)) return;
@@ -123,11 +121,10 @@ pub fn keepLog() void {
     if (n == 0 or n > path.len - name.len - 1) return;
     @memcpy(path[n..][0..name.len], name);
     path[n + name.len] = 0;
-    const h = CreateFileW(path[0 .. n + name.len :0], 0x40000000, 1, null, 2, 0x80, null); // write, share read, replace
+    const h = CreateFileW(path[0 .. n + name.len :0], 0x40000000, 1, null, 2, 0x80, null);
     if (@intFromPtr(h) != std.math.maxInt(usize)) _ = SetStdHandle(stderr, h);
 }
 
-/// Last words for the player.
 pub fn alert(e: anyerror) void {
     var text: [512:0]u16 = undefined;
     const why = switch (e) {
@@ -164,7 +161,6 @@ fn key(vk: usize, action: c_int) void {
 }
 
 var ime: ?*anyopaque = null;
-/// The input method is off while playing (it would swallow QWER) and on while a text box is in use.
 pub fn textInput(on: bool) void {
     if (hwnd) |h| _ = ImmAssociateContext(h, if (on) ime else null);
 }
@@ -191,11 +187,11 @@ fn mouse(h: HWND, b: usize, action: c_int) void {
 
 fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
     switch (msg) {
-        0x0010 => closing = true, // close
-        0x0014 => return 1, // erase background
+        0x0010 => closing = true,
+        0x0014 => return 1,
         0x0005 => if (on_size) |f| f(win(), @intCast(lp & 0xffff), @intCast((lp >> 16) & 0xffff)),
-        0x0007 => if (on_focus) |f| f(win(), 1), // gained focus
-        0x0008 => { // lost focus: nothing stays held
+        0x0007 => if (on_focus) |f| f(win(), 1),
+        0x0008 => {
             for (&held, 0..) |*d, k| if (d.*) {
                 d.* = false;
                 if (on_key) |f| f(win(), @intCast(k), 0, c.GLFW_RELEASE, 0);
@@ -203,14 +199,14 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
             buttons = @splat(false);
             if (on_focus) |f| f(win(), 0);
         },
-        0x0020 => { // WM_SETCURSOR
+        0x0020 => {
             if (@as(u16, @truncate(@as(usize, @bitCast(lp)))) == 1) {
                 _ = SetCursor(if (cursor_hidden) null else (active_cursor orelse default_cursor));
                 return 1;
             }
             return DefWindowProcW(h, msg, wp, lp);
         },
-        0x0024 => { // size limits: a window for contact sheets may exceed the screen
+        0x0024 => {
             if (visible) return DefWindowProcW(h, msg, wp, lp);
             const limits: *[10]i32 = @ptrFromInt(@as(usize, @bitCast(lp)));
             limits[8] = 8192;
@@ -219,20 +215,20 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
         0x0100 => key(wp, if (lp & (1 << 30) != 0) c.GLFW_REPEAT else c.GLFW_PRESS),
         0x0102 => char(@truncate(wp)),
         0x0101 => key(wp, c.GLFW_RELEASE),
-        0x0105 => { // a key let go while Alt is down
+        0x0105 => {
             key(wp, c.GLFW_RELEASE);
             return DefWindowProcW(h, msg, wp, lp);
         },
-        0x0112 => return if (wp & 0xfff0 == 0xf100) 0 else DefWindowProcW(h, msg, wp, lp), // Alt must not open the menu
-        0x0200 => { // WM_MOUSEMOVE
+        0x0112 => return if (wp & 0xfff0 == 0xf100) 0 else DefWindowProcW(h, msg, wp, lp),
+        0x0200 => {
             if (!hovered) {
                 hovered = true;
-                var tm: TrackMouse = .{ .flags = 0x00000002, .hwnd = h }; // TME_LEAVE
+                var tm: TrackMouse = .{ .flags = 0x00000002, .hwnd = h };
                 _ = TrackMouseEvent(&tm);
                 if (on_cursor_enter) |f| f(win(), 1);
             }
         },
-        0x02A3 => { // WM_MOUSELEAVE
+        0x02A3 => {
             hovered = false;
             if (on_cursor_enter) |f| f(win(), 0);
         },
@@ -241,7 +237,7 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
         0x0204, 0x0206 => mouse(h, 1, c.GLFW_PRESS),
         0x0205 => mouse(h, 1, c.GLFW_RELEASE),
         0x020A => if (on_scroll) |f| f(win(), 0, @as(f64, @floatFromInt(@as(i16, @bitCast(@as(u16, @truncate(wp >> 16)))))) / 120),
-        0x02E0 => { // moved to a screen with another scale
+        0x02E0 => {
             const r: *const Rect = @ptrFromInt(@as(usize, @bitCast(lp)));
             _ = SetWindowPos(h, null, r.l, r.t, r.r - r.l, r.b - r.t, 0x14);
         },
@@ -257,7 +253,7 @@ fn size() Point {
 }
 
 export fn glfwInit() c_int {
-    _ = SetProcessDpiAwarenessContext(-4); // per monitor, v2: window units are pixels
+    _ = SetProcessDpiAwarenessContext(-4);
     return @intFromBool(vulkan.load());
 }
 export fn glfwTerminate() void {}
@@ -277,13 +273,12 @@ export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopa
     var name: [64:0]u16 = undefined;
     const n = std.unicode.utf8ToUtf16Le(&name, std.mem.span(title)) catch 0;
     name[n] = 0;
-    const style: u32 = 0x00CF0000; // overlapped, resizable
+    const style: u32 = 0x00CF0000;
     const dpi: i32 = @intCast(GetDpiForSystem());
     var r: Rect = .{ .r = @divTrunc(w * dpi, 96), .b = @divTrunc(h * dpi, 96) };
     _ = AdjustWindowRectExForDpi(&r, style, 0, 0, @intCast(dpi));
     const def: i32 = std.math.minInt(i32);
     hwnd = CreateWindowExW(0, W("moon-light"), &name, style, def, def, r.r - r.l, r.b - r.t, null, null, instance, null) orelse return null;
-    // A Chinese input method would swallow Q W E R.
     ime = ImmAssociateContext(hwnd.?, null);
     if (visible) _ = ShowWindow(hwnd.?, 5);
     return win();
@@ -298,11 +293,10 @@ export fn glfwWindowShouldClose(_: ?*c.GLFWwindow) c_int {
 export fn glfwPollEvents() void {
     var m: Msg = undefined;
     while (PeekMessageW(&m, null, 0, 0, 1) != 0) {
-        _ = TranslateMessage(&m); // key presses become WM_CHAR, input methods included
+        _ = TranslateMessage(&m);
         _ = DispatchMessageW(&m);
     }
 }
-/// Returns after 20 ms at the latest, so a minimised client keeps its connection.
 export fn glfwWaitEvents() void {
     _ = MsgWaitForMultipleObjects(0, null, 0, 20, 0x04FF);
     glfwPollEvents();
@@ -405,7 +399,7 @@ export fn glfwGetWindowAttrib(_: ?*c.GLFWwindow, attrib: c_int) c_int {
 export fn glfwGetClipboardString(_: ?*c.GLFWwindow) ?[*:0]const u8 {
     if (OpenClipboard(hwnd) == 0) return null;
     defer _ = CloseClipboard();
-    const h = GetClipboardData(13) orelse return null; // unicode text
+    const h = GetClipboardData(13) orelse return null;
     const p: [*:0]const u16 = @ptrCast(@alignCast(GlobalLock(h) orelse return null));
     defer _ = GlobalUnlock(h);
     const s = std.mem.span(p);
@@ -415,7 +409,6 @@ export fn glfwGetClipboardString(_: ?*c.GLFWwindow) ?[*:0]const u8 {
 }
 export fn glfwSetClipboardString(_: ?*c.GLFWwindow, text: [*:0]const u8) void {
     const s = std.mem.span(text);
-    // The clipboard takes over memory it accepts. UTF-16 never needs more units than UTF-8 has bytes.
     const h = GlobalAlloc(2, (s.len + 1) * 2) orelse return;
     const units: [*]u16 = @ptrCast(@alignCast(GlobalLock(h) orelse {
         _ = GlobalFree(h);

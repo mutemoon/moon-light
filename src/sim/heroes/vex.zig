@@ -1,4 +1,3 @@
-//! Vex — The Gloomist (薇古丝). Clean-room implementation from docs/wiki/vex.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -133,25 +132,6 @@ pub const def: c.data.HeroDef = .{
         },
     },
 };
-
-// DynState layout:
-// f[0]:      Doom cooldown timer (<= 0 means Doom ready)
-// f[1]:      E pending explosion timer
-// ent[0..2]: Gloom-marked targets (up to 3)
-// f[2], f[3], f[6]: Gloom remaining durations for ent[0..2]
-// ent[3]:    R-marked / takedown-tracked enemy hero
-// f[4]:      R1 missile remaining range
-// f[5]:      R takedown-reset window remaining
-// f[7]:      dash-Gloom reapply cooldown
-// u[0]:      1 if active Q bolt is Doom-empowered
-// u[1]:      1 if pending E zone is Doom-empowered
-// u[2]:      1 while R1 missile is in flight
-// u[3]:      rank of pending E cast
-// u[4]:      1 while R2 dash is in progress
-// u[5]:      rank of active R cast
-// u[6]:      1 + active windup slot (telegraph once per cast)
-// pt[0]:     pending E center
-// pt[1..2]:  R1 missile current pos & dir
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     const sp = c.spellbook.resolveSlot(h, slot);
@@ -307,7 +287,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Emit windup telegraphs once per ability cast
     if (h.cast.slot < 4 and h.cast.t > 0) {
         if (d.u[6] != h.cast.slot + 1) {
             d.u[6] = h.cast.slot + 1;
@@ -365,7 +344,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         d.u[6] = 0;
     }
 
-    // Tick Doom cooldown, E delay, Gloom marks, dash-Gloom ICD, and R takedown window
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
     if (d.f[5] > 0) {
@@ -397,7 +375,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Apply Gloom to nearby dashing enemy heroes
     if (d.f[7] <= 0) {
         for (g.heroes[1 - team]) |fe| {
             if (!g.aimable(fe, team)) continue;
@@ -409,7 +386,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Accelerate Q projectile after 500 units and switch to fast comet VFX variant
     var has_q_proj = false;
     var pq = g.w.query(&.{.proj});
     while (pq.next()) |r| {
@@ -424,7 +400,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     }
     if (!has_q_proj) d.u[0] = 0;
 
-    // Resolve delayed E explosion
     if (d.f[1] > 0) {
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) {
@@ -434,10 +409,8 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Step R1 missile (passes through minions, hits first enemy hero)
     if (d.u[2] == 1) stepR1Missile(g, e, h, st, team);
 
-    // Resolve R2 dash impact on arrival
     if (d.u[4] == 1) {
         const m = g.w.get(e, .mover);
         const tgt = d.ent[3];
@@ -468,7 +441,6 @@ pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, 
         return;
     }
     if (flags.ability) {
-        // Non-proc ability hit comes from Q bolt
         if (d.u[0] == 1) applyDoomCc(g, src, c.posOf(g, src), dst);
         tryDetonateGloom(g, src, h, st, dst);
     }
@@ -543,8 +515,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     }
     return false;
 }
-
-// ----------------------------------------------------------------- helpers
 
 fn doomCooldown(level: u8) f32 {
     if (level >= 16) return 16.0;
@@ -812,7 +782,6 @@ test "vex W grants shield and Q accelerates past 500 units" {
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // Wait past W cast_lock (0.15 + 0.10 = 0.25)
     c.runSim(g, 0.15);
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7600, .y = 7000 } } });
     c.runSim(g, 0.25);

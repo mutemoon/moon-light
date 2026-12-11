@@ -10,12 +10,12 @@ layout(location = 6) in vec4 v_meta;
 
 layout(std140, binding = 0) uniform UBO {
     mat4 view_proj;
-    vec4 eye_pos;     // xyz = camera, w = view_mode
-    vec4 light_dir;   // xyz = toward sun (norm), w = yaw
-    vec4 head_fwd;    // xyz = head forward, w = outline_scale
-    vec4 head_right;  // xyz = head right (+x), w = screen_h
-    vec4 head_up;     // xyz = head up (+y), w = reserved
-    vec4 params;      // x = rim_str, y = sss_str, z = over_hair_alpha, w = xray_skin_alpha (>0 glass skin, <-0.5 split ecorche)
+    vec4 eye_pos;
+    vec4 light_dir;
+    vec4 head_fwd;
+    vec4 head_right;
+    vec4 head_up;
+    vec4 params;
 } ubo;
 
 layout(binding = 1) uniform sampler2D u_face_sdf;
@@ -91,7 +91,6 @@ void main() {
     float ao = clamp(v_color.a, 0.0, 1.0);
     bool is_anat = (reg >= REG_BONE && reg <= REG_VESSEL);
 
-    // Over-hair translucent eyebrow pass
     if (ubo.params.z > 0.01) {
         if (reg != REG_BROW) discard;
         if (ubo.params.w < -0.5 && v_pos.x < 0.0) discard;
@@ -99,12 +98,10 @@ void main() {
         return;
     }
 
-    // Split Ecorche sagittal clip (exposes L1-L4 bones/muscles/tendons/fat/veins on right half x < 0!)
     if (ubo.params.w < -0.5 && !is_anat && reg != REG_STAGE && v_pos.x < 0.0) {
         discard;
     }
 
-    // Translucent X-Ray Glass Skin Pass (renders outer skin as Fresnel glass over solid L1-L4 anatomy!)
     if (ubo.params.w > 0.01) {
         if (is_anat || reg == REG_STAGE) discard;
         float f = pow(1.0 - clamp(dot(gn, V), 0.0, 1.0), 1.65);
@@ -114,7 +111,6 @@ void main() {
         return;
     }
 
-    // Mode 5: Pure Silhouette
     if (mode == 5) {
         if (reg == REG_STAGE) {
             o_color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -124,7 +120,6 @@ void main() {
         return;
     }
 
-    // Stage floor
     if (reg == REG_STAGE) {
         float r = length(v_pos.xz);
         float contact = smoothstep(0.06, 0.58, r);
@@ -143,13 +138,11 @@ void main() {
         return;
     }
 
-    // Mode 1: Sculptural Clay MatCap (TRUE geometric normal!)
     if (mode == 1) {
         o_color = vec4(toSrgb(clayMatcap(gn, V, ao)), 1.0);
         return;
     }
 
-    // Mode 2: Zebra Stripes / Isophote curvature diagnostics
     if (mode == 2) {
         vec3 R = reflect(-V, gn);
         float s = 0.5 + 0.5 * sin(R.y * 34.0 + R.x * 8.0);
@@ -159,19 +152,16 @@ void main() {
         return;
     }
 
-    // Mode 3: Geometric Normal Map
     if (mode == 3) {
         o_color = vec4(clamp(gn * 0.5 + 0.5, 0.0, 1.0), 1.0);
         return;
     }
 
-    // Mode 6: Compiled Shade Normal Map
     if (mode == 6) {
         o_color = vec4(clamp(sn * 0.5 + 0.5, 0.0, 1.0), 1.0);
         return;
     }
 
-    // Mode 4: True Quad-Loop Wireframe over Clay
     if (mode == 4) {
         vec3 c = clayMatcap(gn, V, ao) * 1.08;
         float w = quadWire(v_quad_uv);
@@ -180,16 +170,12 @@ void main() {
         return;
     }
 
-    // =========================================================================
-    // Mode 0: Full 5-Layer Anatomical Materials + Genshin 3-Render-2 Shading
-    // =========================================================================
     vec3 base = v_color.rgb;
     float fresnel = pow(1.0 - clamp(dot(gn, V), 0.0, 1.0), 3.6);
     float rim_light = smoothstep(0.55, 0.88, fresnel) * smoothstep(-0.2, 0.45, dot(gn, L) * 0.5 + 0.5) * ubo.params.x;
     vec3 col = base;
 
     if (reg == REG_BONE) {
-        // Museum-grade cortical ivory bone shading: crisp anatomical relief, warm sepia crevice AO, subtle cool bounce
         float ndl = dot(gn, L);
         float wrap = clamp(ndl * 0.55 + 0.45, 0.0, 1.0);
         vec3 fill_dir = normalize(vec3(-L.x * 0.8, 0.25, -L.z * 0.6));
@@ -203,12 +189,6 @@ void main() {
         col *= mix(0.34, 1.0, ao);
         col += vec3(1.0, 0.96, 0.88) * (sp + rim_light * 0.24 * ao);
     } else if (reg == REG_MUSCLE || reg == REG_TENDON) {
-        // Museum-Grade Écorché Myology Shading (calibrated against ref_01..ref_07):
-        //   - Mikkelsen screen-space bump mapping from multi-scale fascicle height field (true 3D fiber relief!)
-        //   - Pennation-aware fiber flow (parallel, unipennate, bipennate chevron, multipennate fan) via v_color.g
-        //   - Multi-group organic écorché hue diversity (deep burgundy / classic crimson / warm salmon) via v_color.r
-        //   - Translucent silvery-pearl epimysium sheen (v_color.b) & fibrous brush-bristle MTJ transition (v_meta.w)
-        //   - Warm anatomical SSS terminator wrap + crisp fascicle micro-specular + deep intermuscular sulcus AO!
         vec3 base_n = normalize(mix(gn, sn, 0.28));
         float tone = clamp(v_color.r, 0.0, 1.0);
         float pen_mode = clamp(v_color.g, 0.0, 1.0);
@@ -217,30 +197,23 @@ void main() {
         float groove_ao = clamp(v_meta.z, 0.36, 1.0);
         float combined_ao = clamp(ao * 0.56 + groove_ao * 0.44, 0.24, 1.0);
 
-        // Seamless periodic fiber coordinate across u (works cleanly on both open sheets and closed rings!)
         float u = v_uv.x;
         float v = v_uv.y;
         float tau = 6.2831853;
         float u_meander = u + 0.011 * sin(v * 11.0 + u * tau * 2.0) + 0.005 * cos(v * 23.0 - u * tau * 3.0);
 
-        // Pennation-aware fiber flow coordinate `fc`:
-        //   pen_mode ~ 0.00: parallel / fusiform fibers
-        //   pen_mode ~ 0.33: unipennate oblique slant
-        //   pen_mode ~ 0.66: bipennate V-chevron converging onto central raphe (rectus femoris / infraspinatus)
-        //   pen_mode ~ 1.00: multipennate / rich convergent fan bundles (deltoid / trapezius / latissimus / gluteus)
         float fc = u_meander;
         float chevron_raphe = 0.0;
         if (pen_mode > 0.20 && pen_mode < 0.50) {
             fc = u_meander + 0.22 * v;
         } else if (pen_mode >= 0.50 && pen_mode < 0.82) {
-            float sym_u = abs(fract(u) * 2.0 - 1.0); // 0 at u=0.5 center, 1 at flanks
+            float sym_u = abs(fract(u) * 2.0 - 1.0);
             fc = sym_u * 0.65 - 0.26 * v + 0.008 * sin(v * 14.0);
             chevron_raphe = exp(-pow((fract(u) - 0.5) * 14.0, 2.0)) * smoothstep(0.08, 0.25, v) * smoothstep(0.95, 0.72, v);
         } else if (pen_mode >= 0.82) {
             fc = u_meander + 0.025 * sin(u * tau * 3.0) * sin(v * 3.14159);
         }
 
-        // Fibrous brush-bristle MTJ transition (longitudinal collagen filaments interleaving with red muscle fibers!)
         float mtj_raw = (reg == REG_TENDON) ? max(v_meta.w, 0.96) : clamp(v_meta.w, 0.0, 1.0);
         float bristle_n = 0.085 * sin(fc * tau * 9.0 + 0.6)
                         + 0.052 * sin(fc * tau * 21.0 + 2.1)
@@ -248,16 +221,13 @@ void main() {
                         + 0.018 * sin(fc * tau * 79.0 + 0.9);
         float mtj_band = 1.0 - abs(mtj_raw * 2.0 - 1.0);
         float mtj = smoothstep(0.14, 0.86, mtj_raw + bristle_n * mtj_band * 1.15);
-        // Delicate translucent aponeurotic feather extending slightly further over muscle belly than opaque tendon!
         float epi_mtj = smoothstep(0.04, 0.72, mtj_raw + bristle_n * 0.85 * mtj_band);
         float total_veil = clamp(max(epi_veil * (1.0 - mtj * 0.6), epi_mtj * 0.45 * (1.0 - mtj)) + chevron_raphe * 0.36, 0.0, 0.78);
 
-        // Multi-scale organic fascicle relief height field H (primary bundles + fine myofibril striations!)
         float b_pri = sin(fc * tau * 7.0 + sin(v * 6.0) * 0.35);
         float b_sec = sin(fc * tau * 18.0 + 1.1 + sin(v * 12.0) * 0.25);
         float b_fin = sin(fc * tau * 44.0 + 2.4 + cos(v * 19.0) * 0.18);
         float t_str = sin(u_meander * tau * 24.0 + 0.7) * 0.55 + sin(u_meander * tau * 56.0) * 0.30;
-        // Rounded convex bundle crests (abs-inverted valley) -> crisp dark perimysium micro-grooves!
         float crest_pri = 1.0 - abs(b_pri);
         float crest_sec = 0.5 + 0.5 * b_sec;
         float crest_fin = 0.5 + 0.5 * b_fin;
@@ -265,7 +235,6 @@ void main() {
         float h_tend = 0.5 + 0.22 * t_str;
         float H = mix(h_belly, h_tend, mtj);
 
-        // Mikkelsen unparametrized surface normal perturbation (true 3D directional lighting on every fiber!)
         vec3 dp1 = dFdx(v_pos);
         vec3 dp2 = dFdy(v_pos);
         vec3 r1 = cross(dp2, base_n);
@@ -285,37 +254,30 @@ void main() {
         float fill = clamp(dot(mn, fill_dir) * 0.5 + 0.5, 0.0, 1.0);
         vec3 Hvec = normalize(L + V);
 
-        // 1) True Linear-Space Museum Écorché Muscle Belly Palette (calibrated to ref_01/02/03/05/07!)
-        //    Linear RGB values output through toSrgb() -> rich velvety anatomical crimson, ZERO chalky pink!
-        vec3 col_deep  = vec3(0.155, 0.018, 0.017); // deep wine-burgundy (deep stabilizers & under-layers)
-        vec3 col_mid   = vec3(0.285, 0.036, 0.030); // classic museum anatomical crimson
-        vec3 col_super = vec3(0.395, 0.068, 0.052); // warm terracotta-crimson superficial bellies
+        vec3 col_deep  = vec3(0.155, 0.018, 0.017);
+        vec3 col_mid   = vec3(0.285, 0.036, 0.030);
+        vec3 col_super = vec3(0.395, 0.068, 0.052);
         vec3 meat_rgb = (tone < 0.5) ? mix(col_deep, col_mid, tone * 2.0) : mix(col_mid, col_super, (tone - 0.5) * 2.0);
 
-        // Subtle longitudinal perimysium collagen micro-filaments inside the muscle belly (ref_04/ref_05 realism!)
         float peri_groove = smoothstep(0.84, 0.99, abs(b_pri)) * (0.45 + 0.55 * smoothstep(0.2, 0.9, crest_sec));
         float micro_ao = mix(0.70, 1.12, h_belly);
         vec3 belly_base = meat_rgb * micro_ao;
         belly_base = mix(belly_base, vec3(0.44, 0.16, 0.13), peri_groove * 0.18);
-        // Subtle translucent silvery-pearl epimysium sheen veil over belly (like ref_02 / ref_04 / ref_05!)
         vec3 epi_tint = vec3(0.48, 0.41, 0.38);
         belly_base = mix(belly_base, epi_tint, total_veil * 0.32);
 
         vec3 belly_dark = belly_base * vec3(0.24, 0.12, 0.16);
         vec3 belly_lit  = belly_base * vec3(1.26, 1.14, 1.06);
         vec3 belly_col  = mix(belly_dark, belly_lit, smoothstep(0.08, 0.88, wrap));
-        // Warm fleshy subsurface wrap right along the shadow terminator!
         float sss_m = exp(-pow((ndl_g - 0.06) * 3.4, 2.0)) * 0.22 * (1.0 - mtj);
         belly_col += vec3(0.46, 0.075, 0.040) * sss_m * combined_ao;
         belly_col += vec3(0.08, 0.075, 0.11) * fill * 0.24 * combined_ao;
 
-        // Crisp fiber-ridge moist specular + broad silky epimysium sheen
         float spec_lobe = pow(clamp(dot(mn, Hvec), 0.0, 1.0), 38.0) * (0.14 + 0.12 * crest_pri) * smoothstep(-0.10, 0.40, ndl);
         float sheen_lobe = pow(clamp(dot(mn, Hvec), 0.0, 1.0), 12.0) * (0.045 + 0.10 * total_veil);
         belly_col += vec3(0.88, 0.62, 0.56) * spec_lobe + vec3(0.76, 0.66, 0.64) * sheen_lobe;
         belly_col += vec3(0.76, 0.42, 0.36) * rim_light * (0.16 + 0.14 * total_veil) * combined_ao;
 
-        // 2) Warm Museum Pearlescent Silver-Parchment Collagen Tendon & Aponeurosis (linear -> ~0.76 sRGB!)
         float t_fib = 0.88 + 0.12 * t_str;
         vec3 tend_base = vec3(0.55, 0.50, 0.44) * t_fib;
         vec3 tend_dark = tend_base * vec3(0.38, 0.36, 0.42);
@@ -328,13 +290,11 @@ void main() {
 
         col = mix(belly_col, tend_col, mtj) * mix(0.30, 1.0, combined_ao);
     } else if (reg == REG_FAT) {
-        // Warm golden-amber lobular subcutaneous adipose pads!
         float ndl = clamp(dot(gn, L) * 0.5 + 0.5, 0.0, 1.0);
         float lobule = 0.88 + 0.15 * sin(v_pos.x * 165.0) * sin(v_pos.y * 165.0) * cos(v_pos.z * 165.0);
         col = mix(base * vec3(0.60, 0.40, 0.18), base * 1.15, smoothstep(0.18, 0.84, ndl)) * lobule;
         col += vec3(1.0, 0.88, 0.50) * rim_light * 0.32;
     } else if (reg == REG_VESSEL) {
-        // Crisp cobalt-blue superficial venous pathways!
         float ndl = clamp(dot(gn, L) * 0.5 + 0.5, 0.0, 1.0);
         vec3 H = normalize(L + V);
         float sp = pow(clamp(dot(gn, H), 0.0, 1.0), 42.0) * 0.48;

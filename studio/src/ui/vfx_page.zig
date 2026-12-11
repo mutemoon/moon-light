@@ -1,5 +1,3 @@
-//! Effect-texture browser (`V` / top bar 特效贴图): every procedural VFX texture, per hero, with channel views.
-//! Textures come from the game's `src/vfxtex` (painted at startup, no image files); drawn with ui.frag mode 12.
 const std = @import("std");
 const ui_kit = @import("ui_kit");
 const widgets = @import("widgets.zig");
@@ -39,7 +37,6 @@ fn slotName(s: vt.Slot) []const u8 {
     };
 }
 
-/// Draws texture `layer` into `r`. `view` as in VfxBrowse; `time` drives the live view.
 pub fn texQuad(u: *ui_kit.ui.Ui, r: Rect, layer: u32, view: u8, tint: [3]f32, time: f32) void {
     const e = vt.entry(layer).e;
     var uv: [4]f32 = .{ 0, 0, 1, 1 };
@@ -68,7 +65,6 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     su.woodPanel(full);
     if (u.hover(full)) u.captured = true;
 
-    // Left: sets.
     const lw: f32 = 168;
     var y: f32 = top + 12;
     u.label(full.x + 12, y + 8, 12.5, .left, widgets.col_honey, "英雄");
@@ -95,7 +91,6 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     u.label(full.x + 12, y + 32, 10.5, .left, widgets.col_dim, "← → 选贴图  ↑ ↓ 选英雄");
     u.label(full.x + 12, y + 48, 10.5, .left, widgets.col_dim, "1–6 切视图  V 返回解剖");
 
-    // Right: preview and facts.
     const rw: f32 = @min(380, u.w * 0.32);
     const rx = full.x + full.w - rw - 10;
     const set = &vt.sets[@min(b.set, vt.sets.len - 1)];
@@ -132,7 +127,6 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     }
     _ = u.labelWrap(rx + 12, vy + 4, 11, rw - 24, 15, widgets.col_dim, view_hints[b.view], true);
 
-    // Centre: thumbnail grid of the set, each with its four channels underneath.
     const gx = full.x + lw + 8;
     const gw = rx - gx - 10;
     const cell: f32 = 112;
@@ -163,7 +157,6 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     }
 }
 
-/// Keyboard: arrows pick texture / set, 1-6 views.
 pub fn key(st: *state_mod.StudioState, k: enum { left, right, up, down }) void {
     const b = &st.vfx;
     const n = vt.sets[b.set].entries.len;

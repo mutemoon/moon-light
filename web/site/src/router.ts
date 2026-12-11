@@ -12,14 +12,24 @@ const subscribe = (listener: () => void) => {
 };
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-const current = () => (location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname) || "/";
+const currentPath = () => (location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname) || "/";
+const currentSearch = () => location.search;
 
-export const usePath = () => useSyncExternalStore(subscribe, current);
+export const usePath = () => useSyncExternalStore(subscribe, currentPath);
+export const useSearch = () => useSyncExternalStore(subscribe, currentSearch);
 
 export function go(path: string): void {
+  const hashIndex = path.indexOf("#");
+  const hash = hashIndex >= 0 ? path.slice(hashIndex + 1) : "";
   history.pushState(null, "", BASE + path);
-  scrollTo(0, 0);
   dispatchEvent(new Event(CHANGED));
+  if (hash.length > 0) {
+    requestAnimationFrame(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return;
+  }
+  scrollTo(0, 0);
 }
 
 export const link = (path: string) => ({

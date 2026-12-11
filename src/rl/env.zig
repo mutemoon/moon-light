@@ -1,5 +1,3 @@
-//! RL environment: a batch of matches stepped in parallel by a worker pool, read and driven through flat buffers the
-//! caller owns (python/moonrl wraps them as numpy arrays, zero copy). Layout and rules: docs/rl.md.
 const std = @import("std");
 const builtin = @import("builtin");
 const math = @import("math");
@@ -23,30 +21,23 @@ pub const seats = 2 * types.team_size;
 
 pub const Config = struct {
     num_envs: u32 = 8,
-    threads: u32 = 0, // 0 = one per core
-    frameskip: u32 = 4, // sim ticks (1/30 s) per step
-    max_minutes: f32 = 8, // then truncated
+    threads: u32 = 0,
+    frameskip: u32 = 4,
+    max_minutes: f32 = 8,
     seats: [seats]SeatCfg = default_seats,
-    swap_sides: bool = true, // teams trade places on odd episodes, at random per seed
-    fog: bool = true, // false: everything is visible to agents
+    swap_sides: bool = true,
+    fog: bool = true,
     seed: u64 = 1,
-    view: f32 = 2000, // entity list radius, units
-    /// Lane leash, units from the mid lane's centre line (0 = off). Staying out `leash_grace` seconds forfeits.
+    view: f32 = 2000,
     leash: f32 = 1500,
-    /// Lanes that send waves (bit per lane, mid = 0b010).
     waves: u8 = 0b010,
     leash_grace: f32 = 5,
-    /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
-    /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
     record_dir: []const u8 = "replays",
-    /// SOLO match targets (0 = disabled). First team to reach kills / enemy towers lost / CS wins immediately.
     solo_kills: u16 = 0,
     solo_towers: u8 = 0,
     solo_cs: u16 = 0,
-    /// When true, leash forfeit penalizes ONLY the offending agent (-1.0, win=0) and opponent gets 0 reward (win=0.5).
     leash_self_only: bool = true,
-    /// Curriculum initial state overrides (1 / 0 / 0 / 1.0 = standard match).
     start_level: u8 = 1,
     start_gold: f32 = 0,
     spawn_mid: f32 = 0,
@@ -69,14 +60,12 @@ const default_seats = blk: {
     break :blk s;
 };
 
-// ---------------------------------------------------------------- layout
-
-pub const ent_k = 24; // nearest units listed; also the attack/aim targets
+pub const ent_k = 24;
 pub const ent_f = 48;
 pub const self_f = 96;
 pub const glob_f = 16;
 pub const hero_f = 24;
-pub const struct_n = 15; // per team: 11 towers in map order, 3 barracks, core
+pub const struct_n = 15;
 pub const struct_f = 4;
 pub const rays = 16;
 pub const off_self = 0;
@@ -98,8 +87,6 @@ pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
 
-// ---------------------------------------------------------------- state
-
 pub const Agent = struct {
     seat: u8,
     e: Entity = .none,
@@ -110,9 +97,9 @@ pub const Agent = struct {
     steps: u32 = 0,
     dealt: f32 = 0,
     taken: f32 = 0,
-    off_steps: u32 = 0, // steps ended outside the leash
-    off_run: u32 = 0, // consecutive ones
-    taken_by: [3]f32 = @splat(0), // whole match: from heroes, structures, everything else
+    off_steps: u32 = 0,
+    off_run: u32 = 0,
+    taken_by: [3]f32 = @splat(0),
 };
 
 pub const Env = struct {
@@ -124,11 +111,8 @@ pub const Env = struct {
     tape: ?*Tape = null,
 };
 
-/// One match being recorded. Agents' orders reach the game outside `tick`, so they are written down as they are given
-/// (the game's `tap`); bots inside `tick` replay by themselves.
 const Tape = struct {
     rec: replay.Recorder,
-    /// While upkeep runs: its purchases wait until the skill points it spent before them are written.
     holding: bool = false,
     held: [24]struct { seat: replay.Seat, cmd: game.Command } = undefined,
     held_n: usize = 0,
@@ -220,9 +204,8 @@ pub const Batch = struct {
     buf: Buffers,
     envs: []Env,
     agent_seats: [seats]u8 = undefined,
-    na: u32 = 0, // agents per env
+    na: u32 = 0,
     max_ticks: u32,
-    // worker pool
     threads: []std.Thread,
     sync: Sync = .{},
     gen: u32 = 0,
@@ -232,7 +215,6 @@ pub const Batch = struct {
     next: std.atomic.Value(u32) = .init(0),
     left: std.atomic.Value(u32) = .init(0),
     running: bool = false,
-    /// Only when recording: file output for the workers.
     io: ?*std.Io.Threaded = null,
 
     pub fn agentsPerEnv(cfg: Config) u32 {
@@ -253,7 +235,7 @@ pub const Batch = struct {
         b.* = .{ .gpa = gpa, .cfg = cfg, .buf = buf, .envs = envs, .threads = try gpa.alloc(std.Thread, nt), .max_ticks = @intFromFloat(cfg.max_minutes * 60 / types.dt) };
         b.cfg.record_dir = "";
         if (cfg.record > 0) {
-            if (!cfg.fog) return error.RecordNeedsFog; // replays always rebuild the match with fog on
+            if (!cfg.fog) return error.RecordNeedsFog;
             b.cfg.record_dir = try gpa.dupe(u8, cfg.record_dir);
             const t = try gpa.create(std.Io.Threaded);
             t.* = .init(gpa, .{});
@@ -292,7 +274,6 @@ pub const Batch = struct {
         b.gpa.destroy(b);
     }
 
-    /// Fresh matches everywhere; observations written. `seed` replaces the configured one.
     pub fn reset(b: *Batch, seed: u64) void {
         b.cfg.seed = seed;
         for (b.envs) |*e| e.episode = 0;
@@ -300,8 +281,6 @@ pub const Batch = struct {
         b.wait();
     }
 
-    /// Applies `actions`, advances every match `frameskip` ticks, writes rewards, flags and observations.
-    /// A finished match restarts at once: its row then holds the new match's first observation.
     pub fn step(b: *Batch) void {
         b.launch(.step);
         b.wait();
@@ -363,8 +342,6 @@ pub const Batch = struct {
             }
         }
     }
-
-    // ------------------------------------------------------------ one env
 
     fn seedOf(b: *const Batch, i: usize, episode: u64) u64 {
         var x = b.cfg.seed *% 0x9E3779B97F4A7C15 +% @as(u64, i) *% 0xBF58476D1CE4E5B9 +% episode *% 0x94D049BB133111EB;
@@ -467,7 +444,6 @@ pub const Batch = struct {
         std.Io.Dir.cwd().writeFile(b.io.?.io(), .{ .sub_path = path, .data = bytes }) catch |e| std.debug.print("replay {s}: {t}\n", .{ path, e });
     }
 
-    /// Alive, outside its own base, and farther than `leash` from the mid lane's centre line.
     fn offLane(g: *Game, ag: *const Agent, leash: f32) bool {
         if (!g.w.get(ag.e, .unit).?.alive) return false;
         const p = g.w.get(ag.e, .pos).?.p;
@@ -503,7 +479,6 @@ pub const Batch = struct {
             if (env.tape) |t| t.holding = true;
             ai.upkeep(g, ag.e, &ag.up, h);
             if (env.tape) |t| {
-                // Upkeep spends skill points directly, before it shops: write them first, as orders.
                 const seat: replay.Seat = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
                 for (0..4) |s| for (rank[s]..h.rank[s]) |_| t.rec.note(seat, .{ .level = @intCast(s) }) catch @panic("oom");
                 for (t.held[0..t.held_n]) |x| t.rec.note(x.seat, x.cmd) catch @panic("oom");
@@ -534,7 +509,7 @@ pub const Batch = struct {
             };
             g.events.clearRetainingCapacity();
         }
-        var forfeit: ?u8 = null; // the team whose agent strayed off its lane too long
+        var forfeit: ?u8 = null;
         if (b.cfg.leash > 0 and g.winner == null) for (agents) |*ag| {
             const off = offLane(g, ag, b.cfg.leash);
             ag.off_run = if (off) ag.off_run + 1 else 0;
@@ -608,9 +583,6 @@ pub const Batch = struct {
     }
 };
 
-// ---------------------------------------------------------------- actions
-
-/// Agent frame (own base bottom-left, like team 0) <-> world.
 fn frame(team: u8, p: Vec2) Vec2 {
     return if (team == 0) p else map.turned(p);
 }
@@ -649,7 +621,6 @@ fn act(g: *Game, ag: *Agent, a: [4]i32) void {
     }
 }
 
-/// Points at the precision a replay stores (1/8 unit), so a recorded match and an unrecorded one play the same.
 fn onWire(p: Vec2) Vec2 {
     return .{ .x = codec.unpackPos(codec.packPos(p.x)), .y = codec.unpackPos(codec.packPos(p.y)) };
 }
@@ -657,8 +628,6 @@ fn onWire(p: Vec2) Vec2 {
 fn clampMap(p: Vec2) Vec2 {
     return .{ .x = std.math.clamp(p.x, 1, wf - 1), .y = std.math.clamp(p.y, 1, wf - 1) };
 }
-
-// ---------------------------------------------------------------- observation
 
 const Out = struct {
     buf: []f32,
@@ -707,7 +676,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     const p = pos.p;
     var o: Out = .{ .buf = obs };
 
-    // self
     o.bit(u.alive);
     o.put(frac(hp.hp, hp.max));
     o.put(hp.max / 3000);
@@ -767,7 +735,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     o.put(@as(f32, @floatFromInt(h.kills)) / 10);
     o.put(@as(f32, @floatFromInt(h.deaths)) / 10);
     o.put(@as(f32, @floatFromInt(h.cs)) / 200);
-    // free distance along each action direction (walls, structures, and live arena ring): steering and 借壁
     const mid_c = Vec2.init(wf * 0.5, wf * 0.5);
     for (0..rays) |k| {
         const d = frameDir(team, Vec2.fromAngle(@as(f32, @floatFromInt(k)) * std.math.tau / rays));
@@ -778,7 +745,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         }
         o.put((s - 50) / 750);
     }
-    // riven (锐雯) & darius (德莱厄斯) kit state + solo CS progress in remaining self_f padding [85..92]
     o.bit(h.kind == .riven);
     o.bit(h.kind == .darius);
     o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.passive_stacks)) / 3.0 else if (h.kind == .darius) std.math.clamp(h.kit.darius.wrath_t / 5.0, 0, 1) else 0);
@@ -795,21 +761,18 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     o.put(if (b.cfg.solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(b.cfg.solo_cs)), 0, 1) else 0);
     o.pad(off_glob);
 
-    // global
     const foe = 1 - team;
     o.put(g.time / 1800);
     o.put(@as(f32, @floatFromInt(g.team_kills[team])) / 30);
     o.put(@as(f32, @floatFromInt(g.team_kills[foe])) / 30);
     o.put(@as(f32, @floatFromInt(g.towers_lost[team])) / 11);
     o.put(@as(f32, @floatFromInt(g.towers_lost[foe])) / 11);
-    // lanes in the agent's frame: team 1 sees its own lanes swapped by map.laneFor
     for (0..map.lane_count) |l| o.bit(g.lane_open[team][map.laneFor(@intCast(l), team)]);
     for (0..map.lane_count) |l| o.bit(g.lane_open[foe][map.laneFor(@intCast(l), team)]);
     o.put(std.math.clamp((g.next_wave - g.time) / game.wave_interval, 0, 1));
     o.bit(team == 1);
     o.pad(off_hero);
 
-    // every hero: own team's slots, then the enemy's
     for ([2]u8{ team, foe }) |t| for (g.heroes[t]) |e| {
         const eu = g.w.get(e, .unit).?;
         const eh = g.w.get(e, .hero).?;
@@ -830,7 +793,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         o.pad(o.i + hero_f - 10 - data.core_hero_count);
     };
 
-    // structures (positions are fixed: alive, health, open to damage, aiming at me)
     for ([2]u8{ team, foe }) |t| for (env.structs[t]) |e| {
         const su = g.w.get(e, .unit) orelse {
             o.pad(o.i + struct_f);
@@ -845,7 +807,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     };
     std.debug.assert(o.i == off_ent);
 
-    // nearest seen units
     var near: [ent_k]struct { d: f32, e: Entity } = undefined;
     var n: usize = 0;
     var q = g.w.query(&.{ .unit, .pos, .health });
@@ -943,7 +904,6 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     }
 }
 
-/// Layout and names for the wrapper, as JSON.
 pub fn describe(cfg: Config, w: *std.Io.Writer) !void {
     try w.print("{{\"obs\":{d},\"mask\":{d},\"action_dims\":[{d},{d},{d},{d}],\"agents_per_env\":{d},\"num_envs\":{d},", .{ obs_n, mask_n, action_dims[0], action_dims[1], action_dims[2], action_dims[3], Batch.agentsPerEnv(cfg), cfg.num_envs });
     try w.print("\"blocks\":{{\"self\":[{d},{d}],\"global\":[{d},{d}],\"heroes\":[{d},{d}],\"structures\":[{d},{d}],\"entities\":[{d},{d}]}},", .{ off_self, self_f, off_glob, glob_f, off_hero, hero_f, off_struct, struct_f, off_ent, ent_f });

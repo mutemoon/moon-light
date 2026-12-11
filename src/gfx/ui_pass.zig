@@ -1,4 +1,3 @@
-//! Shared Vulkan UI pipeline and draw call used by both the main renderer and the standalone look-ui tool.
 const std = @import("std");
 const c = @import("c");
 const scene = @import("scene.zig");

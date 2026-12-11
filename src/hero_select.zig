@@ -1,4 +1,3 @@
-//! Hero browser state, role filtering, UTF-8 search, quick strip, and 160-hero modal grid.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const view = @import("view_state.zig");
@@ -242,11 +241,13 @@ pub const PickerState = struct {
             u.panel(db);
             if (self.drawer_open or u.hover(db)) u.slab(db, 1);
             u.print(db.x + drawer_w * 0.5, db.y + db.h * 0.5, 11, .center, if (self.drawer_open) sprout else white, "全览 ({d})", .{match_count});
-            if (u.button(db)) self.drawer_open = !self.drawer_open;
+            if (u.button(db)) {
+                self.drawer_open = !self.drawer_open;
+                if (!self.drawer_open) self.focused = false;
+            }
         }
     }
 
-    /// Top strip on the hero-select stage: role tabs + search + 9 visible quick pills.
     pub fn drawBar(self: *PickerState, u: *Ui, hovered: *?usize, card_y: f32, scroll: f32) ?data.HeroKind {
         var buf: [data.hero_count]data.HeroKind = undefined;
         const list = self.filter(&buf);
@@ -262,11 +263,9 @@ pub const PickerState = struct {
         const strip_w = @as(f32, @floatFromInt(win_n)) * pw + @as(f32, @floatFromInt(win_n - 1)) * gap;
         const x0 = u.w / 2 - strip_w * 0.5;
 
-        // Row 1: role filter tabs + search bar + full-grid drawer toggle.
         const bar_r: Rect = .{ .x = x0, .y = card_y - 78, .w = strip_w, .h = 28 };
         self.drawControls(u, bar_r, list.len, true);
 
-        // Row 2: fast paging (<< / < / up to 9 filtered pills / > / >>).
         const y = card_y - 44;
         if (list.len == 0) {
             const empty_r: Rect = .{ .x = x0, .y = y, .w = strip_w, .h = 34 };
@@ -327,7 +326,6 @@ pub const PickerState = struct {
         return picked;
     }
 
-    /// Full paginated 160-hero modal browser (8x5 = 40/page) usable in Hero Select & Training.
     pub fn drawGridModal(self: *PickerState, u: *Ui, title: []const u8, current: ?data.HeroKind, scroll: f32) ?data.HeroKind {
         var buf: [data.hero_count]data.HeroKind = undefined;
         const list = self.filter(&buf);
@@ -336,7 +334,6 @@ pub const PickerState = struct {
         const sprout = ui.rgba(style.ui.sprout, 1);
         const bark = ui.rgba(style.ui.bark, 1);
 
-        // Dim backdrop captures clicks behind the modal.
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.72));
         const mw = @min(940, u.w - 40);
         const mh = @min(520, u.h - 40);
@@ -407,7 +404,6 @@ pub const PickerState = struct {
             }
         }
 
-        // Bottom pagination bar.
         const py = my + mh - 38;
         const pb: Rect = .{ .x = mx + mw * 0.5 - 150, .y = py, .w = 64, .h = 26 };
         const nb: Rect = .{ .x = mx + mw * 0.5 + 86, .y = py, .w = 64, .h = 26 };
@@ -435,7 +431,6 @@ fn shiftOffset(cur: usize, max_off: usize, delta: isize) usize {
 
 var ios_skill_tip: ?usize = null;
 
-/// Full hero-select overlay: title, role/search bar, three stage cards, and optional 160-hero grid modal.
 pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: f32) ?data.HeroKind {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
@@ -519,7 +514,6 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
     var buf: [data.hero_count]data.HeroKind = undefined;
     try std.testing.expectEqual(@as(usize, 160), st.filter(&buf).len);
 
-    // Every role returns a non-empty strict subset
     for (std.enums.values(Role)) |r| {
         if (r == .all) continue;
         st.role = r;
@@ -533,7 +527,6 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
     try std.testing.expectEqual(data.HeroKind.ash, orig[1]);
     st.role = .all;
 
-    // English ID & Chinese name searches across wave heroes
     const checks = [_]struct { q: []const u8, want: data.HeroKind }{
         .{ .q = "yasuo", .want = .yasuo },
         .{ .q = "mel", .want = .mel },
@@ -557,7 +550,6 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
         _ = st.stageWindow(res);
     }
 
-    // Typing, UTF-8 backspace, and Esc clearing
     st.clearQuery();
     st.focused = true;
     st.handleTyping(&.{ 'y', 'a', 's' }, false, false);
@@ -566,4 +558,8 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
     try std.testing.expectEqualStrings("ya", st.querySlice());
     st.handleTyping(&.{}, false, true);
     try std.testing.expectEqual(@as(usize, 0), st.query_len);
+    try std.testing.expect(st.focused);
+    st.handleTyping(&.{}, false, true);
+    try std.testing.expect(!st.focused);
+    try std.testing.expect(!st.drawer_open);
 }

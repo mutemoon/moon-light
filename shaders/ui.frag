@@ -13,22 +13,10 @@ layout(location = 2) flat in vec4 v_color;
 layout(location = 3) flat in vec4 v_border;
 layout(location = 4) flat in vec4 v_param;
 layout(location = 5) flat in vec2 v_size;
-// modes: 0 box, 1 glyph, 2 cooldown sweep, 3 icon (uv.x id, color rgb hue, a = lit), 4 wood panel, 5 minimap, 6 meter fill, 7 moss sprig,
-// 8 overhead bar, 9 pointer, 10 panel bar, 11 panel shield, 12 effect texture, 13 obsidian slate, 14 gradient scrim, 15 tactical CTA
 layout(location = 0) out vec4 o_color;
 #include "meter.glsl"
 #include "ui_client.glsl"
 
-// Pointed leaf from a to b with half-width w; negative inside (px).
-float leafDist(vec2 p, vec2 a, vec2 b, float w) {
-    vec2 ba = b - a, pa = p - a;
-    float l = length(ba), t = dot(pa, ba) / (l * l);
-    float side = abs(pa.x * ba.y - pa.y * ba.x) / l;
-    if (t < 0.0 || t > 1.0) return min(length(pa), length(p - b));
-    return side - w * sin(3.14159 * pow(t, 0.72));
-}
-
-// Signed distance to the outline of an n-gon (n <= 7) with its first vertex at P[0]; negative inside.
 float sdPolyN(vec2 a, vec2 P[7], int n) {
     float dd = dot(a - P[0], a - P[0]);
     float sg = 1.0;
@@ -42,7 +30,6 @@ float sdPolyN(vec2 a, vec2 P[7], int n) {
     return sg * sqrt(dd);
 }
 
-// Signed distance to the line through X and Y, positive on the side away from G (the triangle's centre).
 float halfPlane(vec2 q, vec2 X, vec2 Y, vec2 G) {
     vec2 e = Y - X;
     vec2 n = normalize(vec2(e.y, -e.x));
@@ -52,11 +39,11 @@ float halfPlane(vec2 q, vec2 X, vec2 Y, vec2 G) {
 
 void main() {
     int mode = int(v_param.x + 0.5);
-    if (mode == 1) {                       // glyph
+    if (mode == 1) {
         o_color = vec4(srgb(v_color.rgb), v_color.a * texture(font_tex, v_uv).r);
         return;
     }
-    if (mode == 12) {                      // effect texture: view 0 tinted, 1-4 one channel, 5 live (flow + erosion)
+    if (mode == 12) {
         int view = int(v_border.y + 0.5);
         vec4 tx = texture(vfx_tex, vec3(v_uv, v_border.x));
         vec3 c;
@@ -75,7 +62,7 @@ void main() {
     vec2 q = abs(v_local - v_size * 0.5) - v_size * 0.5 + v_param.y;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - v_param.y;
     float cover = clamp(0.5 - d, 0.0, 1.0);
-    if (mode == 2) {                       // radial cooldown sweep, value = fraction left
+    if (mode == 2) {
         vec2 k = v_local - v_size * 0.5;
         float ang = atan(k.x, -k.y) / 6.2831853;
         if (ang < 0.0) ang += 1.0;
@@ -99,27 +86,26 @@ void main() {
         o_color = vec4(mix(c, srgb(v_border.rgb), b * v_border.a), cover);
         return;
     }
-    if (mode == 5) { // minimap: the same fields as the ground; border.x flips it for the far side
+    if (mode == 5) {
         vec2 q = v_local / v_size;
         q.y = 1.0 - q.y;
         if (v_border.x > 0.5) q = 1.0 - q;
         vec2 p = q * MAP;
         vec4 m = land(p);
         vec2 wb = wet_brush(p);
-        vec3 c = mix(srgb(ST_moss_hi), srgb(ST_ash_hi), m.z) * 0.9;
-        c = mix(c, srgb(ST_water_hi) * 1.5, smoothstep(0.3, -0.3, wb.x));
-        c = mix(c, srgb(ST_leaf_hi) * 1.2, smoothstep(0.3, 0.6, wb.y));
-        c = mix(c, srgb(ST_path_hi) * 1.5, smoothstep(0.4, 0.6, max(m.x, m.y)));
-        c = mix(c, srgb(ST_ui_panel) * 0.8, smoothstep(0.4, -0.4, m.w));
-        c = mix(c, srgb(ST_ui_moss) * 0.7, smoothstep(0.8, 0.0, abs(m.w + 0.3)) * 0.6);
-        // Fog: the ground's veil, from the same sight grid (metres over MAP), edge warped the same way.
+        vec3 c = mix(srgb(ST_moss_hi) * 0.72, srgb(ST_ash_hi) * 0.85, m.z);
+        c = mix(c, srgb(ST_water_hi) * 1.45, smoothstep(0.3, -0.3, wb.x));
+        c = mix(c, srgb(ST_leaf_hi) * 0.92, smoothstep(0.3, 0.6, wb.y));
+        c = mix(c, srgb(ST_path_hi) * 1.18, smoothstep(0.4, 0.6, max(m.x, m.y)));
+        c = mix(c, srgb(ST_ui_panel) * 0.65, smoothstep(0.4, -0.4, m.w));
+        c = mix(c, srgb(ST_ui_obs_rim_hi) * 0.85, smoothstep(0.8, 0.0, abs(m.w + 0.3)) * 0.45);
         vec2 fw = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 13.0)) - 0.5) * 1.6;
         float fv = texture(fog_tex, clamp(fw / MAP, 0.0, 1.0)).r;
-        c = mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), fogDark(fv));
+        c = mix(c, srgb(ST_veil) * (0.78 + 0.22 * vnoise(p * 3.0)), fogDark(fv));
         o_color = vec4(c, cover);
         return;
     }
-    if (mode == 8 || mode == 10 || mode == 11) { // HUD bars: meter.glsl
+    if (mode == 8 || mode == 10 || mode == 11) {
         meterFace(mode);
         return;
     }
@@ -131,71 +117,49 @@ void main() {
         return;
     }
     if (mode == 4) {
-        // Slab of wood: four unequal cut corners in fixed pixels, whittled edge, bark rim, pine-green face.
         float k = v_param.z, lit = v_param.w;
         vec2 hc = v_local - v_size * 0.5, p = v_local / k;
-        float cut = v_param.y > 0.5 ? 4.0 : (hc.y < 0.0 ? (hc.x < 0.0 ? 20.0 : 4.0) : (hc.x < 0.0 ? 5.0 : 12.0));
+        float cut = v_param.y > 0.5 ? 4.0 : (hc.y < 0.0 ? (hc.x < 0.0 ? 14.0 : 4.0) : (hc.x < 0.0 ? 4.0 : 10.0));
         cut *= k * clamp(min(v_size.x, v_size.y) / (k * 110.0), 0.35, 1.0);
         float dc = (abs(hc.x) + abs(hc.y) - (v_size.x + v_size.y) * 0.5 + cut) * 0.70710678;
         vec2 e = abs(hc) - v_size * 0.5;
-        float dt = max(max(e.x, e.y), dc) + vnoise(p * 0.06 + v_size * 0.01) * 1.6 * k;
+        float dt = max(max(e.x, e.y), dc);
         float cov = clamp(0.5 - dt, 0.0, 1.0);
         float q = v_local.y / v_size.y, depth = -dt / k;
-        float grain = fbm(vec2(p.x * 0.012, p.y * 0.35 + fbm(p * 0.01) * 3.0));
-        float dapple = smoothstep(0.55, 0.8, fbm(p * 0.014 + 3.0)) * (1.0 - q);
-        vec3 c = srgb(ST_ui_panel) * (mix(1.15, 0.72, q) + (grain - 0.5) * 0.16 + dapple * 0.12);
-        // Rim: rough bark, lit from above, with a shadow where the face drops below it.
-        float rough = vnoise(p * vec2(0.5, 0.5)) * 0.6 + vnoise(p * vec2(0.11, 0.9)) * 0.4;
-        float up = clamp(0.75 - q * 0.7 + (rough - 0.5) * 0.5, 0.0, 1.0);
-        vec3 bark = mix(srgb(ST_ui_bark) * 0.55, srgb(ST_ui_bark_hi) * 0.75, up);
-        bark = mix(bark, srgb(ST_ui_sprout) * 0.8, lit * smoothstep(1.4, 0.6, abs(depth - 2.2)));
-        c *= mix(0.55, 1.0, smoothstep(3.5, 8.5, depth));
-        float rim = smoothstep(4.4, 3.4, depth);
-        c = mix(c, bark, rim);
-        c = mix(c, srgb(ST_ui_slot) * 0.6, smoothstep(1.2, 0.3, depth) * 0.8);
+        float flute = sin(p.x * 1.15) * 0.022;
+        vec3 c = mix(srgb(ST_ui_obs_top), srgb(ST_ui_panel), q * 0.82) * (1.0 + flute);
+        float top_hl = smoothstep(2.4, 0.6, p.y) * smoothstep(1.2, 3.0, depth) * 0.22;
+        c += srgb(ST_ui_obs_rim_hi) * top_hl;
+        vec3 rim_c = mix(srgb(ST_ui_bark), srgb(ST_ui_bark_hi), (1.0 - q) * 0.65 + lit * 0.35);
+        rim_c = mix(rim_c, srgb(ST_ui_sprout), lit * smoothstep(1.3, 0.4, abs(depth - 1.5)) * 0.85);
+        float rim = smoothstep(2.2, 1.3, depth);
+        c = mix(c, rim_c, rim);
+        c = mix(c, srgb(ST_ui_slot) * 0.65, smoothstep(0.8, 0.2, depth) * 0.75);
         o_color = vec4(c, max(v_color.a, rim) * cov);
         return;
     }
     if (mode == 7) {
-        // Moss creeping along the panel's top edge (y = 30 of 46 px) and one sprig leaning over it.
         float k = v_param.z;
         vec2 p = v_local / k;
-        float w = v_size.x / k, t = p.x / w, soft = 0.8 / k;
-        float tuft = fbm(p * 0.16) * 0.7 + vnoise(p * 0.55) * 0.3;
-        float fade = pow(clamp(1.0 - t, 0.0, 1.0), 0.8) * smoothstep(0.07, 0.17, t);
-        float md = abs(p.y - 31.0 - (tuft - 0.5) * 2.0) - (1.0 + 11.0 * tuft) * fade + 2.2;
-        float moss = smoothstep(soft, -soft, md);
-        vec3 c = mix(srgb(ST_ui_moss) * 0.45, srgb(ST_ui_moss_hi) * 0.7, clamp((34.0 - p.y) / 9.0, 0.0, 1.0) * vnoise(p * 0.9));
-        // Stem bends right; leaves shrink and crowd unevenly toward the tip.
-        vec2 root = vec2(20.0, 31.0);
-        float a = moss;
-        float sx = clamp((p.x - root.x) / 62.0, 0.0, 1.0);
-        float sy = root.y - 25.0 * pow(sx, 0.55) + 4.0 * sx * sx;
-        float stem = smoothstep(soft, -soft, abs(p.y - sy) * 0.8 - 0.8) * step(root.x, p.x) * step(p.x, root.x + 62.0);
-        c = mix(c, srgb(ST_ui_bark_hi) * 0.6, stem);
-        a = max(a, stem);
-        const vec4 lf[6] = vec4[6](vec4(26.0, 19.5, 8.0, 13.0), vec4(31.0, 16.0, 47.0, 26.0), vec4(42.0, 11.5, 44.0, 1.0), vec4(54.0, 9.5, 70.0, 18.0), vec4(62.0, 9.0, 71.0, 1.5), vec4(80.0, 10.0, 91.0, 13.5)); // lint:ok leaf base and tip, px
-        for (int i = 0; i < 6; i++) {
-            float d = leafDist(p, lf[i].xy, lf[i].zw, i == 1 ? 4.6 : i == 3 ? 3.8 : 2.8);
-            float m = smoothstep(soft, -soft, d);
-            vec2 ba = lf[i].zw - lf[i].xy, pa = p - lf[i].xy;
-            float s = (pa.x * ba.y - pa.y * ba.x) / length(ba);
-            vec3 g = mix(srgb(ST_ui_moss) * 0.8, srgb(ST_ui_moss_hi), smoothstep(-0.4, 0.4, s) * 0.75);
-            c = mix(c, g, m);
-            a = max(a, m);
-        }
+        float w = v_size.x / k, t = p.x / max(w, 1.0), soft = 0.8 / k;
+        float bar_x = smoothstep(0.04, 0.14, t) * smoothstep(0.96, 0.52, t);
+        float bar = smoothstep(soft, -soft, abs(p.y - 30.5) - 0.75) * bar_x;
+        float halo = exp(-abs(p.y - 30.5) * 0.42) * bar_x * 0.32;
+        float tick1 = smoothstep(soft, -soft, max(abs(p.x - 18.0) - 0.8, abs(p.y - 27.5) - 3.0));
+        float tick2 = smoothstep(soft, -soft, max(abs(p.x - 25.0) - 0.7, abs(p.y - 28.5) - 2.0));
+        float tick3 = smoothstep(soft, -soft, max(abs(p.x - 31.0) - 0.6, abs(p.y - 29.2) - 1.3));
+        float ticks = max(tick1, max(tick2, tick3));
+        vec3 c = mix(srgb(ST_ui_obs_rim_hi), srgb(ST_ui_sprout), max(bar, ticks * 0.7));
+        float a = clamp(max(max(bar, ticks * 0.85), halo), 0.0, 1.0);
         o_color = vec4(c, a);
         return;
     }
     if (mode == 9) {
-        // The game's own pointer (pointer.zig). uv.x kind, uv.y tilt (edge chevron), value.w press scale or ripple progress.
-        // Kinds: 0 arrow, 1 click, 2 enemy, 3 ally, 4 attack-move crosshair, 5 edge chevron, 6 ripple.
-        // Mode 9, not 8: mode 8 is the HUD meter above.
         int kind = int(v_uv.x + 0.5);
-        float unit = v_size.x / 32.0; // framebuffer px per virtual px
-        vec2 p = v_local / unit;      // virtual px inside the 32 cell
+        float unit = v_size.x / 32.0;
+        vec2 p = v_local / unit;
         float value = v_param.w;
-        if (kind == 6) {              // landing ring: grows and fades
+        if (kind == 6) {
             float r = mix(3.0, 15.0, pow(value, 0.6));
             float ring = abs(length(p - vec2(16.0)) - r) - mix(1.8, 0.4, value);
             o_color = vec4(srgb(ST_ui_sprout), clamp(0.5 - ring * unit, 0.0, 1.0) * (1.0 - value));
@@ -203,7 +167,7 @@ void main() {
         }
         float d;
         vec3 fill;
-        if (kind == 4) {              // crosshair: ring, four ticks, a dot; the ticks turn slowly
+        if (kind == 4) {
             float spin = frame.sun.w * 0.9;
             vec2 c = p - vec2(16.0);
             c = vec2(c.x * cos(spin) - c.y * sin(spin), c.x * sin(spin) + c.y * cos(spin));
@@ -212,44 +176,34 @@ void main() {
             vec2 bv = abs(vec2(c.x, abs(c.y) - 12.3)) - vec2(0.9, 2.2);
             d = min(min(ring, length(max(bh, 0.0)) + min(max(bh.x, bh.y), 0.0)), min(length(max(bv, 0.0)) + min(max(bv.x, bv.y), 0.0), length(c) - 1.4));
             fill = srgb(ST_ui_bad);
-        } else if (kind == 5) {       // edge chevron: a triangle turned toward the scroll, centred on the hotspot
+        } else if (kind == 5) {
             float s = sin(v_uv.y), co = cos(v_uv.y);
-            float push = 0.6 + 0.6 * sin(frame.sun.w * 5.0); // the chevron nudges toward the edge it points at
+            float push = 0.6 + 0.6 * sin(frame.sun.w * 5.0);
             vec2 c = p - vec2(16.0) - vec2(s, -co) * push;
             vec2 q = vec2(c.x * co + c.y * s, -c.x * s + c.y * co);
-            // Convex: the distance is the largest signed distance to its three half-planes, so it has no far tail.
             vec2 A = vec2(0.0, -6.5), B = vec2(5.5, 4.5), C = vec2(-5.5, 4.5), G = (A + B + C) / 3.0;
             d = max(max(halfPlane(q, A, B, G), halfPlane(q, B, C, G)), halfPlane(q, C, A, G));
             fill = srgb(ST_ui_text);
-        } else {                      // arrow, tip at the origin, scaled about the tip by the press
+        } else {
             vec2 a = p / value;
-            // Arrow outline, tip first, clockwise: shaft down, barb out, notch back in.
             vec2 P[7] = vec2[7](vec2(0.0, 0.0), vec2(0.0, 16.5), vec2(4.0, 12.8), vec2(6.9, 19.2), vec2(9.6, 18.0), vec2(6.8, 11.8), vec2(12.0, 11.8));
             float sd = sdPolyN(a, P, 7);
-            // A hand-cut edge: a little wobble along the outline.
-            d = (sd + (vnoise(a * 0.9) - 0.5) * 0.45) * value;
-            if (kind == 1) fill = srgb(ST_ui_sprout);
-            else if (kind == 2) fill = srgb(ST_ui_bad);
-            else if (kind == 3) fill = srgb(ST_ui_good);
-            // Carved wood: lighter toward the barb, grain from fbm, the kind's colour tinted in, and a moss leaf tied on the shaft.
-            float grain = fbm(a * 0.8);
-            vec3 wood = mix(srgb(ST_ui_bark), srgb(ST_ui_bark_hi), clamp(0.35 + 0.5 * grain - a.y * 0.02, 0.0, 1.0));
-            vec3 tint = kind == 1 ? srgb(ST_ui_sprout) : kind == 2 ? srgb(ST_ui_bad) : kind == 3 ? srgb(ST_ui_good) : wood;
-            fill = mix(wood, tint, kind == 0 ? 0.0 : 0.6);
-            vec2 lq = (a - vec2(4.6, 7.2)) * mat2(0.8, -0.6, 0.6, 0.8);
-            float leaf = length(lq / vec2(3.4, 1.5)) - 1.0;
-            fill = mix(fill, srgb(ST_ui_moss_hi) * mix(0.8, 1.1, grain), clamp(0.5 - leaf * 6.0, 0.0, 1.0));
+            d = sd * value;
+            float bevel = clamp(0.85 - a.y * 0.032 + (a.x - a.y * 0.4) * 0.04, 0.0, 1.0);
+            vec3 alloy = mix(srgb(ST_ui_obs_top), srgb(ST_ui_text), bevel * 0.72);
+            vec3 tint = kind == 1 ? srgb(ST_ui_sprout) : kind == 2 ? srgb(ST_ui_bad) : kind == 3 ? srgb(ST_ui_good) : alloy;
+            fill = mix(alloy, tint, kind == 0 ? 0.0 : 0.65);
+            float node = length(a - vec2(4.2, 8.8)) - 1.25;
+            fill = mix(fill, srgb(ST_ui_sprout) * 1.15, clamp(0.5 - node * 2.5, 0.0, 1.0));
         }
-        if (kind == 4) {              // thin lines: the dark halo sits outside them, the red line on top
+        if (kind == 4) {
             float cover = clamp(0.5 - (d - 1.0) * unit, 0.0, 1.0);
             o_color = vec4(mix(srgb(ST_ui_slot), fill, clamp(0.5 - d * unit, 0.0, 1.0)), cover);
             return;
         }
-        // Body inside a dark rim one virtual px wide.
         float cover = clamp(0.5 - d * unit, 0.0, 1.0);
         float body = clamp(0.5 - (d + 1.1 * value) * unit, 0.0, 1.0);
         vec3 bodyc = mix(srgb(ST_ui_slot), fill, body);
-        // A breathing glow just outside the rim: sprout for the plain pointer, red for an enemy (quicker), green for an ally.
         float rate = kind == 2 ? 6.0 : 2.2;
         vec3 glow_col = kind == 2 ? srgb(ST_ui_bad) : kind == 3 ? srgb(ST_ui_good) : srgb(ST_ui_sprout);
         float breath = 0.55 + 0.45 * sin(frame.sun.w * rate);

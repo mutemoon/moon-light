@@ -1,16 +1,3 @@
-//! L2 Myology Module 4: Shoulder, Arm & Hand Musculature (`muscle_arm.zig`).
-//! Calibrated against `ref_03_773282198565576727.jpg` & `ref_05` with true 3-pass BVH layer draping:
-//!   Pass 1 (Deep): Brachialis (+ lateral wedge), Coracobrachialis, Triceps Medial, FDS.
-//!   Pass 2 (Superficial — draped over Pass 1 BVH):
-//!      - 3-Part Multipennate Deltoid Cap tapering tightly between biceps, brachialis & triceps
-//!      - Compartment-flattened twin Biceps Long/Short + high-peaked Triceps Long/Lateral + Anconeus
-//!      - Interlocking packed Forearm Compartments (helically twisted Brachioradialis, ECRL, ECRB,
-//!        Pronator Teres, FCR, Palmaris Longus, FCU, Extensor Digitorum + 3 dorsal slips, EDM, ECU, APL/EPB)
-//!        with rich proximal bellies & slender bone-hugging wrist tendons + intrinsic hand muscles.
-//!   Pass 3 (Coplanar Aponeuroses & Retinacula — draped flush over Pass 2 BVH!):
-//!      - Triceps Horseshoe Aponeurosis & Bicipital Aponeurosis draped directly onto real muscle geometry
-//!        (zero floating gap on atrophy, zero red breakthrough on hypertrophy!)
-//!      - Wrist Flexor/Extensor Retinacula & Palmar Aponeurosis.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -40,7 +27,6 @@ const DigitChain = struct {
 };
 
 const HandRig = struct {
-    // World-space orthonormal hand axes & stature scales
     h_dist: Vec3,
     h_dors: Vec3,
     h_palm: Vec3,
@@ -50,7 +36,6 @@ const HandRig = struct {
     hw: f32,
     br: f32,
 
-    // Distal forearm & carpal landmarks (1:1 synced with L1 bones/arm.zig)
     lister_tub: Vec3,
     rad_lat_rim_prox: Vec3,
     rad_lat_rim_dist: Vec3,
@@ -63,7 +48,6 @@ const HandRig = struct {
     carpal_tunnel_c: Vec3,
     carpal_dors_arch: Vec3,
 
-    // 6 Dorsal Extensor Retinaculum Compartments (exact pulley waypoints!)
     comp1_apl_epb: Vec3,
     comp2_ecrl_ecrb: Vec3,
     comp3_epl: Vec3,
@@ -71,7 +55,6 @@ const HandRig = struct {
     comp5_edm: Vec3,
     comp6_ecu: Vec3,
 
-    // Thumb chain
     th_base: Vec3,
     th_mc_mid: Vec3,
     th_mcp: Vec3,
@@ -87,7 +70,6 @@ const HandRig = struct {
     th_rad: Vec3,
     th_uln: Vec3,
 
-    // Digits 2..5 (0=index, 1=middle, 2=ring, 3=pinky)
     digits: [4]DigitChain,
 };
 
@@ -103,7 +85,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const el = atlas.bind_joints[@intFromEnum(b_fa)];
     const wr = atlas.bind_joints[@intFromEnum(b_hd)];
 
-    // Match L1 bones/arm.zig humerus, radius, ulna bind frames 1:1
     const p_hum_prox = sh.add(Vec3.init(-side * (0.002 + 0.005 * sp.stylize_anime) * k, (-0.012 + 0.008 * sp.stylize_anime) * k, -0.002 * k));
     const h_vec = el.sub(p_hum_prox);
     const h_len = @max(ms.vecLen(h_vec), 0.12);
@@ -117,7 +98,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const fz = ms.safeNorm(Vec3.init(0, 0, 1).sub(fy.mul(fy.z)), Vec3.init(0, 0, 1));
     const fx = ms.safeNorm(fz.cross(fy).mul(side), Vec3.init(side, 0, 0));
 
-    // Radius frame for Lister's tubercle & distal radial rim
     const rad_prox_b = el.add(hx.mul(0.0115 * br)).add(hy.mul(0.0116 * k)).add(hz.mul(0.0056 * br));
     const rad_dist_b = wr.add(fx.mul(0.0004 * br)).add(fy.mul(-0.0018 * k)).add(fz.mul(0.0068 * br));
     const r_vec = rad_dist_b.sub(rad_prox_b);
@@ -132,7 +112,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
         }
     }.run;
 
-    // Ulna frame for distal ulnar head dorsal face
     const ulna_prox_b = el.add(hx.mul(-0.0062 * br)).add(hy.mul(0.0025 * k)).add(hz.mul(0.0038 * br));
     const ulna_dist_b = wr.add(fx.mul(0.0012 * br)).add(fy.mul(-0.0048 * k)).add(fz.mul(-0.0114 * br));
     const u_vec = ulna_dist_b.sub(ulna_prox_b);
@@ -141,7 +120,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const u_uz = ms.safeNorm(hz.sub(u_uy.mul(hz.dot(u_uy))), Vec3.init(0, 0, 1));
     const u_ux = ms.safeNorm(u_uz.cross(u_uy).mul(side), Vec3.init(side, 0, 0));
 
-    // Hand bind frame (exact mirror of L1 bones/arm.zig lines 1454-1463)
     const h_dist_b = ms.safeNorm(fy.add(Vec3.init(side * 0.14, -0.05, 0.08)), fy);
     const h_dors_b = ms.safeNorm(Vec3.init(0, 0, 1).cross(h_dist_b).mul(side), Vec3.init(side, 0, 0));
     const h_rad_b = ms.safeNorm(h_dist_b.cross(h_dors_b).mul(side), Vec3.init(0, 0, 1));
@@ -168,7 +146,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const h_palm_w = h_dors_w.mul(-1.0);
     const h_uln_w = h_rad_w.mul(-1.0);
 
-    // Distal forearm & dorsal wrist compartment landmarks
     const lister_tub = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(0.0102 * br, r_len - 0.0080 * k, 0.0024 * br));
     const rad_lat_rim_prox = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(-0.0010 * br, r_len - 0.0155 * k, 0.0138 * br));
     const rad_lat_rim_dist = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(0.0010 * br, r_len + 0.0040 * k, 0.0152 * br));
@@ -181,7 +158,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const carpal_tunnel_c = atlas.pt(b_hd, handPtB(wr, h_rad_b, h_dors_b, h_dist_b, 0.0025 * hw, -0.0062 * hw, 0.0155 * hsl));
     const carpal_dors_arch = atlas.pt(b_hd, handPtB(wr, h_rad_b, h_dors_b, h_dist_b, 0.0015 * hw, 0.0078 * hw, 0.0095 * hsl));
 
-    // Exact 6 Dorsal Extensor Compartments across distal radius + ulna
     const comp1_apl_epb = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(0.0030 * br, r_len - 0.0020 * k, 0.0162 * br));
     const comp2_ecrl_ecrb = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(0.0096 * br, r_len - 0.0040 * k, 0.0086 * br));
     const comp3_epl = mapRad(atlas, b_fa, rad_prox_b, r_ux, r_uy, r_uz, Vec3.init(0.0102 * br, r_len - 0.0040 * k, -0.0005 * br));
@@ -189,7 +165,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const comp5_edm = mapRad(atlas, b_fa, ulna_prox_b, u_ux, u_uy, u_uz, Vec3.init(0.0078 * br, u_len + 0.0015 * k, 0.0042 * br));
     const comp6_ecu = mapRad(atlas, b_fa, ulna_prox_b, u_ux, u_uy, u_uz, Vec3.init(0.0068 * br, u_len + 0.0020 * k, -0.0048 * br));
 
-    // Thumb chain (exact mirror of L1 bones/arm.zig lines 1531-1595)
     const th_base_b = handPtB(wr, h_rad_b, h_dors_b, h_dist_b, 0.0190 * hw, (-0.0044 + 0.0035 * sp.stylize_anime) * hw, (0.0228 + 0.012 * sp.stylize_anime) * hsl);
     const th_mc_dir_b = ms.safeNorm(h_rad_b.mul(0.50).add(h_dors_b.mul(-0.34 * curl_k)).add(h_dist_b.mul(0.796)), h_dist_b);
     const th_dors_raw_b = h_dors_b.mul(0.72).add(h_rad_b.mul(0.69));
@@ -214,7 +189,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     const th_d_dors_w = handDirW(atlas, b_hd, th_ip_b, th_d_dors_b);
     const th_rad_w = handDirW(atlas, b_hd, th_base_b, th_rad_b);
 
-    // Digits 2..5 (exact mirror of L1 bones/arm.zig lines 1620-1767)
     const FSpec = struct {
         mc_base: [3]f32,
         mc_head: [3]f32,
@@ -335,8 +309,6 @@ fn buildHandRig(atlas: *const ms.LandmarkAtlas, anc: *const ba.OsteoAnchors, sid
     };
 }
 
-/// Emits a 100% pure-collagen pearlescent tendon ribbon / dorsal hood (`extra = 1.0`, `.tendon` material,
-/// zero red muscle spots!) along a quadratic trajectory `(p0 -> pm -> p1)` with transverse half-widths `(w0, wm, w1)`.
 fn addTendonRibbon(
     mb: *ms.MuscleBuilder,
     name: []const u8,
@@ -464,7 +436,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         .anime_soften = 0.26,
     };
 
-    // Precompute pose-invariant anatomical frames for both arms
     var frames: [2]ArmFrame = undefined;
     for ([2]f32{ 1.0, -1.0 }, 0..) |side, fi| {
         const si = ba.sideIdx(side);
@@ -542,9 +513,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         };
     }
 
-    // =========================================================================
-    // PASS 1 (DEEP LAYER): BRACHIALIS, CORACOBRACHIALIS, TRICEPS MEDIAL, FDS
-    // =========================================================================
     for (frames) |f| {
         const si = f.si;
         const h1 = anc.hum_shaft[si][1];
@@ -556,7 +524,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const cv = anc.carpal_volar[si];
         const hr = f.hand;
 
-        // 1A. Brachialis (Main Anterior-Medial Deep Cushion — fills medial humeral shaft cleanly!)
         {
             const brach_orig = ms.lerpV(h1, h2, 0.34).add(f.ua_ant.mul(0.005 * k)).add(f.ua_med.mul(0.002 * k));
             const brach_wp = [_]Vec3{
@@ -597,7 +564,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1B. Brachialis Lateral Head (sculpts iconic 3-tier Biceps-Brachialis-Triceps lateral profile, `ref_03`!)
         {
             const brl_orig = anc.deltoid_tub[si].add(f.ua_up.mul(0.012 * k)).add(f.ua_lat.mul(0.002 * k));
             const brl_wp = [_]Vec3{
@@ -639,7 +605,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1C. Coracobrachialis (fills proximal-mid medial humeral border cleanly!)
         {
             const cor_wp = [_]Vec3{
                 ms.lerpV(anc.coracoid[si], h1, 0.50).add(f.ua_med.mul(0.013 * k)).add(f.ua_ant.mul(0.002 * k)),
@@ -674,7 +639,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1D. Triceps Medial Head (broad deep posterior-medial cushion covering medial humeral septum!)
         {
             const tri_med_orig = ms.lerpV(h1, h2, 0.44).add(f.ua_post.mul(0.007 * k)).add(f.ua_med.mul(0.002 * k));
             const tri_med_wp = [_]Vec3{
@@ -713,7 +677,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1E. Flexor Digitorum Superficialis (FDS — deep medial forearm cushion hugging distal radius/ulna into carpal tunnel!)
         {
             const fds_wp = [_]Vec3{
                 ms.lerpV(us[1], rs[1], 0.46).add(f.hand_palm.mul(0.0112 * k)),
@@ -752,14 +715,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // Snapshot deep arm musculature into fast BVH (~1ms)!
     var arm_deep = try mb.captureLayerSurface();
     defer arm_deep.deinit();
 
-    // =========================================================================
-    // PASS 2 (SUPERFICIAL LAYER — DRAPED OVER `arm_deep`):
-    //   Multipennate Deltoid Cap, Twin Biceps, High-Peaked Triceps, Compact Packed Forearm, Hand!
-    // =========================================================================
     for (frames) |f| {
         const side = f.side;
         const si = f.si;
@@ -775,14 +733,12 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const hw = hr.hw;
         const hsl = hr.hsl;
 
-        // 2. DELTOID — 3-PART SEAMLESS MULTIPENNATE SHOULDER CAP (tight chain-link wedge into arm!)
         {
             const dt = anc.deltoid_tub[si];
             const gt = anc.hum_greater_tub[si];
             const acro = anc.acromion[si];
             const clav_ac = anc.clavicle_curve[si][6];
 
-            // Sharper, tighter teardrop V-convergence into deltoid tuberosity slot between biceps, brachialis & triceps!
             const dt_ant_hi = dt.add(f.ua_ant.mul(0.0082 * k)).add(f.ua_up.mul(0.007 * k));
             const dt_ant = dt.add(f.ua_ant.mul(0.0042 * k)).add(f.ua_up.mul(0.0015 * k));
             const dt_tip = dt.add(f.ua_down.mul(0.012 * k)).add(f.ua_lat.mul(0.0018 * k));
@@ -877,7 +833,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .nv = 18,
                 .color_tone = 0.62,
                 .epimysium = 0.15,
-                .shader_pennation = 1.0, // multipennate interlocking septa (`ref_03`)!
+                .shader_pennation = 1.0,
                 .bio = bio_deltoid,
             });
 
@@ -925,7 +881,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3. BICEPS BRACHII (Compartment-Flattened Twin Heads diving cleanly into cubital fossa!)
         {
             const flat_seam: f32 = 0.28;
             const bi_long_wp = [_]Vec3{
@@ -1015,7 +970,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 4. SUPERFICIAL TRICEPS HEADS & TRIANGULAR SHEET ANCONEUS
         {
             const tri_long_wp = [_]Vec3{
                 h1.add(f.ua_post.mul(0.0195 * k)).add(f.ua_med.mul(0.0115 * k)),
@@ -1097,7 +1051,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .vol_ratio = f.vol_triceps,
             });
 
-            // Triangular fan-shaped Anconeus smoothly bridging lateral epicondyle to olecranon & proximal ulna crest!
             const anc_orig = [_]Vec3{
                 anc.hum_lat_epi[si].add(f.ua_post.mul(0.004 * k)).add(f.ua_up.mul(0.003 * k)),
                 anc.hum_lat_epi[si].add(f.ua_post.mul(0.005 * k)),
@@ -1136,9 +1089,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 5. PACKED SUPERFICIAL FOREARM COMPARTMENTS (Seamless chain-link elbow + snug distal wrist + 6-compartment pulleys!)
         {
-            // Brachioradialis (smooth supracondylar emerge — zero jutting ear above elbow, snug to distal radius!)
             const br_wp = [_]Vec3{
                 anc.hum_lat_epi[si].add(f.ua_lat.mul(0.0056 * k)).add(f.ua_ant.mul(0.0086 * k)).add(f.ua_down.mul(0.006 * k)),
                 rs[1].add(f.fa_mid_rad.mul(0.0144 * k)).add(f.hand_dors.mul(0.0024 * k)),
@@ -1181,7 +1132,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // ECRL — Dorsal Compartment 2 (radial to Lister's tubercle -> dorsal base of MC2!)
             const ecrl_orig = ms.lerpV(anc.hum_lat_supra[si], anc.hum_lat_epi[si], 0.52);
             const ecrl_ins = hr.digits[0].mc_base.add(hr.h_dors.mul(0.0032 * hw)).add(hr.h_rad.mul(0.0014 * hw));
             const ecrl_wp = [_]Vec3{
@@ -1223,7 +1173,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // ECRB — Dorsal Compartment 2 (just ulnar to ECRL -> dorsal base of MC3!)
             const ecrb_ins = hr.digits[1].mc_base.add(hr.h_dors.mul(0.0034 * hw)).add(hr.h_rad.mul(0.0010 * hw));
             const ecrb_wp = [_]Vec3{
                 rs[0].add(f.hand_dors.mul(0.0116 * k)).add(f.hand_rad.mul(0.0028 * k)),
@@ -1263,7 +1212,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // Pronator Teres (snug cubital border)
             const pt_wp = [_]Vec3{
                 ms.lerpV(anc.hum_med_epi[si], rs[1], 0.44).add(f.ua_ant.mul(0.0124 * k)).add(f.hand_palm.mul(0.0026 * k)),
                 ms.lerpV(rs[1], rs[2], 0.40).add(f.hand_rad.mul(0.0088 * k)).add(f.hand_palm.mul(0.0034 * k)),
@@ -1298,7 +1246,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // FCR (tendon-audited `.wrist_flexor` — hugs distal radius `rs[4]` & scaphoid tunnel, ZERO bowstringing!)
             const fcr_wp = [_]Vec3{
                 ms.lerpV(anc.hum_med_epi[si], rs[1], 0.35).add(f.fa_mid_flex.mul(0.0130 * k)).add(f.hand_rad.mul(0.0035 * k)),
                 ms.lerpV(us[1], rs[1], 0.62).add(f.hand_palm.mul(0.0124 * k)).add(f.hand_rad.mul(0.0044 * k)),
@@ -1343,7 +1290,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .record_tendon = .wrist_flexor,
             });
 
-            // Palmaris Longus (hugs distal forearm `us[4]/rs[4]` straight into carpal tunnel apex — ZERO floating!)
             const pl_ins = hr.carpal_tunnel_c.add(hr.h_dist.mul(0.005 * hsl)).add(hr.h_palm.mul(0.0014 * hw));
             const pl_wp = [_]Vec3{
                 ms.lerpV(us[1], rs[1], 0.48).add(f.hand_palm.mul(0.0138 * k)).add(f.hand_rad.mul(0.001 * k)),
@@ -1386,7 +1332,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // FCU (hugs distal ulnar palmar cortex tightly — compensates ulna_shaft's -6.5mm ulnar offset, ZERO bowstringing!)
             const fcu_wp = [_]Vec3{
                 us[0].add(f.hand_palm.mul(0.0102 * k)).add(f.hand_uln.mul(0.0052 * k)),
                 us[1].add(f.hand_palm.mul(0.0124 * k)).add(f.hand_uln.mul(0.0046 * k)),
@@ -1426,12 +1371,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_forearm,
             });
 
-            // -----------------------------------------------------------------
-            // DORSAL COMPARTMENT 4: EXTENSOR DIGITORUM COMMUNIS (4 slips!) + EIP
-            // Compactly bunched through Comp 4 under extensor retinaculum, then
-            // cleanly fanning as crisp separate white cords along MC2..MC5 to MCP!
-            // -----------------------------------------------------------------
-            // 5A. EDC Middle (Main Belly -> Comp 4 -> Middle MCP dorsal hood)
             {
                 const d1 = hr.digits[1];
                 const ed_mid_wp = [_]Vec3{
@@ -1477,7 +1416,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5B. EDC Index slip (radial edge of Comp 4 -> fans cleanly to Index MCP!)
             {
                 const d0 = hr.digits[0];
                 const ed_idx_wp = [_]Vec3{
@@ -1516,7 +1454,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5C. EDC Ring slip (ulnar side of Comp 4 -> fans cleanly to Ring MCP!)
             {
                 const d2 = hr.digits[2];
                 const ed_ring_wp = [_]Vec3{
@@ -1555,7 +1492,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5D. Extensor Indicis Proprius (EIP — deep distal ulna through Comp 4 -> ulnar side of Index MCP!)
             {
                 const d0 = hr.digits[0];
                 const eip_orig = ms.lerpV(us[2], us[3], 0.35).add(f.hand_dors.mul(0.003 * k));
@@ -1594,7 +1530,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5E. Dorsal Compartment 5: Extensor Digiti Minimi (EDM -> over ulnar head -> Pinky MCP!)
             {
                 const d3 = hr.digits[3];
                 const edm_wp = [_]Vec3{
@@ -1633,7 +1568,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5F. Dorsal Compartment 6: ECU (snug along `us[3]` & `us[4]` into dorsoulnar styloid groove — ZERO bowstringing!)
             {
                 const ecu_wp = [_]Vec3{
                     us[1].add(f.hand_dors.mul(0.0118 * k)).add(f.hand_uln.mul(0.0046 * k)),
@@ -1675,12 +1609,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // -----------------------------------------------------------------
-            // ANATOMICAL SNUFFBOX TRIO:
-            //   Compartment 1 (Anterior-Radial Border): APL + EPB
-            //   Compartment 3 (Posterior-Ulnar Border): EPL hooking crisply around Lister's Tubercle!
-            // -----------------------------------------------------------------
-            // 5G. Abductor Pollicis Longus (APL — oblique forearm outcropping -> Comp 1 -> radial base of MC1!)
             {
                 const apl_orig = ms.lerpV(rs[1], us[1], 0.42).add(f.hand_dors.mul(0.005 * k));
                 const apl_wp = [_]Vec3{
@@ -1720,7 +1648,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5H. Extensor Pollicis Brevis (EPB — Comp 1 -> taut anterior snuffbox border to thumb prox phalanx!)
             {
                 const epb_orig = ms.lerpV(rs[2], rs[3], 0.25).add(f.hand_dors.mul(0.004 * k));
                 const epb_wp = [_]Vec3{
@@ -1761,12 +1688,11 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 5I. Extensor Pollicis Longus (EPL — hooks around Lister's Tubercle Comp 3, taut posterior snuffbox cord -> thumb DIP!)
             {
                 const epl_orig = ms.lerpV(us[1], us[2], 0.55).add(f.hand_dors.mul(0.004 * k));
                 const epl_wp = [_]Vec3{
                     ms.lerpV(rs[2], us[2], 0.55).add(f.hand_dors.mul(0.0068 * k)),
-                    hr.comp3_epl.add(hr.h_dors.mul(0.0012 * hw)), // exact Lister's tubercle pulley!
+                    hr.comp3_epl.add(hr.h_dors.mul(0.0012 * hw)),
                     ms.lerpV(hr.comp3_epl, hr.th_mc_mid, 0.52).add(hr.h_dors.mul(0.0046 * hw)).add(hr.h_rad.mul(0.0010 * hw)),
                     hr.th_mcp.add(hr.th_dors.mul(0.0066 * hw)).add(hr.th_uln.mul(0.0016 * hw)),
                     hr.th_p_mid.add(hr.th_p_dors.mul(0.0050 * hw)),
@@ -1804,11 +1730,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             }
         }
 
-        // 6. INTRINSIC HAND MUSCLES & 100% PURE-COLLAGEN DIGITAL TENDON CHAINS
-        //    6A. Pure-Collagen Dorsal Extensor Expansions (Hoods) & Terminal Tendons (Digits 2..5 — ZERO red spots!)
-        //    6B. 4 Dorsal Interossei (Sleek Bipennate FDI + 2nd/3rd/4th Interossei filling metacarpal spaces!)
-        //    6C. Layered Thenar Eminence (APB + FPB + Adductor Pollicis) & Hypothenar Eminence (ADM + FDMB)
-        //    6D. Pure-Collagen Palmar Flexor Tendons (FPL + 4 Finger Flexor Tendons hugging all 5 digits!)
         {
             const d_ext_prox_names = [4][]const u8{
                 "extensor_hood_index",
@@ -1826,11 +1747,10 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 const dg = hr.digits[di];
                 const is_pk = (di == 3);
                 const w_mc: f32 = (if (is_pk) @as(f32, 0.0014) else @as(f32, 0.0017)) * hw;
-                const w_hood: f32 = (if (is_pk) @as(f32, 0.0024) else @as(f32, 0.0030)) * hw; // iconic diamond dorsal expansion over MCP!
+                const w_hood: f32 = (if (is_pk) @as(f32, 0.0024) else @as(f32, 0.0030)) * hw;
                 const w_pip: f32 = (if (is_pk) @as(f32, 0.0015) else @as(f32, 0.0018)) * hw;
                 const w_dip: f32 = (if (is_pk) @as(f32, 0.0011) else @as(f32, 0.0013)) * hw;
 
-                // Segment 1: Distal metacarpal -> broadened diamond MCP dorsal hood -> PIP central slip
                 const p_mc = ms.lerpV(dg.mc_mid, dg.mc_head, 0.45).add(dg.mc_dors.mul(dg.r_mc + 0.0012 * hw));
                 const p_hood = ms.lerpV(dg.mc_head, dg.p_base, 0.42).add(dg.p_dors.mul(dg.r_mc * 1.48 + 0.0012 * hw));
                 const p_pip = dg.pip.add(dg.p_dors.mul(dg.r_p * 1.25 + 0.0008 * hw));
@@ -1856,7 +1776,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     0.0,
                 );
 
-                // Segment 2: Proximal phalanx mid -> middle phalanx dorsal -> distal phalanx dorsal base
                 const p_p2 = dg.p_mid.add(dg.p_dors.mul(dg.r_p * 1.10 + 0.0008 * hw));
                 const p_m2 = dg.m_mid.add(dg.m_dors.mul(dg.r_p * 0.96 + 0.0007 * hw));
                 const p_d2 = dg.d_base.add(dg.d_dors.mul(dg.r_p * 0.85));
@@ -1883,7 +1802,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 );
             }
 
-            // Thumb Dorsal Extensor Expansion (continuous crisp white hood across thumb MCP -> IP -> distal base!)
             {
                 const th_h0 = hr.th_mcp.add(hr.th_dors.mul(0.0058 * hw));
                 const th_hm = hr.th_p_mid.add(hr.th_p_dors.mul(0.0046 * hw));
@@ -1911,12 +1829,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 );
             }
 
-            // 6B. Dorsal Interossei 1..4 (Ref 2 & Ref 3!)
-            // 1st Dorsal Interosseous (FDI — sculpted bipennate web wedge seated cleanly in MC1–MC2 plane!)
             {
                 const d0 = hr.digits[0];
                 const fdi_ins = d0.p_base.add(hr.h_rad.mul(d0.r_p * 1.20)).add(hr.h_dors.mul(0.0008 * hw));
-                // MC1-side head (sleek radial belly filling 1st web without ballooning palmarly!)
                 const fdi_rad_orig = ms.lerpV(hr.th_base, hr.th_mc_mid, 0.38).add(hr.th_uln.mul(0.0036 * hw));
                 const fdi_rad_wp = [_]Vec3{
                     ms.lerpV(hr.th_mc_mid, d0.mc_mid, 0.48).add(hr.h_dors.mul(0.0020 * hw)),
@@ -1951,7 +1866,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .bio = bio_hand,
                 });
 
-                // MC2-side head (fills ulnar half of 1st web space tightly against MC2 shaft!)
                 const fdi_uln_orig = d0.mc_base.add(hr.h_rad.mul(0.0032 * hw)).add(hr.h_dors.mul(0.0010 * hw));
                 const fdi_uln_wp = [_]Vec3{
                     d0.mc_mid.add(hr.h_rad.mul(0.0048 * hw)).add(hr.h_dors.mul(0.0024 * hw)),
@@ -1987,7 +1901,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 2nd, 3rd & 4th Dorsal Interossei (fill the 3 intermetacarpal spaces cleanly on dorsal & palmar hand!)
             const dio_names = [3][]const u8{
                 "dorsal_interosseous_2",
                 "dorsal_interosseous_3",
@@ -2039,9 +1952,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 6C. LAYERED THENAR EMINENCE (APB + FPB + Adductor Pollicis) & HYPOTHENAR (ADM + FDMB) — Ref 4!
             {
-                // Abductor Pollicis Brevis (superficial outer radial pad of the thenar heel!)
                 const apb_orig = ms.lerpV(hr.scaphoid_tub, hr.trapezium_ridge, 0.42).add(hr.h_palm.mul(0.0015 * hw));
                 const apb_ins = hr.th_p_base.add(hr.th_rad.mul(0.0038 * hw)).add(hr.th_palm.mul(0.0022 * hw));
                 const apb_wp = [_]Vec3{
@@ -2077,7 +1988,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .bio = bio_hand,
                 });
 
-                // Flexor Pollicis Brevis (plump palmar-ulnar pad of the thenar eminence flanking central palm crease!)
                 const fpb_orig = ms.lerpV(hr.carpal_tunnel_c, hr.trapezium_ridge, 0.55).add(hr.h_palm.mul(0.0020 * hw));
                 const fpb_ins = hr.th_mcp.add(hr.th_palm.mul(0.0044 * hw)).add(hr.th_uln.mul(0.0014 * hw));
                 const fpb_wp = [_]Vec3{
@@ -2112,7 +2022,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .bio = bio_hand,
                 });
 
-                // Adductor Pollicis (broad triangular fan from MC3 palmar crest to thumb MCP ulnar sesamoid — fills palmar web!)
                 const add_orig = [_]Vec3{
                     hr.digits[1].mc_base.add(hr.h_palm.mul(0.0036 * hw)),
                     hr.digits[1].mc_mid.add(hr.h_palm.mul(0.0038 * hw)),
@@ -2148,7 +2057,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .bio = bio_hand,
                 });
 
-                // Hypothenar: Abductor Digiti Minimi (ADM — lush outer ulnar border pad of the palm!)
                 const d3 = hr.digits[3];
                 const adm_wp = [_]Vec3{
                     d3.mc_base.add(hr.h_palm.mul(0.0050 * hw)).add(hr.h_uln.mul(0.0044 * hw)),
@@ -2183,7 +2091,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .bio = bio_hand,
                 });
 
-                // Hypothenar: Flexor Digiti Minimi Brevis (FDMB — palmar cushion along MC5 shaft!)
                 const fdmb_wp = [_]Vec3{
                     ms.lerpV(hr.hook_of_hamate, d3.mc_mid, 0.52).add(hr.h_palm.mul(0.0064 * hw)).add(hr.h_uln.mul(0.0012 * hw)),
                     ms.lerpV(d3.mc_mid, d3.mc_head, 0.62).add(hr.h_palm.mul(0.0054 * hw)).add(hr.h_uln.mul(0.0010 * hw)),
@@ -2217,9 +2124,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // 6D. 100% PURE-COLLAGEN PALMAR DIGITAL FLEXOR TENDONS & SHEATHS (FPL + 4 Finger Flexors — ZERO red spots!)
             {
-                // Flexor Pollicis Longus (FPL: carpal tunnel -> thumb MCP -> thumb distal phalanx palmar base!)
                 const fpl_p0 = hr.carpal_tunnel_c.add(hr.h_rad.mul(0.0046 * hw)).add(hr.h_palm.mul(0.0014 * hw));
                 const fpl_pm = hr.th_mc_mid.add(hr.th_palm.mul(0.0054 * hw));
                 const fpl_p1 = hr.th_mcp.add(hr.th_palm.mul(0.0056 * hw));
@@ -2269,7 +2174,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     0.0,
                 );
 
-                // 4 Palmar Finger Flexor Tendon + Sheath Bundles (Digits 2..5: 2 seamless collagen ribbons each!)
                 const d_flex_prox_names = [4][]const u8{
                     "flexor_tendon_palm_index",
                     "flexor_tendon_palm_middle",
@@ -2289,7 +2193,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     const fw_p: f32 = (if (is_pk) @as(f32, 0.0016) else @as(f32, 0.0020)) * hw;
                     const fw_d: f32 = (if (is_pk) @as(f32, 0.0014) else @as(f32, 0.0017)) * hw;
 
-                    // Segment 1: Carpal tunnel -> palmar metacarpal arch -> proximal phalanx palmar sheath
                     const fp0 = hr.carpal_tunnel_c.add(hr.h_rad.mul(ct_lat_off[di] * hw)).add(hr.h_palm.mul(0.0014 * hw));
                     const fpm = dg.mc_head.add(dg.mc_dors.mul(-(dg.r_mc * 1.50 + 0.0024 * hw)));
                     const fp1 = dg.pip.add(dg.p_dors.mul(-(dg.r_p * 1.28 + 0.0012 * hw)));
@@ -2315,7 +2218,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                         0.0,
                     );
 
-                    // Segment 2: Proximal phalanx mid -> middle phalanx palmar sheath -> distal phalanx palmar base
                     const fd0 = dg.p_mid.add(dg.p_dors.mul(-(dg.r_p * 1.18 + 0.0012 * hw)));
                     const fdm = dg.m_mid.add(dg.m_dors.mul(-(dg.r_p * 1.00 + 0.0010 * hw)));
                     const fd1 = dg.d_base.add(dg.d_dors.mul(-dg.r_p * 0.90));
@@ -2345,14 +2247,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // Snapshot all arm & hand muscles/tendons into fast BVH (~1.5ms) so Triceps Horseshoe, Bicipital Aponeurosis,
-    // Extensor/Flexor Retinacula & Palmar Aponeurosis drape 100% FLUSH over all underlying tendons!
     var arm_mid = try mb.captureLayerSurface();
     defer arm_mid.deinit();
 
-    // =========================================================================
-    // PASS 3 (COPLANAR SUPERFICIAL APONEUROSES, JUNCTURAE & WRIST RETINACULA — DRAPED OVER `arm_mid`!)
-    // =========================================================================
     for (frames) |f| {
         const si = f.si;
         const h2 = anc.hum_shaft[si][2];
@@ -2363,7 +2260,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const hsl = hr.hsl;
         const st_ua_tri = ms.evalBioState(sp, bio_upper_arm, f.vol_triceps);
 
-        // 7A. Iconic Flat Pearlescent Triceps Horseshoe Aponeurosis (`ref_03` & `ref_05`!)
         {
             const hs_half_w = (0.0160 + 0.0028 * st_ua_tri.width_scale) * k;
             const hs_apex_c = ms.lerpV(h2, h3, 0.08).add(f.ua_post.mul(0.015 * k));
@@ -2417,7 +2313,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 7B. Bicipital Aponeurosis (Lacertus Fibrosus) — smooth, clean, zero-floating oblique fascia ribbon!
         {
             const bi_dist_med = ms.lerpV(f.elbow_mid, anc.radial_tub[si], 0.16).add(f.ua_ant.mul(0.0115 * k)).add(f.ua_med.mul(0.0032 * k));
             const ap_orig = [_]Vec3{
@@ -2458,9 +2353,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 7C. CRISP OBLIQUE WRIST EXTENSOR RETINACULUM — TAUT SMOOTH COLLAGEN BAND OUTSIDE ALL 6 COMPARTMENTS!
-        //     `drape_shrinkwrap = false` keeps band taut across intertendon valleys (zero surface dimples/creases!)
-        //     while still pushing smoothly outside EVERY underlying extensor tendon — Ref 2 & Ref 3!
         {
             const er_rad_edge = [_]Vec3{
                 hr.rad_lat_rim_prox.add(hr.h_palm.mul(0.0026 * hw)),
@@ -2501,11 +2393,10 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_clearance_mm = 1.05,
                 .pin_drape_v0 = true,
                 .pin_drape_v1 = true,
-                .drape_shrinkwrap = false, // taut smooth bridge over all 6 extensor compartments!
+                .drape_shrinkwrap = false,
             });
         }
 
-        // 7D. WRIST FLEXOR RETINACULUM (Transverse Carpal Ligament) — TAUT BRIDGE OVER CARPAL TUNNEL!
         {
             const fr_rad_edge = [_]Vec3{
                 hr.scaphoid_tub,
@@ -2550,7 +2441,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 7E. TRIANGULAR PALMAR APONEUROSIS — TAUT FAN COVERING CENTRAL PALM FLEXOR TENDONS!
         {
             const pa_orig = [_]Vec3{
                 hr.carpal_tunnel_c.add(hr.h_dist.mul(0.004 * hsl)).add(hr.h_palm.mul(0.0042 * hw)).add(hr.h_rad.mul(0.0086 * hw)),
@@ -2588,7 +2478,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 7F. PURE-COLLAGEN DORSAL JUNCTURAE TENDINUM (Oblique intertendinous bridges across MC2-3, MC3-4, MC4-5 — Ref 3!)
         {
             const j_names = [3][]const u8{
                 "junctura_tendinum_2_3",

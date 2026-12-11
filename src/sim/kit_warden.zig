@@ -1,4 +1,3 @@
-//! 磐 (Warden) signature kit: 负岳裂痕蓄势、磐壁化盾、镇岳阵外扩归体。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -17,18 +16,15 @@ const dt = types.dt;
 
 pub const shell_time: f32 = 3;
 
-/// Cracks a warden can hold.
 pub fn crackCap(max_hp: f32) f32 {
     return max_hp * 0.4;
 }
 
-/// 0..1, drives the glowing seams on the model.
 pub fn crackFraction(h: *const comp.Hero, max_hp: f32) f32 {
     if (h.kit.shell > 0) return 0.5;
     return std.math.clamp(h.kit.cracks / crackCap(max_hp), 0, 1);
 }
 
-/// Shield granted on top of the base; spends all cracks.
 pub fn mend(h: *comp.Hero) f32 {
     const v = h.kit.cracks;
     h.kit.cracks = 0;
@@ -64,7 +60,6 @@ pub fn special(ctx: kit_api.CastCtx) void {
     if (ctx.spell.def.style == .sunder) sunder(ctx.g, ctx.e, ctx.spell.def, ctx.dmg);
 }
 
-/// R: burst the shell outward; it comes back `shell_time` later.
 pub fn sunder(g: *Game, e: Entity, a: *const Ability, dmg: f32) void {
     const h = g.w.get(e, .hero).?;
     const p = g.w.get(e, .pos).?.p;

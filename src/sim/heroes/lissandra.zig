@@ -28,20 +28,6 @@ const r_zone_expand_dur: f32 = 0.6;
 const r_zone_min_rad: f32 = 220.0;
 const r_zone_max_rad: f32 = 475.0;
 
-// dyn layout:
-//   ent[0]: Q projectile
-//   ent[1]: E claw projectile
-//   pt[0]:  E claw tracked position
-//   pt[1]:  R freeze zone center
-//   u[0]:   Q shatter active flag (1 while Q projectile in flight)
-//   u[1]:   R cast sequence counter (1..199)
-//   u[2]:   self-cast R stasis tomb active flag (1 -> hides gold stasis body in live_vfx)
-//   u[3]:   windup telegraph emitted flag (1 for active cast)
-//   f[0..3]: Q dmg, slow, dir.x, dir.y
-//   f[4]:   R freeze zone remaining duration
-//   f[5..6]: R dmg, slow
-//   f[7]:   self-cast R stasis tomb remaining duration
-
 const thrall_tag: u8 = 1;
 const thrall_ttl: f32 = 4.0;
 const thrall_slow_radius: f32 = 400.0;
@@ -342,7 +328,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Windup telegraphs & E destination marker on first active cast tick
     if (h.cast.slot < 4 and h.cast.t > 0) {
         if (h.kit.dyn.u[3] == 0) {
             h.kit.dyn.u[3] = 1;
@@ -399,7 +384,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[3] = 0;
     }
 
-    // Q shatter detection on first target hit
     if (h.kit.dyn.u[0] == 1) {
         const q_ent = h.kit.dyn.ent[0];
         if (g.w.get(q_ent, .proj)) |p| {
@@ -431,7 +415,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E claw tracking & E2 recast window
     if (h.kit.dyn.recast.active()) {
         const claw = h.kit.dyn.ent[1];
         if (g.w.get(claw, .pos)) |cp| {
@@ -450,7 +433,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         g.fields.clearSlot(g, e, 2);
     }
 
-    // R spreading freeze zone
     if (h.kit.dyn.f[4] > 0) {
         const elapsed = r_zone_dur - h.kit.dyn.f[4];
         const frac = std.math.clamp(elapsed / r_zone_expand_dur, 0.0, 1.0);
@@ -464,7 +446,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
     }
 
-    // Self-cast R tomb body-hide timer
     if (h.kit.dyn.f[7] > 0) {
         h.kit.dyn.f[7] = @max(0.0, h.kit.dyn.f[7] - c.dt);
         const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
@@ -474,7 +455,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Passive Frozen Thrall slow aura
     var sq = g.w.query(&.{ .summon, .unit, .pos });
     while (sq.next()) |sr| {
         const su = sr.get(.summon);
@@ -558,7 +538,6 @@ test "lissandra Q shatter cone, W root, and E2 blink intercept" {
     const hp1_0 = g.w.get(foe1, .health).?.hp;
     const hp2_0 = g.w.get(foe2, .health).?.hp;
 
-    // Q hits foe1 and shatters into foe2 behind it; emits telegraph_rect during windup
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe1) } });
     g.tick();
     var saw_q_telegraph = false;
@@ -572,7 +551,6 @@ test "lissandra Q shatter cone, W root, and E2 blink intercept" {
     try std.testing.expect(g.w.get(foe2, .health).?.hp < hp2_0);
     try std.testing.expect(g.w.get(foe2, .buffs).?.has(.slow));
 
-    // E1 claw emits telegraph_rect + slot 2 marker field, then E2 blink clears it
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.recast.active());
@@ -590,7 +568,6 @@ test "lissandra Q shatter cone, W root, and E2 blink intercept" {
     };
     try std.testing.expect(e_marker_cleared);
 
-    // W roots nearby enemy
     g.teleport(foe1, c.posOf(g, p).add(.{ .x = 150, .y = 0 }));
     g.tick();
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
@@ -608,7 +585,6 @@ test "lissandra R self-stasis heal, enemy stun, and P frozen thrall takedown" {
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Self-cast R: windup telegraph_ring, stasis + untargetable + tomb flag + missing-HP heal + expanding slot 3 field
     const php = g.w.get(p, .health).?;
     php.hp = php.max * 0.4;
     const hp_before = php.hp;
@@ -635,7 +611,6 @@ test "lissandra R self-stasis heal, enemy stun, and P frozen thrall takedown" {
     try std.testing.expect(!c.kits.untargetable(g, p));
     try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[2]);
 
-    // Enemy-cast R: stuns target 1.5s + spawns spreading freeze zone
     const h = g.w.get(p, .hero).?;
     h.cd[3] = 0;
     h.mp = 400;
@@ -645,7 +620,6 @@ test "lissandra R self-stasis heal, enemy stun, and P frozen thrall takedown" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
 
-    // Passive Frozen Thrall on takedown chases, slows 25%, and explodes after 4s
     const foe2 = g.heroes[1][1];
     while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
     g.teleport(foe2, .{ .x = 6750, .y = 7000 });

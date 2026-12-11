@@ -1,4 +1,3 @@
-//! League of Legends 2026 item passives, actives, combat scaling, and cooldowns.
 const std = @import("std");
 const data = @import("data.zig");
 const comp = @import("components.zig");
@@ -11,36 +10,36 @@ const Entity = types.Entity;
 const dt = types.dt;
 
 pub const State = struct {
-    tiamat_cd: f32 = 0, // shared active CD for Tiamat / Ravenous / Stridebreaker
+    tiamat_cd: f32 = 0,
     tiamat_max: f32 = 10,
-    stasis_cd: f32 = 0, // Zhonya's Hourglass 120s
-    spellblade_cd: f32 = 0, // Sheen / Trinity Force 1.5s
-    spellblade_t: f32 = 0, // armed window (10s)
-    sunder_cd: f32 = 0, // Sundered Sky 6s
-    eclipse_cd: f32 = 0, // Eclipse 6s
+    stasis_cd: f32 = 0,
+    spellblade_cd: f32 = 0,
+    spellblade_t: f32 = 0,
+    sunder_cd: f32 = 0,
+    eclipse_cd: f32 = 0,
     eclipse_hits: u8 = 0,
     eclipse_win: f32 = 0,
-    botrk_cd: f32 = 0, // BotRK 3-hit MS steal 15s
+    botrk_cd: f32 = 0,
     botrk_hits: u8 = 0,
     botrk_win: f32 = 0,
-    bastion_cd: f32 = 0, // Bastionbreaker 8s ability true dmg
-    bastion_tower_t: f32 = 0, // Bastionbreaker takedown tower burn window
-    heartsteel_hp: f32 = 0, // Permanent bonus HP stacked by Heartsteel
-    heartsteel_charge: f32 = 0, // 0..3s proximity charge
-    heartsteel_cd: f32 = 0, // 30s
-    combat_t: f32 = 0, // seconds remaining in champion combat
-    combat_ramp: f32 = 0, // 0..5s champion combat ramp (Jak'Sho / Riftmaker / Liandry)
-    sunfire_t: f32 = 0, // 0.5s Immolate tick accumulator
-    despair_t: f32 = 0, // 4.0s Unending Despair pulse accumulator
-    dd_pool: f32 = 0, // Death's Dance staggered damage pool (bled over 3s)
-    shojin_stacks: u8 = 0, // 0..4 Spear of Shojin stacks
+    bastion_cd: f32 = 0,
+    bastion_tower_t: f32 = 0,
+    heartsteel_hp: f32 = 0,
+    heartsteel_charge: f32 = 0,
+    heartsteel_cd: f32 = 0,
+    combat_t: f32 = 0,
+    combat_ramp: f32 = 0,
+    sunfire_t: f32 = 0,
+    despair_t: f32 = 0,
+    dd_pool: f32 = 0,
+    shojin_stacks: u8 = 0,
     shojin_t: f32 = 0,
-    armor_shred: u8 = 0, // Black Cleaver incoming shred (0..6, 5% each)
+    armor_shred: u8 = 0,
     armor_shred_t: f32 = 0,
-    mr_shred: u8 = 0, // Bloodletter's incoming shred (0..4, 7.5% each)
+    mr_shred: u8 = 0,
     mr_shred_t: f32 = 0,
-    doran_ring_t: f32 = 0, // Doran's Ring 5s champion-hit bonus regen
-    missing_hp: f32 = 0, // Cached missing-HP fraction (0..1) for Overlord's Bloodmail
+    doran_ring_t: f32 = 0,
+    missing_hp: f32 = 0,
 };
 
 pub const Cooldown = struct { cd: f32 = 0, max: f32 = 1 };
@@ -52,7 +51,6 @@ fn baseStats(h: *const comp.Hero) data.Stats {
     return s;
 }
 
-/// Item-driven stat modifiers layered onto heroStats.
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     const base = baseStats(h);
     s.hp += h.item.heartsteel_hp;
@@ -135,7 +133,6 @@ fn healHero(g: *Game, e: Entity, h: *const comp.Hero, raw: f32) void {
     g.emit(.{ .heal = .{ .p = g.w.get(e, .pos).?.p, .amount = gained } });
 }
 
-/// Adjust basic attack damage before mitigation (Sundered Sky crit, Doran's Ring minion bonus).
 pub fn onBasicBeforeMitigate(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, raw: *f32, flags: *comp.DamageFlags) void {
     const u = g.w.get(dst, .unit) orelse return;
     if (sh.hasPassive(.dorans_ring) and (u.kind == .melee or u.kind == .ranged or u.kind == .siege)) {
@@ -154,7 +151,6 @@ pub fn onBasicBeforeMitigate(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero,
     }
 }
 
-/// Procs fired when a hero hits a target (non-proc damage).
 pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.Unit, ss: data.Stats, dtype: data.DamageType, flags: comp.DamageFlags) void {
     if (flags.proc) return;
     const sb = g.w.get(src, .buffs);
@@ -191,18 +187,15 @@ pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.
     }
 
     if (flags.basic) {
-        // Spellblade (Trinity Force 200% base AD / Sheen 100% base AD)
         if (sh.item.spellblade_t > 0 and (sh.hasPassive(.trinity_force) or sh.hasPassive(.sheen))) {
             const mult: f32 = if (sh.hasPassive(.trinity_force)) 2.0 else 1.0;
             sh.item.spellblade_t = 0;
             sh.item.spellblade_cd = 1.5;
             g.hit(.{ .src = src, .dst = dst, .amount = base.ad * mult, .dtype = .physical, .flags = .{ .proc = true } });
         }
-        // Phage / Trinity / Stridebreaker MS burst on hit
         if (sh.hasPassive(.phage) or sh.hasPassive(.trinity_force) or sh.hasPassive(.stridebreaker)) {
             if (sb) |b| b.add(.{ .kind = .ms, .value = 0.06, .time = 2.0 });
         }
-        // Cleave AOE splash (Tiamat / Ravenous Hydra / Stridebreaker)
         if (sh.hasPassive(.cleave) or sh.hasPassive(.ravenous_hydra) or sh.hasPassive(.stridebreaker)) {
             const dp = g.w.get(dst, .pos).?.p;
             const team = g.w.get(src, .unit).?.team;
@@ -216,14 +209,12 @@ pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.
                 }
             }
         }
-        // BotRK 8% current HP on-hit
         if (sh.hasPassive(.botrk) and !u.kind.structure()) {
             const dhp = g.w.get(dst, .health).?;
             var bonus = dhp.hp * 0.08;
             if (u.kind.wild()) bonus = @min(bonus, 100.0);
             if (bonus >= 1.0) g.hit(.{ .src = src, .dst = dst, .amount = bonus, .dtype = .physical, .flags = .{ .proc = true } });
         }
-        // Heartsteel Colossal Consumption proc
         if (u.kind == .hero and sh.hasPassive(.heartsteel) and sh.item.heartsteel_charge >= 3.0 and sh.item.heartsteel_cd <= 0) {
             const bonus_hp = @max(0, ss.hp - base.hp);
             const bonus = 80.0 + bonus_hp * 0.06;
@@ -233,7 +224,6 @@ pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.
             g.hit(.{ .src = src, .dst = dst, .amount = bonus, .dtype = .physical, .flags = .{ .proc = true } });
             g.flash(g.w.get(dst, .pos).?.p, src, .level);
         }
-        // Bastionbreaker Sabotage tower burn
         if (u.kind.structure() and sh.item.bastion_tower_t > 0) {
             sh.item.bastion_tower_t = 0;
             g.hit(.{ .src = src, .dst = dst, .amount = 150.0 + ss.lethality * 1.5, .dtype = .true_damage, .flags = .{ .proc = true } });
@@ -271,7 +261,6 @@ pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.
         }
     }
 
-    // Black Cleaver armor shred & rage on any physical damage to enemy hero
     if (u.kind == .hero and dtype == .physical and sh.hasPassive(.black_cleaver)) {
         if (g.w.get(dst, .hero)) |dh| {
             dh.item.armor_shred = @min(6, dh.item.armor_shred + 1);
@@ -281,7 +270,6 @@ pub fn onHit(g: *Game, src: Entity, dst: Entity, sh: *comp.Hero, u: *const comp.
     }
 }
 
-/// Defensive reactions when a hero takes post-mitigation, post-shield damage.
 pub fn onIncomingDamage(g: *Game, dst: Entity, src: Entity, h: *comp.Hero, hp: *comp.Health, amt: *f32, dtype: data.DamageType, flags: comp.DamageFlags) void {
     const su = g.w.get(src, .unit);
     const dst_st = g.w.get(dst, .stats).?;
@@ -296,17 +284,14 @@ pub fn onIncomingDamage(g: *Game, dst: Entity, src: Entity, h: *comp.Hero, hp: *
         }
     };
 
-    // Plated Steelcaps: 10% basic attack damage reduction
     if (flags.basic and h.hasPassive(.steelcaps)) amt.* *= 0.90;
 
-    // Death's Dance Ignore Pain: stagger 30% of incoming non-proc non-true damage over 3s
     if (!flags.proc and dtype != .true_damage and h.hasPassive(.deaths_dance) and amt.* > 0) {
         const stored = amt.* * 0.30;
         amt.* -= stored;
         h.item.dd_pool += stored;
     }
 
-    // Sterak's Gage Lifeline: <30% HP -> 60% bonus HP shield (90s CD)
     if (h.hasPassive(.steraks_gage) and h.lifeline_cd <= 0 and hp.hp - amt.* < hp.max * 0.30) {
         h.lifeline_cd = 90.0;
         const bonus_hp = @max(0, hp.max - base.hp);
@@ -319,7 +304,6 @@ pub fn onIncomingDamage(g: *Game, dst: Entity, src: Entity, h: *comp.Hero, hp: *
         g.flash(g.w.get(dst, .pos).?.p, dst, .lifeline);
     }
 
-    // Thornmail / Bramble Vest reflect + Grievous Wounds
     if (flags.basic and su != null and su.?.kind != .tower) {
         if (h.hasPassive(.thornmail)) {
             const bonus_armor = @max(0, dst_st.armor - base.armor);
@@ -332,7 +316,6 @@ pub fn onIncomingDamage(g: *Game, dst: Entity, src: Entity, h: *comp.Hero, hp: *
     }
 }
 
-/// Bloodthirster overheal shield from basic-attack lifesteal overflow.
 pub fn onLifestealOverflow(g: *Game, e: Entity, h: *const comp.Hero, overflow: f32) void {
     if (overflow <= 0 or !h.hasPassive(.bloodthirster)) return;
     const cap = (165.0 + 15.0 * @as(f32, @floatFromInt(h.level))) * shieldAmp(h);
@@ -345,7 +328,6 @@ pub fn onLifestealOverflow(g: *Game, e: Entity, h: *const comp.Hero, overflow: f
     if (add > 1.0) b.add(.{ .kind = .shield, .value = add, .time = 6.0 });
 }
 
-/// Called when a hero scores a kill or assist on an enemy hero.
 pub fn onHeroTakedown(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.hasPassive(.deaths_dance)) {
         h.item.dd_pool = 0;
@@ -368,7 +350,6 @@ pub fn onDeath(h: *comp.Hero) void {
     h.item.shojin_stacks = 0;
 }
 
-/// Active item trigger (slots 0..5).
 pub fn useActive(g: *Game, e: Entity, slot: u8) void {
     const h = g.w.get(e, .hero) orelse return;
     const u = g.w.get(e, .unit) orelse return;
@@ -451,7 +432,6 @@ pub fn useActive(g: *Game, e: Entity, slot: u8) void {
     }
 }
 
-/// Cooldown info for HUD display on inventory slot `slot`.
 pub fn slotCooldown(h: *const comp.Hero, slot: usize) Cooldown {
     if (slot >= 6) return .{};
     const id = h.items[slot];
@@ -472,7 +452,6 @@ pub fn slotCooldown(h: *const comp.Hero, slot: usize) Cooldown {
     };
 }
 
-/// Per-tick item passive simulation (bleeds, auras, proximity charges, timers).
 pub fn tick(g: *Game) void {
     var q = g.w.query(&.{ .hero, .unit, .health, .stats, .pos, .buffs });
     while (q.next()) |r| {
@@ -508,7 +487,6 @@ pub fn tick(g: *Game) void {
         if (!u.alive) continue;
         k.missing_hp = if (hp.max > 0) std.math.clamp((hp.max - hp.hp) / hp.max, 0, 1) else 0;
 
-        // Champion combat ramp (Jak'Sho / Riftmaker / Liandry / Haunting Guise)
         if (k.combat_t > 0) {
             k.combat_t = @max(0, k.combat_t - dt);
             k.combat_ramp = @min(5.0, k.combat_ramp + dt);
@@ -516,7 +494,6 @@ pub fn tick(g: *Game) void {
             k.combat_ramp = @max(0, k.combat_ramp - dt * 2.0);
         }
 
-        // Doran's Ring bonus regen after champion hit (mana or 45% HP for manaless heroes)
         if (k.doran_ring_t > 0 and h.hasPassive(.dorans_ring)) {
             if (st.mp > 0) {
                 h.mp = @min(st.mp, h.mp + 1.0 * dt);
@@ -525,14 +502,12 @@ pub fn tick(g: *Game) void {
             }
         }
 
-        // Death's Dance Ignore Pain bleed (3s staggered true damage)
         if (k.dd_pool > 0.5) {
             const bleed = @min(k.dd_pool, @max(k.dd_pool / 3.0, 12.0) * dt);
             k.dd_pool -= bleed;
             g.hit(.{ .src = r.e, .dst = r.e, .amount = bleed, .dtype = .true_damage, .flags = .{ .proc = true } });
         } else k.dd_pool = 0;
 
-        // Heartsteel proximity charge (3s within 700 units of an enemy hero)
         if (h.hasPassive(.heartsteel) and k.heartsteel_cd <= 0) {
             var near = false;
             for (g.heroes[1 - u.team]) |foe| {
@@ -548,7 +523,6 @@ pub fn tick(g: *Game) void {
         const base = baseStats(h);
         const bonus_hp = @max(0, hp.max - base.hp);
 
-        // Sunfire Aegis / Bami's Cinder Immolate aura (0.5s ticks in combat)
         const has_sun = h.hasPassive(.sunfire_aegis);
         const has_bami = has_sun or h.hasPassive(.bami);
         if (has_bami and (k.combat_t > 0 or g.time - hp.last_hit < 3.0)) {
@@ -568,7 +542,6 @@ pub fn tick(g: *Game) void {
             }
         } else k.sunfire_t = 0;
 
-        // Unending Despair Anguish pulse (every 4s in champion combat)
         if (h.hasPassive(.unending_despair) and k.combat_t > 0) {
             k.despair_t += dt;
             if (k.despair_t >= 4.0) {
@@ -579,7 +552,7 @@ pub fn tick(g: *Game) void {
                     if (!g.targetable(foe, u.team)) continue;
                     if (g.w.get(foe, .pos).?.p.dist(pos) <= 600.0) {
                         g.hit(.{ .src = r.e, .dst = foe, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true } });
-                        drained += dmg * 0.7; // post-mitigation approximation for drain heal
+                        drained += dmg * 0.7;
                     }
                 }
                 if (drained > 0) healHero(g, r.e, h, drained * 2.5);

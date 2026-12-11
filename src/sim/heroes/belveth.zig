@@ -1,32 +1,9 @@
-//! Bel'Veth — The Empress of the Void (clean-room kit implementation).
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
-
-// dyn.f[0..3]: Q directional cooldowns (0=NE, 1=NW, 2=SW, 3=SE)
-// dyn.f[4]:    E (Royal Maelstrom) remaining duration
-// dyn.f[5]:    E elapsed time (0.75s minimum before manual recast)
-// dyn.f[6]:    E slash accumulator
-// dyn.f[7]:    Void Coral remaining lifetime
-// dyn.f[8]:    R True Form remaining duration
-// dyn.f[9]:    R True Form cached bonus max HP
-// dyn.f[10]:   R True Form cached bonus MS
-// dyn.f[11]:   R (Endless Banquet) consumption channel remaining duration (1.0s before detonation)
-// dyn.pt[0]:   Void Coral / R detonation center position
-// dyn.ent[0]:  E current lowest-HP% target (for slash tether VFX)
-// dyn.ent[1]:  R passive current target
-// dyn.u[0]:    W windup telegraph emitted flag
-// dyn.u[1]:    R rank cached during 1.0s channel
-// dyn.u[2]:    R passive consecutive hit stacks on dyn.ent[1]
-// dyn.u[3]:    1 when Void Coral came from epic monster (180s True Form)
-// dyn.u[4]:    1 when R channel dark-core orb VFX has been emitted at coral_pos
-// dyn.u[5]:    1 while Q dash is active
-// dyn.u[6]:    E slash parity counter for alternating whip angle
-// dyn.stacks:  Death in Lavender temporary stacks (cap 6, 5s)
-// dyn.perm_u:  Death in Lavender permanent stacks
 
 pub const def: c.data.HeroDef = .{
     .name = "卑尔维斯",
@@ -175,26 +152,21 @@ pub fn extraRange(h: *const c.comp.Hero) f32 {
 }
 
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
-    // 36% faster attack speed overall without inflating bonus AS% used for Q haste.
     s.attack_speed *= 1.36;
 
-    // Temporary Lavender stacks AS
     if (h.kit.dyn.stacks.count > 0) {
         s.as_pct += c.effect.levelLerp(h.level, 0.20, 0.4314);
     }
 
-    // Permanent Lavender stacks AS (0.28% - 1.0% per stack)
     if (h.kit.dyn.perm_u > 0) {
         const per_stack = c.effect.levelLerp(h.level, 0.0028, 0.01);
         s.as_pct += @as(f32, @floatFromInt(h.kit.dyn.perm_u)) * per_stack;
     }
 
-    // Royal Maelstrom bonus lifesteal: 20% + 100% current lifesteal
     if (h.kit.dyn.f[4] > 0) {
         s.lifesteal = s.lifesteal * 2.0 + 0.20;
     }
 
-    // True Form bonuses (max HP & MS)
     if (h.kit.dyn.f[8] > 0) {
         s.hp += h.kit.dyn.f[9];
         s.ms += h.kit.dyn.f[10];
@@ -211,7 +183,6 @@ pub fn damageMult(_: *const Game, _: Entity, h: *const c.comp.Hero, _: c.data.Da
 
 pub fn modifyBasicAttack(g: *Game, e: Entity, _: *c.comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
     const st = g.w.get(e, .stats) orelse return .{};
-    // Bel'Veth basic attacks deal 75% damage.
     return .{ .bonus = -st.ad * 0.25 };
 }
 
@@ -219,7 +190,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     _ = h.kit.dyn.stacks.consume(1);
 
-    // R passive: stacking true damage on consecutive attacks vs the same non-structure target
     if (h.rank[3] > 0) {
         const tu = g.w.get(target, .unit) orelse return;
         if (!tu.kind.structure()) {
@@ -239,7 +209,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 }
 
 pub fn onAbilityCast(_: *Game, _: Entity, h: *c.comp.Hero, _: u8) void {
-    // Each ability cast generates 2 temporary Lavender stacks (max 6, 5s duration).
     _ = h.kit.dyn.stacks.add(6, 5.0);
     _ = h.kit.dyn.stacks.add(6, 5.0);
 }
@@ -266,7 +235,6 @@ pub fn onKill(g: *Game, killer: Entity, kh: *c.comp.Hero, victim: Entity, victim
         else => {},
     }
 
-    // While in True Form, slain lane minions spawn a Void Remora.
     if (kh.kit.dyn.f[8] > 0 and (victim_kind == .melee or victim_kind == .ranged or victim_kind == .siege)) {
         const team = c.teamOf(g, killer);
         const vp = c.posOf(g, victim);
@@ -348,7 +316,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Void Surge
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const dir_idx = qDirIdx(pos, ctx.cursor);
             const base_cd = q_cds[r_idx];
@@ -412,7 +379,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Above and Below (resolved after 0.50s tail-slam windup)
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const bonus_ad = @max(0.0, st.ad - baseAdAtLevel(h.level));
             const w_dmg = ctx.dmg + bonus_ad;
@@ -447,7 +413,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = pos, .dir = dir_ang, .radius = w_range, .a = ctx.spell.def, .src = e } });
         },
         2 => {
-            // E - Royal Maelstrom
             h.kit.dyn.f[4] = e_dur;
             h.kit.dyn.f[5] = 0.0;
             h.kit.dyn.f[6] = 0.12;
@@ -461,14 +426,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Endless Banquet (consume Void Coral -> 1.0s channel -> detonation)
             if (h.kit.dyn.f[7] <= 0 or h.kit.dyn.f[11] > 0) return;
             const coral_pos = h.kit.dyn.pt[0];
             const is_epic = h.kit.dyn.u[3] == 1;
             h.kit.dyn.f[7] = 0;
             g.fields.clearSlot(g, e, 3);
 
-            // Dash onto coral position and begin 1.0s channel
             _ = c.effect.dashUnit(g, e, .{ .cursor = coral_pos, .range = 500.0, .speed = 1800.0, .slot = 255, .wall_mode = .cross_if_landable });
             h.kit.dyn.f[11] = r_channel_dur;
             h.kit.dyn.pt[0] = coral_pos;
@@ -522,12 +485,10 @@ fn detonateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const heal_amt = r_heal_table[r_idx] + 1.20 * bonus_ad + 1.20 * st.ap;
     _ = c.effect.healUnit(g, e, e, heal_amt);
 
-    // Enter True Form
     h.kit.dyn.f[8] = if (is_epic) 180.0 else 60.0;
     h.kit.dyn.f[9] = r_hp_table[r_idx] + 1.20 * bonus_ad + 1.00 * st.ap;
     h.kit.dyn.f[10] = r_ms_table[r_idx];
 
-    // Explosion true damage + 99% slow
     const r_def = &def.abilities[3];
     const base_dmg = r_def.damage(rank, st.*);
     const missing_pct = r_missing_pct[r_idx];
@@ -544,7 +505,6 @@ fn detonateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    // Emit W windup telegraph once when cast begins
     if (h.cast.slot == 1) {
         if (h.kit.dyn.u[0] == 0) {
             h.kit.dyn.u[0] = 1;
@@ -565,15 +525,12 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[0] = 0;
     }
 
-    // Tick Q directional cooldowns
     for (0..4) |i| {
         if (h.kit.dyn.f[i] > 0) h.kit.dyn.f[i] = @max(0.0, h.kit.dyn.f[i] - c.dt);
     }
 
-    // Tick temporary Lavender stacks
     h.kit.dyn.stacks.tick(c.dt);
 
-    // Tick Void Coral lifetime and True Form duration
     if (h.kit.dyn.f[7] > 0) {
         h.kit.dyn.f[7] = @max(0.0, h.kit.dyn.f[7] - c.dt);
         if (h.kit.dyn.f[7] <= 0) g.fields.clearSlot(g, e, 3);
@@ -586,13 +543,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Clear Q-dash live VFX flag when dash finishes
     if (h.kit.dyn.u[5] != 0) {
         const still_dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
         if (!still_dashing) h.kit.dyn.u[5] = 0;
     }
 
-    // Tick R (Endless Banquet) 1.0s consumption channel
     if (h.kit.dyn.f[11] > 0) {
         if (g.aliveUnit(e) == null) {
             h.kit.dyn.f[11] = 0;
@@ -617,7 +572,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick Royal Maelstrom (E)
     if (h.kit.dyn.f[4] > 0) {
         if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) {
             h.kit.dyn.f[4] = 0;
@@ -641,7 +595,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
         while (h.kit.dyn.f[6] >= slash_interval) {
             h.kit.dyn.f[6] -= slash_interval;
-            // Find lowest HP% enemy within 500
             const best = findLowestPctEnemy(g, e, u.team, pos, e_radius);
             h.kit.dyn.ent[0] = best;
             if (!best.isNone()) {
@@ -716,7 +669,6 @@ test "belveth passive reduces basic attack to 75% and stacks AS on cast and kill
     c.runSim(g, 0.05);
 
     const base_as = g.w.get(p, .stats).?.as_pct;
-    // Casting Q grants 2 Lavender stacks (ghosted + bonus AS)
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7100 } } });
     c.runSim(g, 0.2);
     g.command(p, .stop);
@@ -725,7 +677,6 @@ test "belveth passive reduces basic attack to 75% and stacks AS on cast and kill
     try std.testing.expect(ghost(h));
     try std.testing.expect(g.w.get(p, .stats).?.as_pct > base_as + 0.35);
 
-    // Basic attack consumes 1 stack and deals reduced 75% AD before armor
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6490, .y = 7000 });
     g.tick();
@@ -741,7 +692,6 @@ test "belveth passive reduces basic attack to 75% and stacks AS on cast and kill
     const r_true = if (h.rank[3] > 0) r_passive_dmg[c.rankIdx(h.rank[3], 3)] else 0;
     try std.testing.expect(dmg_dealt > 0 and dmg_dealt <= expected_75 + r_true + 2.0);
 
-    // Permanent Lavender stack on minion/siege kill
     const siege = g.spawnMinion(.siege, 1, 1, .{ .x = 6480, .y = 7000 }, false);
     g.tick();
     onKill(g, p, h, siege, .siege);
@@ -760,7 +710,6 @@ test "belveth Q directional cooldowns and attack reset, W knockup resets Q dir" 
     g.tick();
     c.runSim(g, 0.05);
 
-    // Trigger an auto attack so at.cd > 0, then Q resets at.cd <= 0
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.3);
     g.command(p, .stop);
@@ -771,12 +720,10 @@ test "belveth Q directional cooldowns and attack reset, W knockup resets Q dir" 
     try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[5]);
 
     const h = g.w.get(p, .hero).?;
-    // NE direction (dx > 0, dy > 0) is on CD, but SW direction is still ready
     try std.testing.expect(h.kit.dyn.f[0] > 1.0);
     try std.testing.expect(!canCast(g, p, h, 0, .{ .x = 6700, .y = 7300 }));
     try std.testing.expect(canCast(g, p, h, 0, .{ .x = 6200, .y = 6800 }));
 
-    // W emits telegraph_rect during 0.50s windup, then slams line (slot 1 field), knocks up, and resets NE Q cooldown
     g.teleport(foe, .{ .x = 6650, .y = 7250 });
     g.tick();
     const foe_hp0 = g.w.get(foe, .health).?.hp;
@@ -830,10 +777,8 @@ test "belveth E channels slashes with DR, lifesteal, and recast after 0.75s" {
     };
     try std.testing.expect(saw_e_field);
 
-    // Recast before 0.75s does not cancel E
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6520, .y = 7000 } } });
     c.runSim(g, 0.6);
-    // Now elapsed >= 0.8s: recast ends E early
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6520, .y = 7000 } } });
     c.runSim(g, 0.05);
     try std.testing.expectEqual(@as(f32, 0), h.kit.dyn.f[4]);
@@ -860,10 +805,8 @@ test "belveth R consumes Void Coral for True Form, explosion, and passive true d
     c.runSim(g, 0.05);
 
     const h = g.w.get(p, .hero).?;
-    // Cannot cast R without Void Coral
     try std.testing.expect(!canCast(g, p, h, 3, null));
 
-    // Kill foe to drop Void Coral (slot 3 field)
     g.w.get(foe, .health).?.hp = 10;
     g.hit(.{ .src = p, .dst = foe, .amount = 200, .dtype = .true_damage });
     c.runSim(g, 0.1);
@@ -875,7 +818,6 @@ test "belveth R consumes Void Coral for True Form, explosion, and passive true d
     };
     try std.testing.expect(saw_coral_field);
 
-    // Place a second enemy hero in explosion radius to verify true damage
     const foe2 = g.heroes[1][1];
     while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
     g.teleport(foe2, .{ .x = 6580, .y = 7000 });
@@ -903,7 +845,6 @@ test "belveth R consumes Void Coral for True Form, explosion, and passive true d
     try std.testing.expect(g.w.get(p, .health).?.max > max_hp0);
     try std.testing.expect(g.w.get(foe2, .health).?.hp < foe2_hp0);
 
-    // Consecutive basic attacks stack R passive true damage on foe2
     g.teleport(p, .{ .x = 6500, .y = 7000 });
     g.tick();
     g.command(p, .{ .attack = foe2 });

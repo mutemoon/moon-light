@@ -1,4 +1,3 @@
-//! 磐: effects keyed to his clips. Every beat is windup -> hit -> settle; spec in docs/heroes.md.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -28,20 +27,14 @@ const W = vfx.vt.warden;
 const tx = vfx.tex;
 const swing_tex = tx(W, .swing, .{});
 const Ramp = vfx.Ramp;
-/// Amber gold: flares, holds its heat, cools through the hero's amber hue into dark obsidian.
 const kiln: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .a = 0, .s = 0.9 }, .{ .t = 0.06, .k = 1.45, .s = 1 }, .{ .t = 0.25, .k = 1.1, .h = 0.1 }, .{ .t = 0.55, .k = 0.8, .h = 0.5 }, .{ .t = 0.85, .k = 0.5, .h = 0.9, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0 } } };
-/// A blade that snaps in bright amber hue, then drags its glow behind it.
 const snap: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.82 }, .{ .t = 0.04, .k = 1.4, .s = 0.95 }, .{ .t = 0.18, .k = 1.0, .h = 0.3 }, .{ .t = 0.5, .k = 0.65, .h = 0.8, .a = 0.55, .s = 1.03 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.06 } } };
-/// Six diamond shields gather (dim, wide), tighten and flare as they lock in place.
 const gather: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 0.6, .a = 0, .s = 1.15 }, .{ .t = 0.45, .k = 0.9, .a = 0.8, .s = 1.0 }, .{ .t = 0.82, .k = 1.4, .s = 0.9 }, .{ .t = 1, .k = 1.1, .h = 0.4, .a = 0, .s = 0.84 } } };
-/// Fortress array expansion: a snap, a dip, a second heavier pulse, then a cooling bloom.
 const burst2: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .a = 0, .s = 0 }, .{ .t = 0.05, .k = 1.35, .s = 0.6 }, .{ .t = 0.13, .k = 0.85, .s = 0.72 }, .{ .t = 0.22, .k = 1.3, .s = 0.95 }, .{ .t = 0.5, .k = 0.75, .h = 0.5, .a = 0.6, .s = 1.02 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.1 } } };
-/// Fortress veil: seals in hot, holds a breathing amber curtain, flares once more before converging.
 const held: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.75 }, .{ .t = 0.06, .k = 1.35, .s = 1 }, .{ .t = 0.3, .k = 0.95, .h = 0.25, .a = 0.8 }, .{ .t = 0.82, .k = 0.85, .h = 0.45, .a = 0.7 }, .{ .t = 0.95, .k = 1.35, .h = 0.1, .a = 1, .s = 0.96 }, .{ .t = 1, .k = 1.1, .a = 0, .s = 1.05 } } };
 const S = vfx.vt.shared;
 const Sys = vfx.sys.System;
 const pal = [4][3]f32{ hue, gold, moon, style.ink };
-/// W 磐壁: golden leyline runs inward, the six-diamond ground seal and fortress dome lock over him.
 const mend_sys: Sys = .{ .dur = 0.9, .beats = &.{
     .{ .what = .{ .ripple = .{ .r = 2.6, .dur = 0.45, .sign = -1 } }, .col = .b },
     .{ .at = 0.03, .col = .b, .col2 = .a, .what = .{ .stamp = .{ .tex = tx(W, .mend, .{}).masked(tx(W, .kiln_web, .{}), .{ .scroll = .{ 0.12, 0.2 }, .scale = 1.3 }), .r = 2.4, .dur = 1.0, .a = 0.9, .spin = -0.12, .ramp = &kiln } } },
@@ -51,23 +44,20 @@ const mend_sys: Sys = .{ .dur = 0.9, .beats = &.{
     .{ .at = 0.12, .pt = .chest, .col = .b, .what = .{ .light = .{ .r = 6, .dur = 0.45, .k = 2.6 } } },
     .{ .at = 0.3, .every = 0.05, .until = 0.85, .pt = .chest, .col = .b, .k = 1.6, .col2 = .a, .what = .{ .emit = .{ .kind = .spark, .n = 2, .p = .{}, .jitter = 0.25, .up = 2.2, .drag = 1.6, .life = .{ 0.3, 0.6 }, .s0 = 0.05, .col = gold } } },
 } };
-/// R 镇岳阵 held: amber crystal motes rise from the collar core while the six shields orbit.
 const shell_sys: Sys = .{ .dur = 0.6, .loop = true, .beats = &.{
     .{ .every = 0.07, .pt = .chest, .k = 1.9, .col2 = .b, .what = .{ .emit = .{ .kind = .spark, .n = 1, .p = .{}, .jitter = 0.22, .up = 1.6, .drag = 1.4, .life = .{ 0.25, 0.55 }, .s0 = 0.04, .col = hue } } },
     .{ .at = 0.2, .pt = .chest, .off = .{ .up = 0.35 }, .col = .b, .k = 1.1, .what = .{ .sprite = .{ .tex = tx(S, .wisp, .{}), .s0 = 0.3, .s1 = 0.9, .dur = 0.3, .a = 0.5, .spin = 1 } } },
 } };
-/// Sim positions and sizes are in units; everything here is drawn in metres.
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;
     v.anims.get(c.src).play(clips.casts[c.slot]);
 }
 
-/// Windup finished: what leaves the body. Ground damage is drawn by `area`.
 pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     const cp = wm(c.p);
     switch (c.a.style) {
-        .mend => { // gold runs inward along the ground, then the seams shut
+        .mend => {
             v.play(&mend_sys, vfx.sys.of(g, c.src, cp, c.dir, pal));
             v.dial(cp, 1.9, 0.9, gold, 1);
             v.motes(at(cp, 0.2), 18, 0.9, gold, 3.0);
@@ -101,7 +91,6 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
                 const f = @as(f32, @floatFromInt(i)) - 1;
                 v.bolt(at(o, 0.3), dir3(e.dir + f * half * 0.6).add(.init(0, 0.15, 0)).norm(), 9, 1.6, 0.5, tx(W, .vent, .{ .erode = 0.5, .flow = 1.5 }), 0.28, k3(hue, 1.3));
             }
-            // Five splits fan out strictly inside +-half; the middle one is longest. Tiles tip up behind each front.
             for (0..5) |i| {
                 const f = @as(f32, @floatFromInt(i)) / 2 - 1;
                 v.fissure(o, e.dir + f * half * 0.90, (r - 0.9) * (1 - 0.12 * @abs(f)), 0.50, 1.7, if (i % 2 == 0) hue else gold);
@@ -122,7 +111,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             v.shards(hit, 0.5, 5 + @as(usize, @intFromFloat(cracked * 14)), if (cracked > 0.3) hue else style.slate, 4.5 + 2 * cracked, 0.18);
             if (cracked > 0.25) for (0..2) |i| {
                 const da = (@as(f32, @floatFromInt(i)) - 0.5) * half * 0.7;
-                v.bolt(at(o, 0.4), dir3(e.dir + da).add(.init(0, 0.1, 0)).norm(), 11, 2.0, 0.65, tx(W, .vent, .{ .erode = 0.4, .flow = 1.8 }), 0.26, k3(gold, 1.4)); // stored岳势 vents forward
+                v.bolt(at(o, 0.4), dir3(e.dir + da).add(.init(0, 0.1, 0)).norm(), 11, 2.0, 0.65, tx(W, .vent, .{ .erode = 0.4, .flow = 1.8 }), 0.26, k3(gold, 1.4));
             };
             v.light(at(hit, 0.8), k3(hue, 2.2 + 2.5 * cracked), 6, 0.35);
             v.bump(p, 0.22 + 0.2 * cracked);
@@ -197,14 +186,12 @@ fn shieldPos(o: anytype, i: usize) Vec3 {
     return apply(o.skin[@intFromEnum(sk.Bone.shell0) + i], .init(piv[0], piv[1], piv[2]));
 }
 
-/// Per frame: stored岳势 shield shimmer, weapon trails, telegraphs, dash wake, active 镇岳阵 shield ring.
 pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
     const o = st.out orelse return;
     const tc = state.color(@intCast(team));
     const def = data.hero(h.kind);
     const heat = st.heat + st.crack * 0.65 + (if (dash != null) @as(f32, 1.2) else 0);
 
-    // Subtle rising amber crystal motes off the six diamond shields when岳势 or skill heat builds (zero kiln smoke at rest).
     if (heat > 0.12) {
         const rate_per = 1.2 + 5.5 * heat;
         for (0..6) |si| {
@@ -215,7 +202,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         b.light(o.chest, k3(hue, 0.65 * heat), 3.4);
     }
 
-    // Weapon trail around every hit.
     if (st.clip) |c| {
         const swing = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q or c == &clips.r;
         const t = st.clip_t - c.hit;
@@ -265,7 +251,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    if (dash) |d| { // vanguard fortress charge
+    if (dash) |d| {
         const fwd = Vec2.fromAngle(d);
         b.decalX(p.add(fwd.mul(0.5)), 1.3, 0.65, hue, 0.42, .strip, d, 0, 0.05, 1, 0, 0);
         b.decalX(p.sub(fwd.mul(1.5)), 2.2, 0.85, hue, 0.9, .trail, d, 0, 0.5, 1, 0, 1);
@@ -283,7 +269,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         b.ring(p, r, 0.06, tc, 0.55);
         b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
         v.shellNow(b, .{ .kind = .dome, .c = at(p, 0), .r = 1.75, .h = 2.6, .dur = 1, .col = hue, .col2 = gold, .a = 0.65, .tex = tx(W, .glaze_shell, .{ .erode = 0.12, .flow = 0.15 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0.04, 0.45 } }), .ramp = &held, .spin = 0.05, .wrap = 2, .rim = 1.2 }, 1 - left);
-        // Luminous golden-amber geometric array filaments link the 6 orbiting diamond shields into a fortress ring.
         var spts: [6]Vec3 = undefined;
         for (0..6) |i| spts[i] = shieldPos(o, i);
         for (0..6) |i| {

@@ -1,4 +1,3 @@
-//! Stats, attack orders, projectiles, buffs, and the damage pipeline.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -20,7 +19,6 @@ const Game = game.Game;
 const Entity = types.Entity;
 const dt = types.dt;
 
-/// Final hero stats = base + level growth + items + buffs.
 pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
     const d = data.hero(h.kind);
     var s = d.base;
@@ -51,7 +49,6 @@ pub fn statsSystem(g: *Game) void {
         var s = heroStats(h, r.get(.buffs));
         g.objectives.heroBonus(r.get(.unit).team, &s);
         r.get(.stats).* = s;
-        // Max-hp gains also grant current hp.
         if (s.hp > hp.max and r.get(.unit).alive) hp.hp += s.hp - hp.max;
         hp.max = s.hp;
         hp.hp = @min(hp.hp, s.hp);
@@ -61,7 +58,6 @@ pub fn statsSystem(g: *Game) void {
             h.mp = @min(s.mp, h.mp + s.mp_regen * dt);
         }
     }
-    // Structures regenerate slowly out of combat (core only has regen).
     var q2 = g.w.query(&.{ .tower, .health, .stats, .unit });
     while (q2.next()) |r| {
         const hp = r.get(.health);
@@ -69,7 +65,6 @@ pub fn statsSystem(g: *Game) void {
     }
 }
 
-/// Per lane: outer -> inner -> high -> barracks. Guards open while any barracks is broken; core once both guards fell.
 pub fn vulnerabilitySystem(g: *Game) void {
     var alive: [2][4][map.lane_count]bool = @splat(@splat(@splat(false)));
     var guards: [2]u8 = .{ 0, 0 };
@@ -93,7 +88,6 @@ pub fn vulnerabilitySystem(g: *Game) void {
     }
 }
 
-/// Broken barracks count down while no enemy hero stands on their high ground.
 pub fn relightSystem(g: *Game) void {
     var held: [2]bool = @splat(false);
     for (g.heroes, 0..) |team, t| for (team) |h| {
@@ -118,12 +112,10 @@ pub fn reach(g: *Game, e: Entity, t: Entity) f32 {
     return g.w.get(e, .stats).?.range + g.w.get(e, .unit).?.radius + g.w.get(t, .unit).?.radius + kits.extraRange(g.w.get(e, .hero));
 }
 
-/// Closest enemy within `range` (edge to edge); jungle monsters only when `wild`.
 pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32, wild: bool) Entity {
     return nearestEnemyTo(g, p, p, team, range, wild);
 }
 
-/// Enemy within `range` of `p` that is closest to `to` (edge to edge); jungle monsters only when `wild`.
 fn nearestEnemyTo(g: *Game, p: Vec2, to: Vec2, team: u8, range: f32, wild: bool) Entity {
     var best: Entity = .none;
     var bd: f32 = std.math.floatMax(f32);
@@ -142,14 +134,12 @@ fn nearestEnemyTo(g: *Game, p: Vec2, to: Vec2, team: u8, range: f32, wild: bool)
     return best;
 }
 
-/// True while an empowered basic attack (开刃 / 魔力强化 / 技能强化普攻) is mid-swing and cannot be cancelled.
 pub fn unstoppableWindup(g: *const Game, e: Entity) bool {
     const at = g.w.get(e, .attack) orelse return false;
     const b = g.w.get(e, .buffs) orelse return false;
     return at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, e));
 }
 
-/// Turn orders into movement and attacks.
 pub fn controlSystem(g: *Game) void {
     var q = g.w.query(&.{ .order, .attack, .mover, .pos, .unit, .stats, .buffs });
     while (q.next()) |r| {
@@ -217,7 +207,6 @@ pub fn controlSystem(g: *Game) void {
             if (!inside and (o.kind != .idle or b.has(.taunt))) movement.moveTo(g, m, pos.p, tp) else movement.stop(m);
             continue;
         }
-        // Once a swing starts it completes unless cancelled or the target escapes far away.
         const wu_pct: f32 = if (hero) |h| data.hero(h.kind).attack_windup_pct else 0.22;
         if (at.windup > 0 and at.target.eql(target) and (unstoppable or pos.p.dist(tp) <= reach(g, r.e, target) + 150)) {
             movement.stop(m);
@@ -250,7 +239,6 @@ pub fn controlSystem(g: *Game) void {
 
 pub const Swing = struct { dmg: f32, flags: comp.DamageFlags };
 
-/// One basic attack's damage; `bonus` (隙's 开刃) is added before the crit roll so a crit multiplies it too.
 pub fn swing(g: *Game, e: Entity, bonus: f32) Swing {
     return swingMod(g, e, bonus, false, 0);
 }
@@ -273,7 +261,6 @@ fn findBuffSrc(b: *const comp.Buffs, k: comp.BuffKind) Entity {
     return .none;
 }
 
-/// Fire a basic attack (instant for melee, homing projectile otherwise).
 pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
@@ -334,7 +321,6 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     if (u.kind == .hero) kits.onBasicAttack(g, e, target);
 }
 
-/// Towers take fixed shares of minion health; consecutive hero hits ramp up.
 fn towerShot(g: *Game, e: Entity, target: Entity) f32 {
     const t = g.w.get(e, .tower).?;
     const ad = g.w.get(e, .stats).?.ad + g.time / 60 * 5;
@@ -358,7 +344,7 @@ pub fn buffSystem(g: *Game) void {
         const hp = r.get(.health);
         var shield: f32 = 0;
         const bs = r.get(.buffs);
-        defer bs.settle(); // entries may have run out
+        defer bs.settle();
         for (&bs.list) |*b| {
             if (b.kind == .none) continue;
             b.time -= dt;
@@ -378,7 +364,6 @@ pub fn buffSystem(g: *Game) void {
         }
         hp.shield = shield;
     }
-    // Slows on non-hero units are applied here; heroes fold them into statsSystem.
     var q2 = g.w.query(&.{ .lane, .buffs, .stats, .unit });
     while (q2.next()) |r| {
         var slow: f32 = 0;
@@ -415,9 +400,6 @@ pub fn fountainSystem(g: *Game) void {
     }
 }
 
-// --------------------------------------------------------------- damage
-
-/// Post-mitigation damage.
 pub fn mitigate(amount: f32, dtype: data.DamageType, src: data.Stats, dst: data.Stats) f32 {
     const resist = switch (dtype) {
         .physical => @max(0, dst.armor * (1 - src.armor_pen) - src.lethality),
@@ -428,7 +410,6 @@ pub fn mitigate(amount: f32, dtype: data.DamageType, src: data.Stats, dst: data.
 }
 
 pub fn damageSystem(g: *Game) void {
-    // Indexed: procs append while we iterate.
     var i: usize = 0;
     while (i < g.damage.items.len) : (i += 1) apply(g, g.damage.items[i]);
     g.damage.clearRetainingCapacity();
@@ -439,7 +420,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     if (kits.untargetable(g, d.dst) or kits.blocksDamage(g, d.dst, d.src) or kits.realmIsolated(g, d.src, d.dst)) return;
     if (g.w.get(d.dst, .tower)) |t| if (!t.vulnerable) return;
     const wild = g.w.get(d.dst, .wild);
-    if (wild) |w| if (w.back) return; // a monster walking home shrugs everything off
+    if (wild) |w| if (w.back) return;
     const hp = g.w.get(d.dst, .health).?;
     const ss: data.Stats = if (g.w.get(d.src, .stats)) |s| s.* else .{};
     const su = g.w.get(d.src, .unit);
@@ -536,7 +517,6 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
     hp.hp = 0;
     u.alive = false;
     var killer = killer_in;
-    // A hero executed by minions/towers still credits the last enemy hero involved.
     if (u.kind == .hero and !g.w.has(killer, .hero)) {
         var t: f32 = g.time - 10;
         for (hp.credits) |c| if (c.time > t) {
@@ -631,7 +611,6 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     }
     hp.credits = @splat(.{});
     shareXp(g, pos, enemy, 110 + 45 * @as(f32, @floatFromInt(h.level)));
-    // Boons pass to the hero who took them off you.
     if (g.w.get(killer, .buffs)) |kb| if (g.w.has(killer, .hero)) for (g.w.get(e, .buffs).?.list) |x| if (x.kind == .lunar or x.kind == .ember) kb.add(x);
     if (!u.alive) g.w.get(e, .buffs).?.* = .{};
     g.w.get(e, .order).?.* = .{};
@@ -670,11 +649,8 @@ test "attack_move targets enemy closest to cursor within acquisition range" {
         .stats = data.Stats{ .hp = 500 },
     });
 
-    // Idle picks the enemy closest to the hero.
     try std.testing.expect(nearestEnemy(g, hpos.p, 0, 700, true).eql(near_hero));
-    // Attack-move to (5500, 5000) picks near_cursor (within 700 of hero, closest to cursor).
     try std.testing.expect(nearestEnemyTo(g, hpos.p, .{ .x = 5500, .y = 5000 }, 0, 700, true).eql(near_cursor));
-    // Attack-move far away at (6500, 5000) still ignores far_cursor (out of hero's 700 range) and engages near_cursor on the way.
     try std.testing.expect(!nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(far_cursor));
     try std.testing.expect(nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(near_cursor));
 }

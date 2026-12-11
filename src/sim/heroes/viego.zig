@@ -1,4 +1,3 @@
-//! Clean-room kit implementation for Viego (the Ruined King).
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -39,27 +38,6 @@ const r_leap_dur: f32 = 0.42;
 const r_arc_h: f32 = 2.6;
 const r_knockback_dist: f32 = 250.0;
 
-// DynState indices:
-// ent[0..2], f[0..2]: Q passive mark targets & timers
-// ent[3]: E mist spectre projectile entity
-// u[0]: W charge state (0=idle, 1=charging)
-// u[1]: inside own E mist flag (0/1)
-// u[2]: W orbiting mist orb count (3 while charging)
-// u[3]: W cast rank
-// u[4]: R leap slam pending (0/1)
-// u[5]: R cast rank
-// u[6]: E spectre wave in flight (0/1)
-// u[7]: Q windup telegraph emitted flag (0/1)
-// f[3]: W charge elapsed (0..w_charge_max_hold)
-// f[4]: W base damage
-// f[5]: R leap remaining time
-// f[6]: R base damage
-// f[7]: R crit chance
-// f[8]: R aim angle
-// f[9]: E mist duration
-// pt[0]: R landing position
-// pt[1]: E wave last position
-// pt[2]: E wave direction
 const u_w_charge: usize = 0;
 const u_in_mist: usize = 1;
 const u_w_orbs: usize = 2;
@@ -461,7 +439,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = pos_comp.p;
     const u = g.w.get(e, .unit) orelse return;
 
-    // Q windup telegraph_rect emitted on first cast windup tick.
     if (h.cast.slot == 0) {
         if (d.u[u_q_tele] == 0) {
             d.u[u_q_tele] = 1;
@@ -480,7 +457,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[u_q_tele] = 0;
     }
 
-    // W mobile charge tracking.
     if (d.u[u_w_charge] == 1) {
         if (!d.channel.active or d.channel.slot != 1) {
             d.u[u_w_charge] = 0;
@@ -492,7 +468,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E spectre wave flight -> spawn mist field on wall hit or max range.
     if (d.u[u_e_flying] == 1) {
         if (!d.ent[3].isNone()) {
             if (g.w.get(d.ent[3], .pos)) |wp| {
@@ -507,7 +482,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R leap timer -> slam impact.
     if (d.u[u_r_leap] == 1) {
         d.f[f_r_timer] -= c.dt;
         if (d.f[f_r_timer] <= 0) {
@@ -807,7 +781,6 @@ test "viego kit" {
     g.teleport(foe, p0.add(.{ .x = 200, .y = 0 }));
     g.teleport(foe2, p0.add(.{ .x = 260, .y = 40 }));
 
-    // Q: Windup telegraph_rect + active stab + double-strike mark + passive current-HP on-hit + heal.
     const st = g.w.get(p, .stats).?.*;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     h.rank = .{ 5, 5, 5, 3 };
@@ -831,7 +804,6 @@ test "viego kit" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(p, .health).?.hp > hp_before_ds);
 
-    // W: Mobile charge (3 orbiting orbs + self-slow) -> recast dash + mist bolt stunning target.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.55);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[u_w_charge]);
@@ -844,7 +816,6 @@ test "viego kit" {
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[u_w_charge]);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // E: Mist spectre travels to wall or max range and spawns mist zone granting camouflage + MS + AS.
     const e_origin = c.posOf(g, p);
     g.command(p, .{ .cast = .{ .slot = 2, .at = e_origin.add(.{ .x = 500, .y = 0 }) } });
     c.runSim(g, 0.65);
@@ -865,7 +836,6 @@ test "viego kit" {
     stats(h, &mist_st);
     try std.testing.expect(mist_st.ms > st.ms and mist_st.as_pct > st.as_pct);
 
-    // P: Takedown spawns corpse, click/proximity triggers morph, R leaps with telegraph_ring -> executes lowest HP & exits morph.
     onHeroTakedown(g, p, foe2);
     const corpse_idx = c.field.Pool.findNearestCorpse(&g.fields, c.posOf(g, foe2), 1 - u.team, 100);
     try std.testing.expect(corpse_idx != null);

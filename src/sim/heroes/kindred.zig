@@ -1,4 +1,3 @@
-//! Kindred (千珏) — Eternal Hunters: Marksman / Jungler. Spec: docs/wiki/kindred.md.
 const std = @import("std");
 const c = @import("common.zig");
 
@@ -9,33 +8,6 @@ const Hero = c.comp.Hero;
 const Stats = c.data.Stats;
 const Ability = c.data.Ability;
 const dt = c.dt;
-
-// DynState layout:
-// - perm_u: Mark of the Kindred permanent stacks
-// - ent[0]: Lamb's marked enemy hero
-// - ent[1]: Wolf's marked wild monster
-// - ent[2]: E (Mounting Dread) marked target
-// - ent[3]: E 3rd-hit Wolf pounce target (in flight)
-// - f[0]: W (Wolf's Frenzy) remaining duration
-// - f[1]: Lamb mark re-selection cooldown
-// - f[2]: Wolf mark re-selection cooldown
-// - f[3]: W bite tick cooldown
-// - f[4]: E mark remaining duration
-// - f[5]: R (Lamb's Respite) remaining duration
-// - f[6]: Q AS buff remaining duration (drives bow VFX aura)
-// - f[7]: E cast arrow flight timer
-// - f[8]: E Wolf pounce flight timer
-// - f[9]: E Wolf pounce pending damage
-// - f[10]: Q mid-vault arrow release timer
-// - pt[0]: W zone center
-// - pt[1]: R zone center
-// - u[0]: W rank at cast
-// - u[1]: E hit stack count (0..2; 3rd hit triggers Wolf pounce)
-// - u[2]: E rank at cast
-// - u[3]: R rank at cast
-// - u[4]: Wolf detached state (0 = hovering with Lamb, 1 = prowling in W territory)
-// - u[5]: Q rank pending mid-vault arrow release (0 = none)
-// - u[6]: R late-stage inner spiral emitted flag (0 = not yet, 1 = emitted)
 
 const mark_remark_cd: f32 = 15.0;
 const q_dash_range: f32 = 300.0;
@@ -315,7 +287,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     d.u[1] = 0;
     d.f[4] = 0;
 
-    // Wolf lunges from Kindred onto the target to deliver the Mounting Dread execute maul.
     const team = c.teamOf(g, e);
     const pounce_dur = @max(0.06, pos.dist(tp) / e_pounce_speed);
     _ = c.projectile.spawnHoming(g, .{
@@ -373,7 +344,6 @@ fn fireQArrows(g: *Game, e: Entity, h: *const Hero, rank: u8) void {
         if (u.kind.structure() or !g.targetable(r.e, team) or c.kits.realmIsolated(g, e, r.e)) continue;
         const dist = r.get(.pos).p.dist(pos) - u.radius;
         if (dist > search_r) continue;
-        // Prioritize heroes slightly over minions while picking up to 3 targets.
         const score = dist - if (u.kind == .hero) @as(f32, 120.0) else 0.0;
         var slot_i: usize = 3;
         for (0..3) |i| {
@@ -445,7 +415,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const team = c.teamOf(ctx.g, ctx.e);
 
     switch (ctx.slot) {
-        0 => { // Q: Dance of Arrows
+        0 => {
             _ = c.effect.dashUnit(ctx.g, ctx.e, .{
                 .cursor = ctx.cursor,
                 .range = q_dash_range,
@@ -461,12 +431,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             d.f[6] = q_as_dur;
         },
-        1 => { // W: Wolf's Frenzy
+        1 => {
             const delta = ctx.cursor.sub(pos);
             const center = ctx.g.nav.snap(pos.add(delta.norm().mul(@min(delta.len(), w_radius))));
             d.pt[0] = center;
             d.f[0] = w_dur;
-            d.f[3] = 0.28; // Wolf swoops to zone and bites promptly
+            d.f[3] = 0.28;
             d.u[0] = ctx.spell.rank;
             d.u[4] = 1;
             ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
@@ -492,7 +462,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
             _ = c.effect.dashUnit(ctx.g, wolf_e, .{ .cursor = center, .range = pos.dist(center) + 10.0, .speed = 1450.0, .wall_mode = .free });
         },
-        2 => { // E: Mounting Dread
+        2 => {
             const tgt = findETarget(ctx.g, ctx.e, ctx.h, ctx.cursor);
             if (tgt.isNone()) return;
             clearMarkerBuff(ctx.g, ctx.e, d.ent[2], 0.5, 11.0);
@@ -520,7 +490,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .vfx_variant = 0,
             });
         },
-        3 => { // R: Lamb's Respite
+        3 => {
             d.pt[1] = pos;
             d.f[5] = r_dur;
             d.u[3] = ctx.spell.rank;
@@ -540,7 +510,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Passive mark cooldowns & auto-selection
     if (d.f[1] > 0) d.f[1] = @max(0.0, d.f[1] - dt);
     if (d.f[2] > 0) d.f[2] = @max(0.0, d.f[2] - dt);
 
@@ -576,7 +545,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         d.ent[1] = best_wild;
     }
 
-    // Q AS buff VFX timer & mid-vault arrow release
     if (d.f[6] > 0) d.f[6] = @max(0.0, d.f[6] - dt);
     if (d.f[10] > 0) {
         d.f[10] -= dt;
@@ -588,7 +556,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // E cast arrow impact
     if (d.f[7] > 0) {
         d.f[7] -= dt;
         if (d.f[7] <= 0) {
@@ -602,7 +569,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // E 3rd-hit Wolf pounce impact
     if (d.f[8] > 0) {
         d.f[8] -= dt;
         if (d.f[8] <= 0) {
@@ -618,7 +584,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // E mark decay
     if (d.f[4] > 0) {
         d.f[4] -= dt;
         if (d.f[4] <= 0 or g.aliveUnit(d.ent[2]) == null) {
@@ -630,7 +595,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // W Wolf's Frenzy zone bites & prowling Wolf movement
     if (d.f[0] > 0) {
         d.f[0] -= dt;
         d.f[3] -= dt;
@@ -678,7 +642,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // R Lamb's Respite floor protection & end heal
     if (d.f[5] > 0) {
         d.f[5] -= dt;
         var uq = g.w.query(&.{ .unit, .pos, .health });

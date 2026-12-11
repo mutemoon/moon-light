@@ -1,4 +1,3 @@
-//! 霆 (Storm): 涌息续航、Q 奔雷加速眩晕、W 重啮二段标记回血、E 落霆延迟落雷护盾、R 天倾跃砸熄塔。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");

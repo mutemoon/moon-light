@@ -1,10 +1,8 @@
-//! Scalar fields for texture painting: hashes, value/periodic noise, cellular noise, SDFs. Pure math, no allocation.
 const std = @import("std");
 
 pub const tau: f32 = std.math.tau;
 pub const pi: f32 = std.math.pi;
 
-/// FNV-1a of a texture name: its stable noise seed.
 pub fn seedOf(name: []const u8) u32 {
     var h: u32 = 2166136261;
     for (name) |ch| h = (h ^ ch) *% 16777619;
@@ -20,7 +18,6 @@ pub fn sstep(e0: f32, e1: f32, x: f32) f32 {
     const t = clamp01((x - e0) / (e1 - e0));
     return t * t * (3 - 2 * t);
 }
-/// 1 inside a band of half-width `w` around `c`, soft edge `s`.
 pub fn band(x: f32, c: f32, w: f32, s: f32) f32 {
     return sstep(w + s, w, @abs(x - c));
 }
@@ -43,7 +40,6 @@ pub fn hashu(a: u32, b: u32, c: u32) u32 {
 pub fn hash(ix: i32, iy: i32, seed: u32) f32 {
     return @as(f32, @floatFromInt(hashu(@bitCast(ix), @bitCast(iy), seed) >> 8)) * (1.0 / 16777216.0);
 }
-/// Deterministic random in [0,1) from an index, for per-feature variation.
 pub fn rnd(i: u32, seed: u32) f32 {
     return hash(@intCast(i & 0x7fffffff), 7, seed);
 }
@@ -68,11 +64,9 @@ fn noiseP(x: f32, y: f32, seed: u32, px: i32, py: i32) f32 {
     const b = mix(hash(x0, y1, seed), hash(x1, y1, seed), tx);
     return mix(a, b, ty);
 }
-/// Value noise in [0,1].
 pub fn noise(x: f32, y: f32, seed: u32) f32 {
     return noiseP(x, y, seed, 0, 0);
 }
-/// Fractal value noise in ~[0,1].
 pub fn fbm(x: f32, y: f32, seed: u32, oct: u32) f32 {
     var s: f32 = 0;
     var a: f32 = 0.5;
@@ -86,7 +80,6 @@ pub fn fbm(x: f32, y: f32, seed: u32, oct: u32) f32 {
     }
     return s / norm;
 }
-/// Ridged fractal: sharp creases at value 1, for veins and fibres.
 pub fn ridge(x: f32, y: f32, seed: u32, oct: u32) f32 {
     var s: f32 = 0;
     var a: f32 = 0.5;
@@ -101,7 +94,6 @@ pub fn ridge(x: f32, y: f32, seed: u32, oct: u32) f32 {
     }
     return s / norm;
 }
-/// Fractal noise that tiles over [0,1)^2 with `cells` lattice cells per side.
 pub fn fbmTile(u: f32, v: f32, ncell: i32, seed: u32, oct: u32) f32 {
     var s: f32 = 0;
     var a: f32 = 0.5;
@@ -118,15 +110,12 @@ pub fn fbmTile(u: f32, v: f32, ncell: i32, seed: u32, oct: u32) f32 {
 }
 
 pub const Cell = struct { f1: f32, f2: f32, id: u32, cx: f32, cy: f32 };
-/// Cellular noise: distance to nearest and second-nearest jittered points; `jit` 0..1.
 pub fn cells(x: f32, y: f32, seed: u32, jit: f32) Cell {
     return cellsP(x, y, seed, jit, 0);
 }
-/// `cells` that repeats every `px` cells along x (0 = no wrap), for textures that wrap around a shell.
 pub fn cellsP(x: f32, y: f32, seed: u32, jit: f32, px: i32) Cell {
     return cellsPP(x, y, seed, jit, px, 0);
 }
-/// `cells` that repeats every `px` cells along x and `py` along y (0 = no wrap).
 pub fn cellsPP(x: f32, y: f32, seed: u32, jit: f32, px: i32, py: i32) Cell {
     const ix: i32 = @intFromFloat(@floor(x));
     const iy: i32 = @intFromFloat(@floor(y));
@@ -159,14 +148,12 @@ pub fn rot(x: f32, y: f32, a: f32) [2]f32 {
     const s = @sin(a);
     return .{ x * c - y * s, x * s + y * c };
 }
-/// Distance from p to segment ab, and the parameter along it.
 pub fn seg(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) [2]f32 {
     const ex = bx - ax;
     const ey = by - ay;
     const t = clamp01(((px - ax) * ex + (py - ay) * ey) / @max(ex * ex + ey * ey, 1e-8));
     return .{ len(px - ax - ex * t, py - ay - ey * t), t };
 }
-/// Pointed lens (leaf/feather/blade) from a to b with half-width w; negative inside. `bulge` shifts the widest point.
 pub fn lens(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32, w: f32, bulge: f32) f32 {
     const s = seg(px, py, ax, ay, bx, by);
     const t = s[1];

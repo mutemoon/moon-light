@@ -1,11 +1,3 @@
-//! Shared Vulkan 1.3 3D Studio Rendering Stage (`render/stage3d.zig`).
-//! Used identically by BOTH the interactive director (`app/view_main.zig`) and the headless diagnostic observatory (`render/offscreen.zig`)
-//! so zero Vulkan pipeline/descriptor/geometry code is ever duplicated!
-//!
-//! Supports:
-//!   - 4x MSAA + D32 Depth 5-Layer Anatomy & 3-Render-2 rendering (main, outline, over-hair brow, X-Ray glass skin)
-//!   - Progressive Sculpt-Process Playback (per-region bone reveal, per-muscle growth, per-fat-pad attachment)
-//!   - 3D Causal Provenance Overlays (`overlay3d.{vert,frag}`: lines & octahedron markers in depth + xray passes)
 const std = @import("std");
 const c = @import("c");
 const math = @import("ui_kit").math;
@@ -28,12 +20,12 @@ pub const SculptTrace = trace_mod.SculptTrace;
 
 pub const StudioUBO = extern struct {
     view_proj: Mat4,
-    eye_pos: [4]f32, // xyz = camera, w = view_mode
-    light_dir: [4]f32, // xyz = normalized sun dir, w = yaw
-    head_fwd: [4]f32, // xyz = head forward, w = outline_scale
-    head_right: [4]f32, // xyz = head right (+x), w = screen_h
-    head_up: [4]f32, // xyz = head up (+y), w = reserved
-    params: [4]f32, // x = rim_str, y = sss_str, z = over_hair_alpha, w = xray_skin_alpha (>0 glass, <-0.5 split)
+    eye_pos: [4]f32,
+    light_dir: [4]f32,
+    head_fwd: [4]f32,
+    head_right: [4]f32,
+    head_up: [4]f32,
+    params: [4]f32,
 };
 
 pub const ViewMode = enum(u32) {
@@ -429,7 +421,6 @@ pub const Stage3D = struct {
             c.vkUpdateDescriptorSets(dev, ws.len, &ws, 0, null);
         }
 
-        // Upload Face SDF & Eye Atlas once
         {
             const sdf_px = try face_tex.generateFaceSdf(gpa);
             defer gpa.free(sdf_px);
@@ -527,10 +518,7 @@ pub const Stage3D = struct {
         self.uploaded_gens = @splat(0);
     }
 
-    /// Zero-repack incremental GPU upload: ONLY copies the dirty anatomical layer(s) into fixed
-    /// hardware `vertexOffset` slots inside `vbuf`/`ibuf` (editing Fat uploads only ~40 KB in 0.02ms!).
     pub fn uploadDirtyLayers(self: *Stage3D, layers: [6]*const compiler.LayerCompiled, gens: [6]u64) void {
-        // Fixed non-overlapping vertex & index budgets fitting comfortably in 192 MB VB / 32 MB IB
         const v_caps = [6]u32{ 720_000, 720_000, 48_000, 48_000, 360_000, 1024 };
         const i_caps = [6]u32{ 1_100_000, 1_080_000, 72_000, 72_000, 560_000, 1536 };
         const dst_slots = [6]*DrawSlot{ &self.bone_r, &self.muscle_r, &self.fat_r, &self.vessel_r, &self.skin_r, &self.stage_r };
@@ -656,7 +644,6 @@ pub const Stage3D = struct {
         return .{ .v_off = self.fat_r.v_off, .i_off = self.fat_r.i_off, .count = @min(end_quads * 6, self.fat_r.count) };
     }
 
-    /// Records all 3D geometry & 3D causal overlay draw calls for panel `panel_idx` inside an active dynamic render pass.
     pub fn recordPanel(
         self: *const Stage3D,
         cmd: c.VkCommandBuffer,
@@ -699,7 +686,6 @@ pub const Stage3D = struct {
                 drawRange(cmd, self.skin_r);
             }
         } else {
-            // Progressive Sculpt-Process Playback!
             switch (proc.stage) {
                 .blueprint => {
                     if (draw_stage) drawRange(cmd, self.stage_r);
@@ -761,7 +747,6 @@ pub const Stage3D = struct {
             }
         }
 
-        // Draw 3D Causal Provenance Overlays (lines + 3D octahedron markers)!
         if (proc.active and proc.show_guides and (self.ov_line_count > 0 or self.ov_tri_count > 0)) {
             c.vkCmdBindDescriptorSets(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, self.layout, 0, 1, &self.dsets[base + 0], 0, null);
             const use_xray = proc.xray_guides;

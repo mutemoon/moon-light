@@ -1,4 +1,3 @@
-//! Pantheon (潘森) — The Unbreakable Spear: 5-stack Mortal Will, Q tap/charged spear, W leap stun + 3-hit empower, E directional damage immunity + cone slam, R Grand Starfall.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -22,8 +21,8 @@ const f_r_air_t: usize = 10;
 const u_init_done: usize = 0;
 const u_was_recalling: usize = 1;
 const u_stacks: usize = 2;
-const u_q_charge: usize = 3; // 0=idle, 1=charging_early, 2=releasing_auto, 3=charging_ready
-const u_q_mode: usize = 4; // 0=none, 1=quick_thrust, 2=charged_throw
+const u_q_charge: usize = 3;
+const u_q_mode: usize = 4;
 const u_q_emp: usize = 5;
 const u_q_thrown_hits: usize = 6;
 const u_flags: usize = 7;
@@ -43,7 +42,7 @@ const pt_r_crash: usize = 2;
 
 const ent_w_target: usize = 0;
 
-const cone_half_angle: f32 = std.math.pi / 6.0; // 60 deg full cone -> 30 deg half-angle
+const cone_half_angle: f32 = std.math.pi / 6.0;
 const r_descent_dur: f32 = 0.90;
 const r_skid_dist: f32 = 300.0;
 
@@ -465,7 +464,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Comet Spear
             const emp = consumeOrGainStack(ctx.h);
             const bad = bonusAd(ctx.h, ctx.stats);
             const emp_bonus = if (emp) c.effect.levelLerp(ctx.h.level, 20.0, 265.88) + 1.15 * bad else 0.0;
@@ -475,7 +473,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[u_q_mode] = 0;
 
             if (mode == 1) {
-                // Quick thrust: 60% CD refund, full damage to all enemies in line
                 ctx.h.cd[0] *= 0.40;
                 const targets = c.effect.queryRect(ctx.g, ctx.e, team, pos, dir.angle(), 575.0, 60.0, .{});
                 for (targets.slice()) |dst| {
@@ -494,7 +491,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
                 ctx.g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 575, .a = ctx.spell.def, .src = ctx.e, .variant = 0 } });
             } else {
-                // Charged throw: piercing spear, 50% falloff after 1st target
                 d.f[f_q_thrown_dmg] = total_base_dmg;
                 d.u[u_q_emp] = if (emp) 1 else 0;
                 d.u[u_q_thrown_hits] = 0;
@@ -519,7 +515,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Shield Vault
             const emp = consumeOrGainStack(ctx.h);
             const tgt = findWEnemy(ctx.g, ctx.e, pos, ctx.cursor);
             if (!tgt.isNone()) {
@@ -561,7 +556,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E - Aegis Assault
             const emp = consumeOrGainStack(ctx.h);
             setFlag(ctx.h, flag_e_emp, emp);
             d.f[f_e_tick_acc] = 0.0;
@@ -581,7 +575,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.g.emit(.{ .area = .{ .p = pos, .dir = e_ang, .radius = 525.0, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         3 => {
-            // R - Grand Starfall
             addStacks(ctx.h, 1);
             const delta = ctx.cursor.sub(pos);
             const dist = @min(5500.0, delta.len());
@@ -651,13 +644,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
 
-    // Passive initialization on game start & respawn
     if (d.u[u_init_done] == 0) {
         d.u[u_init_done] = 1;
         d.u[u_stacks] = 5;
     }
 
-    // Grant max stacks upon recall completion
     if (h.recall > 0) {
         d.u[u_was_recalling] = 1;
     } else if (d.u[u_was_recalling] == 1) {
@@ -665,7 +656,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (g.inFountain(e)) d.u[u_stacks] = 5;
     }
 
-    // Q charge timer, live telegraph, & auto-release at 4s
     if (isQCharging(d)) {
         d.f[f_q_charge_t] += c.dt;
         const pos = c.posOf(g, e);
@@ -690,7 +680,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q windup telegraph
     if (h.cast.slot == 0 and h.cast.t > 0) {
         const pos = c.posOf(g, e);
         const q_dir = c.dirTo(pos, h.cast.at);
@@ -709,12 +698,10 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         });
     }
 
-    // Empowered W window decay
     if (d.f[f_emp_w_t] > 0) {
         d.f[f_emp_w_t] = @max(0.0, d.f[f_emp_w_t] - c.dt);
     }
 
-    // Empowered E MS aura & R skid timers
     if (d.f[f_e_ms_t] > 0) {
         d.f[f_e_ms_t] = @max(0.0, d.f[f_e_ms_t] - c.dt);
     }
@@ -722,7 +709,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[f_r_skid_t] = @max(0.0, d.f[f_r_skid_t] - c.dt);
     }
 
-    // W dash landing
     if (hasFlag(h, flag_w_dashing)) {
         if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) resolveWImpact(g, e, h);
@@ -731,7 +717,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[f_w_leap_t] = 0.0;
     }
 
-    // E channel periodic damage ticks + locked facing
     if (d.channel.active and d.channel.slot == 2) {
         const pos = c.posOf(g, e);
         const angle = c.dirTo(pos, d.channel.cursor).angle();
@@ -752,9 +737,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R Grand Starfall arrival
     if (hasFlag(h, flag_r_active)) {
-        // Interruptible by hard CC before becoming airborne
         if (d.f[f_r_t] > 0.60) {
             if (g.w.get(e, .buffs)) |b| {
                 if (c.effect.blocksCast(b)) {
@@ -872,8 +855,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 fn setupDummy(g: *Game, foe: Entity, p: Vec2) void {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.teleport(foe, p);
@@ -898,13 +879,11 @@ test "pantheon passive starts at 5 stacks, consumes on empower, and rebuilds via
 
     try std.testing.expectEqual(@as(u8, 5), c.dynConst(h).u[u_stacks]);
 
-    // Empowered Q tap consumes 5 stacks
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6560, .y = 7000 } } });
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6560, .y = 7000 } } });
     c.runSim(g, 0.40);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_stacks]);
 
-    // Basic attacks build stacks up to 5
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.0);
     g.command(p, .stop);
@@ -923,7 +902,6 @@ test "pantheon Q quick tap refunds 60% CD and charged throw deals reduced second
     h.mp = g.w.get(p, .stats).?.mp;
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Quick tap (< 0.35s)
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6750, .y = 7000 } } });
     c.runSim(g, 0.10);
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6750, .y = 7000 } } });
@@ -932,7 +910,6 @@ test "pantheon Q quick tap refunds 60% CD and charged throw deals reduced second
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expect(h.cd[0] < 4.0);
 
-    // Wait for Q CD, then test charged throw piercing two targets with 50% falloff
     c.runSim(g, 4.0);
     const foe2 = g.heroes[1][1];
     setupDummy(g, foe2, .{ .x = 7100, .y = 7000 });
@@ -981,7 +958,6 @@ test "pantheon empowered W leaps, stuns 1s, and triggers 3-hit attack granting 3
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_stacks]);
     try std.testing.expect(c.dynConst(h).f[f_emp_w_t] > 0.0);
 
-    // Next basic attack triggers 3-hit empowering strike and grants 3 Mortal Will stacks
     const hp_after_w = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.60);
@@ -1005,7 +981,6 @@ test "pantheon E blocks frontal damage, ignores rear damage, and slams cone" {
     const my_hp = g.w.get(p, .health).?;
     const front_hp0 = g.w.get(front_foe, .health).?.hp;
 
-    // Raise E shield facing east (+x, toward front_foe)
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.25);
     var saw_e_cone = false;
@@ -1015,19 +990,16 @@ test "pantheon E blocks frontal damage, ignores rear damage, and slams cone" {
     };
     try std.testing.expect(saw_e_cone);
 
-    // Damage from front_foe is blocked
     const hp_before_front = my_hp.hp;
     g.hit(.{ .src = front_foe, .dst = p, .amount = 300.0, .dtype = .physical, .flags = .{ .ability = true } });
     c.runSim(g, 0.05);
     try std.testing.expect(my_hp.hp >= hp_before_front - 1.0);
 
-    // Damage from rear_foe goes through
     const hp_before_rear = my_hp.hp;
     g.hit(.{ .src = rear_foe, .dst = p, .amount = 300.0, .dtype = .physical, .flags = .{ .ability = true } });
     c.runSim(g, 0.05);
     try std.testing.expect(my_hp.hp < hp_before_rear - 50.0);
 
-    // Recast E to end early and slam front cone
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.10);
     try std.testing.expect(g.w.get(front_foe, .health).?.hp < front_hp0);
@@ -1047,7 +1019,6 @@ test "pantheon R teleports across long range, deals magic damage, and slows" {
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = landing } });
-    // Wait past 0.5s windup to launch, verify telegraph_ring & telegraph_rect
     c.runSim(g, 0.60);
     var saw_r_ring = false;
     var saw_r_rect = false;
@@ -1058,7 +1029,6 @@ test "pantheon R teleports across long range, deals magic damage, and slows" {
     }
     try std.testing.expect(saw_r_ring);
     try std.testing.expect(saw_r_rect);
-    // Advance into spear/meteor descent, verify sky_drop & untargetable
     c.runSim(g, 0.45);
     try std.testing.expect(c.kits.untargetable(g, p));
     var saw_sky_drop = false;
@@ -1067,7 +1037,6 @@ test "pantheon R teleports across long range, deals magic damage, and slows" {
         saw_sky_drop = true;
     };
     try std.testing.expect(saw_sky_drop);
-    // Wait past remaining descent + skid
     c.runSim(g, 0.70);
 
     try std.testing.expect(c.posOf(g, p).dist(landing) < 80.0);

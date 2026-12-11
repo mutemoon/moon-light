@@ -1,4 +1,3 @@
-//! Neeko (妮蔻) — The Curious Chameleon: disguise illusion, multi-bloom seed, stealth clone, spiral root, and channelled AoE knockup/stun.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -437,7 +436,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (d.f[6] > 0) d.f[6] = @max(0, d.f[6] - c.dt);
 
-    // Passive Inherent Glamour: auto-disguise as nearby living ally hero when out of combat.
     if (d.u[1] == 0 and d.f[6] <= 0) {
         const hp = g.w.get(e, .health).?;
         if (g.time - hp.last_hit > 3.0) {
@@ -457,7 +455,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E windup telegraph_rect.
     if (h.cast.slot == 2) {
         if (d.f[8] <= 0) {
             d.f[8] = 1;
@@ -478,7 +475,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[8] = 0;
     }
 
-    // Q Blooming Burst landing & follow-up blooms.
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
@@ -501,7 +497,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[5] = 0;
     }
 
-    // W stealth & clone forward run + expiration burst.
     if (d.f[1] > 0) {
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) {
@@ -529,7 +524,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Tangle-Barbs piercing root & mid-flight empower.
     if (!d.ent[2].isNone()) {
         if (g.w.get(d.ent[2], .proj)) |p| {
             const seen = d.u[7];
@@ -567,7 +561,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Pop Blossom channel prep dome & airborne leap + slam flash.
     if (d.channel.active and d.channel.slot == 3) {
         if (d.channel.t <= 0.65 and d.channel.t > r_leap_lead) d.f[7] = 1.0 else d.f[7] = 0;
         if (d.channel.t <= r_leap_lead) {

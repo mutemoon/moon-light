@@ -1,5 +1,3 @@
-//! 玄 key poses: 幽靛重铁窑杵沉重砸击、魔爪拖拽与单手封窑领域。
-//! Keep stance.weapon & gait.weapon on positive side to avoid slow-walk slerp flips; downward slam uses negative rz.
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -32,7 +30,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.68, .e = .io, .p = stance },
 } };
 
-/// Q 重杵 (hit 0.45): towering overhead two-handed iron mace smash.
 pub const q: Clip = .{ .hit = 0.45, .blend_in = 0.05, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.28, .e = .out, .p = .{ .hip = .{ -0.04, 0.04, 0 }, .spine = .{ 0.24, 0, 0 }, .chest = .{ 0.28, 0, 0 }, .head = .{ -0.20, 0, 0 }, .hand_r = .{ 0.10, 0.50, 0.12 }, .weapon = .{ 0.86, -0.08, 0 }, .hand_l = .{ 0.12, 0.46, -0.06 }, .fx = .{ 0.8, 0, 0 } } },
@@ -42,14 +39,12 @@ pub const q: Clip = .{ .hit = 0.45, .blend_in = 0.05, .blend_out = 0.22, .keys =
     .{ .t = 0.88, .e = .io, .p = stance },
 } };
 
-/// W 凝壳 (hit 0): braced dark-kiln shell fortification.
 pub const w: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ 0, -0.12, 0 }, .chest = .{ 0.08, 0, 0 }, .hand_r = .{ 0.26, -0.12, 0.26 }, .weapon = .{ 0.0, 0, 0 }, .hand_l = .{ 0.34, 0.04, -0.18 }, .fx = .{ 1.4, 0, 0 } } },
     .{ .t = 0.62, .e = .io, .p = stance },
 } };
 
-/// E 烟爪 (hit 0.35): extended left iron gauntlet thrust then violent backward yank.
 pub const e: Clip = .{ .hit = 0.35, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.20, .e = .out, .p = .{ .chest = .{ -0.06, 0, -0.32 }, .hand_l = .{ 0.54, 0.08, -0.06 }, .hand_r = .{ 0.06, -0.34, 0.30 }, .weapon = .{ 1.85, 0.15, -0.20 } } },
@@ -58,7 +53,6 @@ pub const e: Clip = .{ .hit = 0.35, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.68, .e = .io, .p = stance },
 } };
 
-/// R 封窑 (hit 0.38): imperious gauntlet decree followed by planting iron mace into earth.
 pub const r: Clip = .{ .hit = 0.38, .blend_in = 0.04, .blend_out = 0.25, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.22, .e = .out, .p = .{ .chest = .{ 0.14, 0, 0.14 }, .hand_r = .{ 0.22, 0.34, 0.20 }, .weapon = .{ 0.0, 0, 0 }, .hand_l = .{ 0.44, 0.24, -0.12 }, .fx = .{ 1, 0, 0 } } },
@@ -76,7 +70,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 2.20, .e = .io, .p = stance },
 } };
 
-/// Looping recall: mace planted upright, dark kiln breath rising around chest.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.08, 0 },
     .spine = .{ -0.04, 0, 0 },

@@ -1,4 +1,3 @@
-//! Sona (琴女): Power Chord + Accelerando, Q Hymn of Valor, W Aria of Perseverance, E Song of Celerity, R Crescendo.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -171,7 +170,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (g.aliveUnit(target) == null) return;
     switch (chord) {
         1 => {
-            // W Diminendo: reduce target's damage output by 25% for 3s.
             if (g.w.get(target, .buffs)) |tb| {
                 for (&tb.list) |*x| {
                     if (x.kind == .stats and x.src.eql(e)) x.* = .{};
@@ -187,7 +185,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
             }
         },
         2 => {
-            // E Tempo: slow target by 50% for 2s.
             _ = c.effect.applyCc(g, e, target, .slow, 2.0, 0.50);
         },
         else => {},
@@ -216,7 +213,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Extend R golden carpet segment along the flying Crescendo wave.
     if (!d.ent[1].isNone()) {
         var proj_alive = false;
         var cur_p: ?Vec2 = null;
@@ -239,7 +235,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (!proj_alive) d.ent[1] = .none;
     }
 
-    // Trigger W healing bolt arrival VFX on the healed ally.
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
@@ -252,7 +247,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Deliver Q melody on-hit bonus for empowered allies.
     const team = c.teamOf(g, e);
     for (g.heroes[team]) |ally| {
         if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
@@ -382,7 +376,6 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
     var chosen: [2]Entity = .{ .none, .none };
     var chosen_d: [2]f32 = .{ std.math.floatMax(f32), std.math.floatMax(f32) };
 
-    // Pass 1: prioritize closest 2 visible enemy heroes within range 825.
     var hq = g.w.query(&.{ .unit, .pos, .health });
     while (hq.next()) |r| {
         const u = r.get(.unit);
@@ -392,7 +385,6 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
         insertNearest(&chosen, &chosen_d, r.e, d);
     }
 
-    // Pass 2: fill remaining slots with closest visible non-structure enemies.
     if (chosen[1].isNone()) {
         var nq = g.w.query(&.{ .unit, .pos, .health });
         while (nq.next()) |r| {
@@ -426,7 +418,6 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
         }
     }
 
-    // Q Melody: empower own and nearby allies' next basic attack for 5s, plus 3s moving aura.
     const melody_bonus = 10.0 + 5.0 * @as(f32, @floatFromInt(rank - 1)) + 0.20 * st.ap;
     if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .whet, .value = melody_bonus, .time = 5.0, .src = e });
     for (g.heroes[team]) |ally| {
@@ -589,7 +580,6 @@ test "sona Q dual bolts, Accelerando haste, and Power Chord Staccato" {
     const dummy_before = dhp.hp;
     const haste_before = g.w.get(g.player, .stats).?.haste;
 
-    // Q hits both foe and dummy, spawns slot-0 moving aura, grants 1 Accelerando and 1 Power Chord
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.2);
     var saw_q_aura = false;
@@ -604,7 +594,6 @@ test "sona Q dual bolts, Accelerando haste, and Power Chord Staccato" {
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[1]);
     try std.testing.expect(g.w.get(g.player, .stats).?.haste > haste_before);
 
-    // Cast E then Q to reach 3 Power Chord stacks with Q (Staccato) as latest chord
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.4);
     h.cd[0] = 0;
@@ -613,7 +602,6 @@ test "sona Q dual bolts, Accelerando haste, and Power Chord Staccato" {
     try std.testing.expectEqual(@as(u8, 3), c.dynConst(h).u[1]);
     try std.testing.expect(empoweredAttack(h));
 
-    // Basic attack consumes Staccato Power Chord
     const before_pc = fhp.hp;
     g.command(g.player, .{ .attack = foe });
     c.runSim(g, 0.8);
@@ -646,7 +634,6 @@ test "sona W heals most injured ally, E breaks on damage, R stuns and refunds wh
     } else false;
     try std.testing.expect(ally_shield_src_ok);
 
-    // E grants MS, replaces W aura with slot-2 aura, and ends when damaged
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.4);
     try std.testing.expect(g.w.get(g.player, .buffs).?.has(.ms));
@@ -663,7 +650,6 @@ test "sona W heals most injured ally, E breaks on damage, R stuns and refunds wh
     c.runSim(g, 0.1);
     try std.testing.expect(!g.w.get(g.player, .buffs).?.has(.ms));
 
-    // Max Accelerando (60) reduces R cooldown by 1.5s per hit and applies stun with src = player
     c.dyn(h).u[0] = 60;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.8);

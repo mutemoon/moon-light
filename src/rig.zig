@@ -1,5 +1,3 @@
-//! Character rig: authored poses are hand/foot targets plus torso angles; IK and held-item orientation do the rest.
-//! Space: +x forward, +y up, +z right, character two units tall. Positive rz leans back, positive ry turns left.
 const std = @import("std");
 const math = @import("math");
 const sk = @import("skeleton.zig");
@@ -8,21 +6,19 @@ const Mat4 = math.Mat4;
 const Bn = sk.Bone;
 pub const V = [3]f32;
 
-/// One key pose. Defaults are 磐's stance, so a key only states what differs.
 pub const Pose = struct {
-    hip: V = .{ 0, -0.06, 0 }, // pelvis offset
-    hip_r: V = .{ 0, 0, 0.06 }, // rz, rx, ry
+    hip: V = .{ 0, -0.06, 0 },
+    hip_r: V = .{ 0, 0, 0.06 },
     spine: V = .{ -0.02, 0, 0 },
     chest: V = .{ -0.02, 0, -0.04 },
     head: V = .{ 0.04, 0.06, -0.10 },
-    hand_r: V = .{ 0.34, -0.27, 0.12 }, // wrist relative to the shoulder, in chest space
+    hand_r: V = .{ 0.34, -0.27, 0.12 },
     hand_l: V = .{ 0.16, -0.46, -0.10 },
-    weapon: V = .{ 3.12, 0.02, 0 }, // rz, rx, ry in chest space; 0 = head up, -pi/2 forward, pi planted
+    weapon: V = .{ 3.12, 0.02, 0 },
     shield: V = .{ 0, 0, 0 },
-    foot_r: V = .{ -0.13, 0.10, 0.20 }, // ankle, in root space
+    foot_r: V = .{ -0.13, 0.10, 0.20 },
     foot_l: V = .{ 0.18, 0.10, -0.20 },
-    toe: V = .{ 0, 0, 0 }, // right pitch, left pitch, unused
-    /// rgb-free effect channels: kiln-mouth glow, seam heat, shell openness (0 closed .. 1 orbiting)
+    toe: V = .{ 0, 0, 0 },
     fx: V = .{ 0, 0, 0 },
 };
 pub const Ease = enum { linear, in, out, io, snap, over };
@@ -35,24 +31,22 @@ fn curve(e: Ease, x: f32) f32 {
         .out => 1 - (1 - t) * (1 - t) * (1 - t),
         .io => t * t * (3 - 2 * t),
         .snap => 1 - std.math.pow(f32, 1 - t, 5),
-        .over => blk: { // overshoots ~8% then settles
+        .over => blk: {
             const u = t - 1;
             break :blk 1 + 2.2 * u * u * u + 1.2 * u * u;
         },
     };
 }
 
-/// `e` eases the segment that ends at this key.
 pub const Key = struct { t: f32, e: Ease = .io, p: Pose };
-/// Per-hero locomotion (docs/art.md 体型与步态): rhythm, foot path, pelvis, running upper-body posture.
 pub const Gait = struct {
-    asym: f32 = 0, // 0 = symmetric; warden keeps 0.08 heavy left stride
-    stride_k: f32 = 1.0, // step length; at a given speed shorter steps come faster
-    stance: f32 = 0.54, // share of a cycle a foot is down; below 0.5 both feet leave the ground
-    width: f32 = 1.0, // foot spacing
-    lift: f32 = 1.0, // swing-foot clearance
-    drop: f32 = 1.0, // pelvis sink as a foot takes the load
-    sway: f32 = 1.0, // pelvis side shift and roll
+    asym: f32 = 0,
+    stride_k: f32 = 1.0,
+    stance: f32 = 0.54,
+    width: f32 = 1.0,
+    lift: f32 = 1.0,
+    drop: f32 = 1.0,
+    sway: f32 = 1.0,
     bounce: f32 = 0.0,
     swing_r: f32 = 0.05,
     swing_l: f32 = 0.14,
@@ -63,7 +57,6 @@ pub const Gait = struct {
     torso_pitch: f32 = -0.08,
     torso_roll: f32 = 0.4,
 };
-/// One hero's clips, as the animator asks for them (clips_<id>.zig).
 pub const Set = struct {
     stance: Pose = .{},
     attack_a: *const Clip,
@@ -71,15 +64,10 @@ pub const Set = struct {
     casts: [4]*const Clip,
     fidget: *const Clip,
     death: *const Clip,
-    /// Held for the length of a dash.
     dash: Pose,
-    /// Crouched on a trunk or a wall, about to spring (隙); null for heroes who never perch.
     perch: ?Pose = null,
-    /// Forward pitch of the whole carriage at rest and on the move, radians.
     lean: f32 = 0,
-    /// The cast whose windup cracks the body open (磐's R).
     burst: ?*const Clip = null,
-    /// Weapon & offhand tips in bone-local space (used for 3D trails and particles).
     weapon_tip: V = .{ 0, 0.76, 0 },
     offhand_tip: V = .{ 0, 0.45, 0 },
     dual_trail: bool = false,
@@ -89,7 +77,6 @@ pub const Set = struct {
 };
 pub const Clip = struct {
     keys: []const Key,
-    /// Time of the hit; must equal the ability's windup.
     hit: f32,
     blend_in: f32 = 0.07,
     blend_out: f32 = 0.22,
@@ -105,7 +92,6 @@ pub const Clip = struct {
         };
         return c.keys[c.keys.len - 1].p;
     }
-    /// 0..1 influence at time t.
     pub fn weight(c: *const Clip, t: f32) f32 {
         const in = std.math.clamp(t / c.blend_in, 0, 1);
         const out = std.math.clamp((c.length() - t) / c.blend_out, 0, 1);
@@ -124,7 +110,7 @@ pub fn lerp(a: Pose, b: Pose, t: f32) Pose {
     return r;
 }
 
-const Quat = [4]f32; // x y z w
+const Quat = [4]f32;
 fn qmul(a: Quat, b: Quat) Quat {
     return .{
         a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
@@ -139,7 +125,6 @@ fn quat(r: V) Quat {
     const y: Quat = .{ 0, @sin(r[2] / 2), 0, @cos(r[2] / 2) };
     return qmul(y, qmul(x, z));
 }
-/// Shortest-arc blend of two (rz, rx, ry) orientations: held items swing the short way round.
 fn slerp(a: V, b: V, t: f32) V {
     if (t <= 0) return a;
     if (t >= 1) return b;
@@ -172,14 +157,12 @@ fn slerp(a: V, b: V, t: f32) V {
     };
 }
 
-/// Free joints that follow physics rather than keys.
 pub const Loose = struct { cape: [5]V = @splat(.{ 0, 0, 0 }), skirt: [4]V = @splat(.{ 0, 0, 0 }) };
 
 pub const Out = struct {
     skin: [sk.count]Mat4,
     world: [sk.count]Mat4 = @splat(Mat4.identity),
-    /// World-space points effects attach to.
-    head: Vec3, // weapon head
+    head: Vec3,
     skull: Vec3,
     grip: Vec3,
     off_head: Vec3,
@@ -203,7 +186,6 @@ fn pt(m: Mat4, p: Vec3) Vec3 {
 fn dirOf(m: Mat4, p: Vec3) Vec3 {
     return pt(m, p).sub(pt(m, .{}));
 }
-/// Orthonormal frame with -y along `down` and x near `fwd`, scaled by k.
 fn frame(at: Vec3, down: Vec3, fwd: Vec3, k: f32) Mat4 {
     const y = down.norm().mul(-1);
     const z = fwd.cross(y).norm();
@@ -212,7 +194,6 @@ fn frame(at: Vec3, down: Vec3, fwd: Vec3, k: f32) Mat4 {
 }
 
 const Limb = struct { upper: Mat4, lower: Mat4, end: Vec3 };
-/// Two-bone IK. `pole` is the direction the joint bends toward; `fwd` orients the limb's front.
 fn limb(a: Vec3, target: Vec3, l1: f32, l2: f32, pole: Vec3, fwd: Vec3, k: f32) Limb {
     var d = target.sub(a);
     const raw = @sqrt(d.dot(d));
@@ -252,7 +233,6 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
     const chest = w[B.i(.chest)];
 
     for ([_]f32{ -1, 1 }) |sd| {
-        // Arm
         const ai = B.i(if (sd < 0) .arm_l else .arm_r);
         const hand = if (sd < 0) p.hand_l else p.hand_r;
         const sh = v(piv[ai]).sub(v(piv[B.i(.chest)]));
@@ -262,7 +242,6 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
         w[ai] = arm.upper;
         w[ai + 1] = arm.lower;
         w[ai + 2] = arm.lower.mul(Mat4.translate(0, -a2, 0));
-        // Leg
         const li = B.i(if (sd < 0) .thigh_l else .thigh_r);
         const foot = if (sd < 0) p.foot_l else p.foot_r;
         const pitch = if (sd < 0) p.toe[1] else p.toe[0];
@@ -273,7 +252,6 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
         w[li] = leg.upper;
         w[li + 1] = leg.lower;
         w[li + 2] = frame(leg.end, dirOf(root, .init(0, -1, 0)), fw, k).mul(Mat4.rotZ(pitch));
-        // Held item: sits in the fist, oriented in chest space
         const b: Bn = if (sd < 0) .offhand else .weapon;
         const grip = pt(w[ai + 2], .init(0, -0.09, 0));
         var m = chest.mul(rot(if (sd < 0) p.shield else p.weapon));
@@ -283,7 +261,7 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
         w[B.i(b)] = m;
         const sb = B.i(if (sd < 0) .shell_l else .shell_r);
         B.child(&w, piv, @enumFromInt(sb), Mat4.identity);
-        if (sd < 0) { // the porcelain shoulder rides between chest and arm
+        if (sd < 0) {
             const up = Vec3.init(arm.upper.m[4] / k, arm.upper.m[5] / k, arm.upper.m[6] / k);
             const mid = dirOf(chest, .init(0, 1, 0)).norm().mul(2.2).add(up).norm();
             w[sb] = frame(pt(w[sb], .{}), mid.mul(-1), dirOf(chest, .init(1, 0, 0)), k);
@@ -293,7 +271,6 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
     for (0..4) |i| B.child(&w, piv, @enumFromInt(B.i(.skirt_f) + i), rot(l.skirt[i]));
     for (0..6) |i| B.child(&w, piv, @enumFromInt(B.i(.shell0) + i), Mat4.identity);
 
-    // Shell openness: sherds leave the body and orbit it.
     if (p.fx[2] > 0.001) {
         const o = p.fx[2];
         for (0..8) |i| {

@@ -1,7 +1,3 @@
-//! High-to-Low Poly Character Baker:
-//!   ANSUR II CharSpec -> L1 Bones -> L2 Muscles -> L3 Fat -> L5 XPBD Skin Wrap (LOD2)
-//!   -> High-res Normal/FaceProxy/CavityAO/Edge baking onto Low-poly topology
-//!   -> A-Pose -> Game Hanging Bind Pose -> Guofeng Hair + Garments + Weapon -> `sk.Vertex` blob.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -76,7 +72,6 @@ const PreparedBody = struct {
 fn prepareBody(gpa: std.mem.Allocator, ap: anytype, rig_height: f32) !PreparedBody {
     const sp = ansur.deriveFromParams(ap);
 
-    // 1. Build manifold base cage + LOD1 + LOD2 (subdiv preserves 0..nv and 0..nv1 vertex indices 1:1!)
     var base = qm.QuadMesh.init(gpa);
     errdefer base.deinit();
     const bres = try body.buildBody(&base, sp);
@@ -87,7 +82,6 @@ fn prepareBody(gpa: std.mem.Allocator, ap: anytype, rig_height: f32) !PreparedBo
     var lod2 = try subdiv.subdivide(gpa, &lod1, 1);
     defer lod2.deinit();
 
-    // 2. Build Studio A-pose L1-L3 anatomy & run XPBD zero-penetration wrap on LOD2
     var dummy = qm.QuadMesh.init(gpa);
     defer dummy.deinit();
     const pr = pose_mod.applyPose(&dummy, sp, .a_pose);
@@ -123,11 +117,9 @@ fn prepareBody(gpa: std.mem.Allocator, ap: anytype, rig_height: f32) !PreparedBo
         .polish_rounds = 3,
     });
 
-    // 3. Bake smooth normals, facial proxy normals, cavity AO & edge curvature on high-res LOD2
     const attrs = try bakeHighResAttrs(gpa, &lod2, sp, pr);
     errdefer gpa.free(attrs);
 
-    // 4. Compute A-pose -> Game hanging bind pose skinning transform
     var hr = hs.HangRig.build(sp, rig_height);
     var min_y: f32 = 999.0;
     for (0..lod2.verts.items.len) |vi| {
@@ -142,8 +134,6 @@ fn prepareBody(gpa: std.mem.Allocator, ap: anytype, rig_height: f32) !PreparedBo
     return .{ .sp = sp, .base = base, .lod1 = lod1, .attrs = attrs, .hr = hr };
 }
 
-/// Evaluates Studio A-Pose anatomy once, wraps LOD2 skin, bakes smooth/proxy normals + cavity AO + curvature,
-/// transforms into Game hanging bind pose, and emits BOTH LOD0 (close-up) and LOD1 (gameplay) with Guofeng hair, garments & weapon.
 pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
     const prof = hs.profileOf(id);
     var prep = try prepareBody(gpa, prof.params, prof.rig_height);
@@ -173,7 +163,6 @@ pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
     return pair;
 }
 
-/// Bakes a weaponless, hairless modular base body archetype with GPU `pal_slot` tags for 160-hero customization.
 pub fn bakeModularBody(gpa: std.mem.Allocator, arch: hs.BodyArchetype) ![2]BakedOutput {
     const prof = hs.archetypeProfile(arch);
     var prep = try prepareBody(gpa, prof.params, prof.rig_height);
@@ -222,7 +211,6 @@ fn bakeHighResAttrs(gpa: std.mem.Allocator, mesh: *const qm.QuadMesh, sp: spec.C
     defer gpa.free(nbr_cnt);
     @memset(nbr_cnt, 0);
 
-    // Track primary region per vertex for facial proxy normal smoothing
     const vert_reg = try gpa.alloc(spec.Region, nv);
     defer gpa.free(vert_reg);
     @memset(vert_reg, .body_skin);
@@ -285,18 +273,15 @@ fn bakeHighResAttrs(gpa: std.mem.Allocator, mesh: *const qm.QuadMesh, sp: spec.C
                     const neck_sm_w = c.sp.stylize_anime * std.math.clamp((p.y - (c.sp.y_clavicle - 0.020)) / 0.040, 0.0, 1.0);
                     const conc_k: f32 = 70.0 * (1.0 - 0.55 * neck_sm_w);
                     ao = std.math.clamp(1.0 - @max(0.0, conc * conc_k), 0.48, 1.0);
-                    // Convexity: negative conc means vertex sticks out (ridge/edge), positive means crease
                     edge = std.math.clamp(0.5 - conc * 32.0, 0.0, 1.0);
                 }
 
-                // Soft under-chin ambient occlusion
                 const neck_dy = p.y - (c.sp.y_chin - 0.015);
                 if (neck_dy < 0.015 and neck_dy > -0.055 and @abs(p.x) < 0.055 and p.z > -0.02) {
                     const under_chin = @exp(-std.math.pow(f32, (neck_dy + 0.012) / 0.022, 2.0));
                     ao *= (1.0 - 0.28 * under_chin);
                 }
 
-                // Anime facial proxy normal (spherical smooth shading eliminates nose/cheek cel artifacts!)
                 const r = c.reg[i];
                 if (r == .face_skin or r == .lip) {
                     var d = p.sub(c.proxy_center);
@@ -364,7 +349,6 @@ fn remapBones(v: qm.Vertex) struct { b0: u8, b1: u8, w0: u8 } {
         }
     }
     if (n == 0) return .{ .b0 = 0, .b1 = 0, .w0 = 255 };
-    // Sort top 2 weights
     for (0..@min(n, 2)) |s| {
         var best = s;
         for (s + 1..n) |j| if (gw[j] > gw[best]) {
@@ -392,7 +376,6 @@ fn regionVertexStyle(reg: spec.Region, v: qm.Vertex, prof: hs.HeroProfile) struc
     const pal = prof.pal;
     return switch (reg) {
         .face_skin, .body_skin => .{
-            // Add subtle cheek blush on face_skin
             .col = if (reg == .face_skin and v.extra > 0.01) mu.mix3(pal.skin, .{ 0.96, 0.56, 0.52 }, v.extra * 0.24) else pal.skin,
             .emissive = 0.0,
             .metal = 0.0,
@@ -417,13 +400,11 @@ fn regionVertexStyle(reg: spec.Region, v: qm.Vertex, prof: hs.HeroProfile) struc
             .fam_id = hs.Fam.anime_eye,
         },
         .eye_iris => blk: {
-            // Procedural jewel-like anime iris color baked per vertex from UV (zero texture sampling!)
             const nx = (v.uv[0] - 0.5) * 2.0;
             const ny = (v.uv[1] - 0.5) * 2.0;
             const r = @sqrt(nx * nx + ny * ny);
             const vt = std.math.clamp((ny + 0.75) / 1.5, 0.0, 1.0);
             var col = mu.mix3(pal.eye_top, pal.eye_bot, vt);
-            // Dark central pupil + crisp limbal outer ring + anime catchlight
             if (r < 0.34) col = mu.mul3(pal.eye_top, 0.45);
             if (r > 0.76) col = mu.mul3(pal.eye_top, 0.55);
             const hl1 = @sqrt((nx + 0.32) * (nx + 0.32) + (ny + 0.32) * (ny + 0.32));
@@ -469,7 +450,6 @@ fn emitBakedSkin(
     hr: *const hs.HangRig,
     skip_eyes: bool,
 ) !void {
-    // Emit per-quad vertices (keeps sharp region boundaries like face_skin <-> lip <-> body_skin clean)
     for (mesh.quads.items) |q| {
         if (skip_eyes and isEyeFeature(q.region)) continue;
         const base_v: u32 = @intCast(out.verts.items.len);
@@ -484,6 +464,16 @@ fn emitBakedSkin(
             const rb = remapBones(v);
             var st = regionVertexStyle(q.region, v, prof);
             const gb: hs.GameBone = @enumFromInt(rb.b0);
+            if (q.region == .face_skin and ng.x > 0.25) {
+                const eye_y = sp.yEye() * hr.scale;
+                const dy = @abs(pg.y - eye_y) / @max(sp.head_h * 0.28 * hr.scale, 0.02);
+                const hud_w = std.math.clamp(1.0 - dy * dy, 0.0, 1.0) * std.math.clamp((ng.x - 0.25) / 0.75, 0.0, 1.0);
+                if (hud_w > 0.01) {
+                    const hud_col = mu.mix3(prof.pal.accent, .{ 0.82, 0.94, 1.0 }, 0.55);
+                    st.col = mu.mix3(st.col, hud_col, hud_w * 0.22);
+                    st.emissive = @max(st.emissive, hud_w * 0.26);
+                }
+            }
             const is_hand = gb == .hand_l or gb == .hand_r;
             const below_collar = pg.y < (sp.y_clavicle + 0.015) * hr.scale;
             if (!isEyeFeature(q.region) and !is_hand and (q.region == .body_skin or below_collar) and gb != .head and (below_collar or gb != .neck)) {
@@ -492,7 +482,7 @@ fn emitBakedSkin(
             }
             _ = try out.addVert(.{
                 .p = .{ pg.x, pg.y, pg.z },
-                .n = .{ ng.x, ng.y, ng.z },
+                .n = hs.packNormal(ng.x, ng.y, ng.z),
                 .color = mu.colorBytes(st.col, st.emissive),
                 .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
                 .bones = .{ rb.b0, rb.b1, st.mat_id, st.fam_id },
@@ -524,7 +514,7 @@ fn emitBakedEyes(
             const st = regionVertexStyle(q.region, v, prof);
             _ = try out.addVert(.{
                 .p = .{ pg.x, pg.y, pg.z },
-                .n = .{ ng.x, ng.y, ng.z },
+                .n = hs.packNormal(ng.x, ng.y, ng.z),
                 .color = mu.colorBytes(st.col, st.emissive),
                 .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
                 .bones = .{ @intFromEnum(hs.GameBone.head), @intFromEnum(hs.GameBone.head), st.mat_id, st.fam_id },
@@ -667,7 +657,7 @@ fn emitModularSkin(
             }
             _ = try out.addVert(.{
                 .p = .{ pg.x, pg.y, pg.z },
-                .n = .{ ng.x, ng.y, ng.z },
+                .n = hs.packNormal(ng.x, ng.y, ng.z),
                 .color = mu.colorBytes(st.col, st.emissive),
                 .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
                 .bones = .{ rb.b0, rb.b1, st.mat_id, st.fam_id },
@@ -700,7 +690,7 @@ fn emitModularEyes(
             const st = modularRegionStyle(q.region, v);
             _ = try out.addVert(.{
                 .p = .{ pg.x, pg.y, pg.z },
-                .n = .{ ng.x, ng.y, ng.z },
+                .n = hs.packNormal(ng.x, ng.y, ng.z),
                 .color = mu.colorBytes(st.col, st.emissive),
                 .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
                 .bones = .{ @intFromEnum(hs.GameBone.head), @intFromEnum(hs.GameBone.head), st.mat_id, st.fam_id },

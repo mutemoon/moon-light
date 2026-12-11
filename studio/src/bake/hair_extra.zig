@@ -1,4 +1,3 @@
-//! Extra 8 Guofeng anime hairstyles & crowns for Milestone 3 heroes.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const hs = @import("hero_spec.zig");
@@ -39,7 +38,6 @@ pub fn buildExtraHair(
 
     switch (prof.hair) {
         .shattered_bob => {
-            // Asymmetric bob framing cheeks (longer left strand, tucked right) + diagonal broken jade hairpin & headband
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.82, ry * 0.10, -0.01)), 5, 0.24, 0.040, root_st, tip_st, -0.10);
             try hg.addTailStrands(out, head_c.add(Vec3.init(0.0, ry * 0.16, -rz * 0.98)), 2, 0.26, 0.024, root_st, tip_st, 0.05);
             const band_rings = [_]mu.RingSpec{
@@ -47,14 +45,12 @@ pub fn buildExtraHair(
                 .{ .center = head_c.add(Vec3.init(0, ry * 0.54, 0)), .rx = rx * 1.05, .rz = rz * 1.06, .st = band_st, .b0 = .head },
             };
             try mu.addLoftedTube(out, &band_rings, 12, false, false);
-            // Slanted broken jade hairpin piercing right crown
             const hp0 = head_c.add(Vec3.init(-rx * 0.45, ry * 0.56, -0.04));
             const hp1 = hp0.add(Vec3.init(-0.02, 0.055, 0.095));
             try mu.addOctPrism(out, hp0, hp1, .{ 0.008, 0.008 }, .{ 0.006, 0.006 }, 6, trim_st, .head);
             try mu.addBox(out, hp1.add(Vec3.init(0, 0.012, 0.016)), Vec3.init(1, 0.4, 1).norm(), Vec3.init(0, 1, 0), .{ 0.018, 0.012, 0.012 }, glow_st, .head);
         },
         .noble_chignon => {
-            // Off-center high chignon bun + sculpted golden phoenix hairpin + asymmetrical left cheek drop lock
             const bun = head_c.add(Vec3.init(-rx * 0.68, ry * 0.88, -0.028));
             const bun_rings = [_]mu.RingSpec{
                 .{ .center = bun.add(Vec3.init(0, -0.02, 0)), .rx = 0.044, .rz = 0.044, .st = root_st, .b0 = .head },
@@ -67,9 +63,7 @@ pub fn buildExtraHair(
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.88, -ry * 0.06, -0.02)), 4, 0.36, 0.038, root_st, tip_st, -0.22);
         },
         .ribbon_twin_long => {
-            // Waist-length ink waterfall strands + sweeping twin side-loops + porcelain plume crown
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.78, ry * 0.18, 0)), 7, 0.62, 0.048, root_st, tip_st, -0.14);
-            // Delicate swept crane-wing feather pins over temples
             for ([2]f32{ -1.0, 1.0 }) |sd| {
                 const p0 = head_c.add(Vec3.init(rx * 0.52, ry * 0.58, sd * rz * 0.68));
                 const p1 = p0.add(Vec3.init(-0.09, 0.055 + (if (sd < 0) @as(f32, 0.022) else 0), sd * 0.085));
@@ -79,7 +73,6 @@ pub fn buildExtraHair(
             try mu.addBox(out, head_c.add(Vec3.init(rx * 0.94, ry * 0.56, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.012, 0.026, 0.018 }, glow_st, .head);
         },
         .silver_asym_cut => {
-            // Sharp asymmetric silver-grey crop + cold-iron forehead circlet + sweeping right cheek veil
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.85, 0.0, 0.02)), 4, 0.22, 0.036, root_st, tip_st, -0.16);
             try hg.addTailStrands(out, head_c.add(Vec3.init(rx * 0.28, ry * 0.24, rz * 1.02)), 2, 0.30, 0.025, root_st, tip_st, 0.06);
             const circlet = [_]mu.RingSpec{
@@ -90,7 +83,6 @@ pub fn buildExtraHair(
             try mu.addBox(out, head_c.add(Vec3.init(rx * 1.08, ry * 0.50, 0.01)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.012, 0.022, 0.018 }, glow_st, .head);
         },
         .swept_war_mane => {
-            // Rugged wolf-tail swept mane + notched bronze battle headband
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.72, ry * 0.30, 0)), 7, 0.44, 0.052, root_st, tip_st, -0.24);
             const brow_band = [_]mu.RingSpec{
                 .{ .center = head_c.add(Vec3.init(0, ry * 0.40, 0)), .rx = rx * 1.08, .rz = rz * 1.09, .st = trim_st, .b0 = .head },
@@ -99,8 +91,7 @@ pub fn buildExtraHair(
             try mu.addLoftedTube(out, &brow_band, 12, false, false);
             try mu.addBox(out, head_c.add(Vec3.init(rx * 1.06, ry * 0.48, -0.022)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.014, 0.026, 0.032 }, trim_st, .head);
         },
-        .horned_kiln_crown => {
-            // Sweeping dark ink back hair + towering Xuan-iron horned overlord crown + indigo spirit jewel
+        .horned_obsidian_crown => {
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.76, ry * 0.20, 0)), 6, 0.48, 0.050, root_st, tip_st, -0.18);
             const helm_rings = [_]mu.RingSpec{
                 .{ .center = head_c.add(Vec3.init(0, ry * 0.48, 0)), .rx = rx * 1.12, .rz = rz * 1.12, .st = metal_st, .b0 = .head },
@@ -122,7 +113,6 @@ pub fn buildExtraHair(
             }
         },
         .volibear_wild_mane => {
-            // Thick wild lion-mane cascading down shoulders + jagged storm-cyan battle horns
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.65, ry * 0.35, 0)), 9, 0.56, 0.064, root_st, tip_st, -0.28);
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.15, ry * 0.58, -rz * 0.85)), 3, 0.36, 0.044, root_st, tip_st, -0.10);
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.15, ry * 0.58, rz * 0.85)), 3, 0.36, 0.044, root_st, tip_st, -0.10);
@@ -139,7 +129,6 @@ pub fn buildExtraHair(
             }
         },
         .sett_crest => {
-            // Swept blazing copper-red brawler spikes + twin beast-ear headband knots
             for (0..5) |si| {
                 const f = @as(f32, @floatFromInt(si)) / 4.0 * 2.0 - 1.0;
                 const p0 = head_c.add(Vec3.init(0.01 - @abs(f) * 0.04, ry * 0.86, f * rz * 0.56));

@@ -1,4 +1,3 @@
-//! Data-driven casting plus the shared effect primitives.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -41,7 +40,6 @@ pub fn ready(h: *const comp.Hero, slot: u8) bool {
     return rank_ok and charge_ok and h.cd[slot] <= 0 and h.mp >= kits.manaCost(h, slot);
 }
 
-/// Start an ability: pay, face, wind up. `resolve` fires when the windup ends.
 pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     if (slot > 3) return;
@@ -104,7 +102,6 @@ pub fn castSystem(g: *Game) void {
     while (q.next()) |r| {
         const h = r.get(.hero);
         if (h.cast.slot < 4) {
-            // Hard/cast-blocking CC or death during the windup eats the cast.
             if (!r.get(.unit).alive or effect.blocksCast(r.get(.buffs))) {
                 h.cast = .{};
                 h.cast_lock = 0;
@@ -241,12 +238,10 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
     circle(g, e, g.w.get(e, .unit).?.team, p, a.radius, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*), 0);
 }
 
-/// Damage + crowd control to one target (default variant 0).
 pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) void {
     strikeVar(g, src, dst, a, dmg, 0);
 }
 
-/// Damage + crowd control to one target with explicit VFX variant.
 pub fn strikeVar(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32, variant: u8) void {
     if (kits.realmIsolated(g, src, dst)) return;
     if (a.style == .irelia_r) {
@@ -259,12 +254,10 @@ pub fn strikeVar(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32
     _ = effect.applyCc(g, src, dst, a.cc, a.cc_dur, a.cc_amt);
 }
 
-/// Abilities never damage structures.
 pub fn circle(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const Ability, dmg: f32, push: f32) void {
     circleVar(g, src, team, p, radius, a, dmg, push, 0);
 }
 
-/// Circular ability hit with explicit VFX variant.
 pub fn circleVar(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const Ability, dmg: f32, push: f32, variant: u8) void {
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {

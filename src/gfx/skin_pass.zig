@@ -1,4 +1,3 @@
-//! Shared Vulkan skinned-mesh, shadow and bloom/composite pipelines and passes.
 const c = @import("c");
 const assets = @import("../assets.zig");
 const sk = @import("../skeleton.zig");
@@ -44,7 +43,9 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, out_format: 
         .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R8G8B8A8_UINT, .offset = 32 },
         .{ .location = 5, .binding = 0, .format = un, .offset = 36 },
         .{ .location = 6, .binding = 1, .format = v4, .offset = 0 },
-        .{ .location = 1, .binding = 0, .format = v3, .offset = 12 },
+        .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R16G16_SNORM, .offset = 12 },
+        .{ .location = 11, .binding = 0, .format = c.VK_FORMAT_R16G16_SFLOAT, .offset = 16 },
+        .{ .location = 12, .binding = 0, .format = c.VK_FORMAT_R8G8B8A8_SNORM, .offset = 20 },
         .{ .location = 2, .binding = 0, .format = un, .offset = 24 },
         .{ .location = 3, .binding = 0, .format = un, .offset = 28 },
         .{ .location = 7, .binding = 1, .format = v4, .offset = 16 },

@@ -1,4 +1,3 @@
-//! The client's socket, invite parsing and identity; net/client.zig holds the protocol.
 const std = @import("std");
 const wire = @import("net/wire.zig");
 const rep = @import("net/rep.zig");
@@ -9,7 +8,6 @@ const Udp = @import("udp.zig").Udp;
 pub const Entry = union(enum) { code: []const u8, ticket: wire.Ticket };
 pub const Invite = struct { addr: std.Io.net.IpAddress, entry: Entry };
 
-/// `moon://1.2.3.4:27600/CODE`, or `/t.` and a ticket from the website. The scheme is optional.
 pub fn parseInvite(text: []const u8) !Invite {
     var s = std.mem.trim(u8, text, " \t\r\n");
     if (std.mem.startsWith(u8, s, "moon://")) s = s["moon://".len..];
@@ -71,7 +69,6 @@ pub const NetPlay = struct {
         return @as(f64, @floatFromInt(n.t0.durationTo(std.Io.Clock.awake.now(n.io)).nanoseconds)) / 1e9;
     }
 
-    /// Take in whatever has arrived and send what is due. Never waits.
     pub fn pump(n: *NetPlay) void {
         var data: [32 * 1500]u8 = undefined;
         while (true) {
@@ -89,7 +86,6 @@ pub const NetPlay = struct {
         n.client.command(c);
     }
 
-    /// A line for the player while something is missing.
     pub fn status(n: *NetPlay, buf: []u8) ?[]const u8 {
         const c = n.client;
         if (c.state == .wrong_version) return "版本与服务器不一致，请更新客户端";
@@ -102,7 +98,6 @@ pub const NetPlay = struct {
     }
 };
 
-/// Keeps the same seat after a restart.
 pub fn identity(io: std.Io, home: ?[]const u8) !u64 {
     var fresh: [8]u8 = undefined;
     try io.randomSecure(&fresh);

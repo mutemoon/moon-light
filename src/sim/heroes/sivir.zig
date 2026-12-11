@@ -1,4 +1,3 @@
-//! Sivir (希维尔) — 战争女神：轻装上阵、回旋之刃、弹射、法术护盾、狩猎。
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -229,7 +228,6 @@ pub fn damageMult(g: *const Game, dst: Entity, h: *const comp.Hero, dtype: data.
     const d = c.dynConst(h);
     if (d.u[u_e_armed] == 0) return 1.0;
     const b = g.w.get(dst, .buffs) orelse return 1.0;
-    // Block if spell_shield is active OR was popped earlier this tick by applyCc.
     if ((b.has(.spell_shield) or d.f[f_e_t] > 0) and hasHostileAbilityDamage(g, dst)) {
         return 0.0;
     }
@@ -257,7 +255,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             d.u[u_e_armed] = 0;
             d.f[f_e_t] = 0;
         } else if (!has_buff) {
-            // Buff was consumed by CC during applyCc.
             popSpellShield(g, e, h);
         }
     }
@@ -428,13 +425,11 @@ test "sivir boomerang Q, ricochet W, spell shield E, and hunt R" {
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     const base_ms = g.w.get(p, .stats).?.ms;
 
-    // Q out & back hits foe and triggers Fleet of Foot MS
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 1.8);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(p, .stats).?.ms > base_ms);
 
-    // W Ricochet buffs AS, routes primary basic attack through slot 1 VFX, and bounces sequentially
     const m = g.spawnMinion(.melee, 1, 1, .{ .x = 7050, .y = 7050 }, false);
     const m2 = g.spawnMinion(.melee, 1, 1, .{ .x = 7200, .y = 7050 }, false);
     const m_hp0 = g.w.get(m, .health).?.hp;
@@ -448,7 +443,6 @@ test "sivir boomerang Q, ricochet W, spell shield E, and hunt R" {
     try std.testing.expect(g.w.get(m, .health).?.hp < m_hp0);
     try std.testing.expect(g.w.get(m2, .health).?.hp < m2_hp0);
 
-    // E Spell Shield blocks hostile CC & ability damage and heals Sivir
     const ph = g.w.get(p, .health).?;
     ph.hp = ph.max * 0.6;
     const hp_before_e = ph.hp;
@@ -461,7 +455,6 @@ test "sivir boomerang Q, ricochet W, spell shield E, and hunt R" {
     try std.testing.expect(!g.w.get(p, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(p, .health).?.hp > hp_before_e);
 
-    // R On The Hunt grants MS and reduces Q/W/E CDs on attack
     g.w.get(p, .hero).?.cd[0] = 5.0;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     g.command(p, .{ .attack = foe });

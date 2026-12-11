@@ -1,4 +1,3 @@
-//! Dual-angle (East & North) direction correctness tests for all 160 heroes + explicit regression cases.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -13,7 +12,7 @@ const expect = std.testing.expect;
 const pi = std.math.pi;
 
 const center: Vec2 = .{ .x = 7000, .y = 7000 };
-const to_origin_ang: f32 = std.math.atan2(-center.y, -center.x); // ~ -3*pi/4
+const to_origin_ang: f32 = std.math.atan2(-center.y, -center.x);
 
 fn isDirectionalFx(k: comp.FxKind) bool {
     return switch (k) {
@@ -261,7 +260,6 @@ test "direction: Jayce Cannon Q, Jayce Hammer E, Nidalee Cougar E/W, Nami R, Ekk
     try checkExplicit(g, "nami R", .nami, 0, 3, 320, .telegraph_rect, true, false);
     try checkExplicit(g, "ekko Q", .ekko, 0, 0, 320, .telegraph_rect, true, false);
 
-    // Verify arc heights are in metres (not units): Nidalee Cougar W and Ivern W.
     const nid_w = castAndCapture(g, .nidalee, 1, 1, 0.0, 320, 0.55);
     try expect(nid_w.max_dash_arc_h >= 0.5 and nid_w.max_dash_arc_h <= 3.0);
     const ivern_w = castAndCapture(g, .ivern, 0, 1, 0.0, 320, 0.55);
@@ -326,7 +324,6 @@ test "direction: 160-hero dual-angle sweep across all slots and forms" {
                     }
                 }
 
-                // Compare East vs North rotation for directional Fx emitted from the caster
                 if (east.n_fx > 0 and north.n_fx > 0) {
                     const n_cmp = @min(east.n_fx, north.n_fx);
                     for (0..n_cmp) |i| {
@@ -340,7 +337,6 @@ test "direction: 160-hero dual-angle sweep across all slots and forms" {
                     }
                 }
 
-                // Compare East vs North rotation for linear projectiles
                 if (east.n_proj > 0 and north.n_proj > 0 and
                     !isUniformRingProj(east.proj[0..east.n_proj]) and
                     !isUniformRingProj(north.proj[0..north.n_proj]))

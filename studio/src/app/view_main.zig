@@ -1,10 +1,3 @@
-//! Moon Studio Interactive Director (`app/view_main.zig` -> `zig build studio`).
-//! Clean thin application shell:
-//!   - Swapchain + Window + Input dispatch ONLY
-//!   - All 3D Vulkan rendering delegated to `render/stage3d.zig`
-//!   - All 2D UI rendering delegated to `render/ui_overlay.zig` (100% reusing the main game's `ui_kit`!)
-//!   - All parametric anatomy & incremental caching delegated to `pipeline/character.zig`
-//!   - All interactive controls & sculpt-process playback delegated to `ui/panel.zig`
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
@@ -240,7 +233,6 @@ pub fn main(init: std.process.Init) !void {
     _ = c.glfwSetScrollCallback(win, scrollCb);
     _ = c.glfwSetFramebufferSizeCallback(win, sizeCb);
 
-    // 1. Vulkan 1.3 Instance, Surface, Physical & Logical Device
     var n_ext: u32 = 0;
     const ext = c.glfwGetRequiredInstanceExtensions(&n_ext);
     if (ext == null) return error.VulkanUnavailable;
@@ -308,7 +300,6 @@ pub fn main(init: std.process.Init) !void {
 
     var fmts: [128]c.VkSurfaceFormatKHR = undefined;
     var nf: u32 = fmts.len;
-    // MoltenVK lists many HDR colour spaces; VK_INCOMPLETE still fills the array.
     const fr = c.vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surf, &nf, &fmts);
     if (fr != c.VK_INCOMPLETE) try vk.check(fr);
     var sfmt = fmts[0];
@@ -317,7 +308,6 @@ pub fn main(init: std.process.Init) !void {
         break;
     };
 
-    // 2. Shared 3D Stage + Reused Main-Game UI Overlay + Swapchain
     var stage = try stage3d.Stage3D.init(gpa, phys, dev, mp, sfmt.format, c.VK_FORMAT_D32_SFLOAT, c.VK_SAMPLE_COUNT_4_BIT, 2, cmd, queue, fence);
     defer {
         _ = c.vkDeviceWaitIdle(dev);
@@ -332,7 +322,6 @@ pub fn main(init: std.process.Init) !void {
     try swap.rebuild();
     defer swap.destroy();
 
-    // 3. Non-Blocking Asynchronous Sculpt Worker (24-Thread CPU + Optional Isolated GPU Compute + 6-Slot Partial Upload)
     const gpu_prov: async_worker.GpuProvider = .{
         .acquire_fn = gpuAcquire,
         .hook_fn = gpuHook,
@@ -371,13 +360,11 @@ pub fn main(init: std.process.Init) !void {
             continue;
         }
 
-        // Advance sculpt-process playback animation
         g_st.stepProcess(dt);
 
         var mx: f64 = 0;
         var my: f64 = 0;
         c.glfwGetCursorPos(win, &mx, &my);
-        // GLFW reports the cursor in window points; UI, picking and the swapchain are in framebuffer pixels (2x on Retina).
         var win_w: c_int = 1;
         var win_h: c_int = 1;
         c.glfwGetWindowSize(win, &win_w, &win_h);
@@ -388,7 +375,6 @@ pub fn main(init: std.process.Init) !void {
         g_st.cursor_x = mx;
         g_st.cursor_y = my;
 
-        // Build immediate-mode UI frame using the main game's native `ui.zig` (ALWAYS locked at 60fps!)
         var base_ui = ui_ov.beginFrame(
             swap.ext.width,
             swap.ext.height,
@@ -410,14 +396,12 @@ pub fn main(init: std.process.Init) !void {
         var su: widgets.StudioUi = .{ .u = &base_ui, .in = &ui_input };
         panel.draw(&su, &g_st, &tel);
 
-        // Route remaining viewport pointer events cleanly (UI panels capture clicks/scroll first!)
         if (g_in.l_pressed and !base_ui.captured and ui_input.active_slider == 0) g_st.orbiting = true;
         if (g_in.r_pressed and !base_ui.captured) g_st.lighting = true;
         if (!g_in.l_down) g_st.orbiting = false;
         if (!g_in.r_down) g_st.lighting = false;
 
         if (g_st.has_mouse) {
-            // Orbit/light speed stays per window point, independent of display scale.
             const dx: f32 = @floatCast((mx - g_st.last_x) / px_x);
             const dy: f32 = @floatCast((my - g_st.last_y) / px_y);
             if (g_st.orbiting) {
@@ -440,7 +424,6 @@ pub fn main(init: std.process.Init) !void {
         g_in.r_pressed = false;
         g_in.scroll_y = 0.0;
 
-        // Non-Blocking Async Sculpt Dispatch (< 1us Latest-Wins submit -> NEVER blocks render loop!)
         const need_skin = g_st.needsSkinSolve();
         const snap_now = worker.snapshot();
         const use_gpu = (g_st.backend == .gpu_compute);
@@ -453,7 +436,6 @@ pub fn main(init: std.process.Init) !void {
             worker.submit(g_st.params, g_st.pose, 1, need_skin, use_gpu);
         }
 
-        // Wait on previous frame fence BEFORE touching GPU vertex/overlay buffers -> zero Vulkan hazards & zero DeviceWaitIdle!
         try vk.check(c.vkWaitForFences(dev, 1, &fence, 1, std.math.maxInt(u64)));
         if (try worker.tryConsumeReady(stage3d.Stage3D, &stage, stage3d.Stage3D.uploadDirtyLayers, &main_trace)) {
             g_st.dirty_overlay = true;
@@ -483,7 +465,6 @@ pub fn main(init: std.process.Init) !void {
             );
         }
 
-        // Camera & optional 3D raycast feedback
         const at = Vec3.init(0, g_st.target_y, 0);
         const eye = at.add(Vec3.init(@sin(g_st.yaw) * @cos(g_st.pitch) * g_st.dist, @sin(g_st.pitch) * g_st.dist, @cos(g_st.yaw) * @cos(g_st.pitch) * g_st.dist));
         const light_dir = Vec3.init(@sin(g_st.light_yaw) * @cos(g_st.light_elev), @sin(g_st.light_elev), @cos(g_st.light_yaw) * @cos(g_st.light_elev)).norm();
@@ -541,7 +522,6 @@ pub fn main(init: std.process.Init) !void {
             snap.pose.head_up,
         );
 
-        // 4. Record & Submit Single Vulkan Frame: 4xMSAA 3D Pass -> Resolve -> 1x Game UI Overlay Pass -> Present
         var img_idx: u32 = 0;
         const acq = c.vkAcquireNextImageKHR(dev, swap.sc, std.math.maxInt(u64), sem_acq, null, &img_idx);
         if (acq == c.VK_ERROR_OUT_OF_DATE_KHR) {
@@ -595,7 +575,6 @@ pub fn main(init: std.process.Init) !void {
         if (g_st.page != .vfx) stage.recordPanel(cmd, 0, g_st.mode, g_st.layers, g_st.process, &main_trace, g_st.pitch >= -0.05);
         c.vkCmdEndRendering(cmd);
 
-        // Reuse the main game's native 2D UI pass directly onto the resolved swapchain image!
         sync.barrier(cmd, swap.imgs[img_idx], col_a, sync.s_color, sync.s_blend);
         ui_ov.record(cmd, swap.ext.width, swap.ext.height, swap.views[img_idx]);
 

@@ -1,4 +1,3 @@
-//! Unified module root for Moon Studio hero specs & baking under `studio/src/`.
 const std = @import("std");
 const jobs = @import("core/jobs.zig");
 pub const hero_spec = @import("bake/hero_spec.zig");

@@ -1,6 +1,3 @@
-//! 磐 — spec: docs/heroes.md. Coarse stoneware slumped to his left, patched with a few found pieces of fine ware.
-//! Rules at work: one exaggeration (the vat), one straight (flue + haft), one jewel (left shoulder), one gold seam.
-//! No part is mirrored; nothing repeats at the same size or spacing.
 const std = @import("std");
 const A = @import("anatomy.zig");
 const sk = @import("../skeleton.zig");
@@ -31,19 +28,15 @@ fn wrap(a: f32) f32 {
     return a - std.math.tau * @round(a / std.math.tau);
 }
 
-// ------------------------------------------------------------------- vat
-
 fn axis(p: V) V {
     return s.rz(s.rx(p, arr(sk.vat.centre), sk.vat.tilt_x), v(0, 0, 0), sk.vat.tilt_z);
 }
 const vat_pts = s.spline(&.{ .{ 0, -0.56 }, .{ 0.20, -0.56 }, .{ 0.34, -0.34 }, .{ 0.46, 0.00 }, .{ 0.56, 0.36 }, .{ 0.50, 0.66 }, .{ 0.30, 0.84 }, .{ 0, 0.86 } });
-/// Thrown by hand: rings that wander, a dent, a swelling. `q` is vat space.
 fn vatD(q: V) f32 {
     const w = s.noise(q, 1.7) * 0.035 + s.noise(q, 4.1) * 0.012;
     const ring = 0.0035 * @sin(q.y * 62 + 3 * s.noise(q, 2.2)) * s.smooth(-0.45, 0.0, q.y);
     return s.poly(rxz(v(q.x * 1.12, 0, q.z)), q.y, &vat_pts) - 0.012 + w + ring;
 }
-/// The vat slumped; he rebuilt the door level. Body space.
 const mouth_o = v(0.40, 0.98, 0.02);
 fn mouthD(p: V) f32 {
     if (p.x < 0.05) return 1;
@@ -51,7 +44,6 @@ fn mouthD(p: V) f32 {
     const y = p.y - mouth_o.y;
     return smin(@max(@abs(z) - 0.095, @abs(y + 0.04) - 0.10), @sqrt(z * z + (y - 0.06) * (y - 0.06)) - 0.098, 0.01);
 }
-/// Distance to the one mended break, as (angle, height) on the wall: left shoulder, down the belly, into the door.
 fn seamD(q: V) f32 {
     const path = [_][2]f32{ .{ -1.16, 0.66 }, .{ -0.98, 0.52 }, .{ -0.90, 0.54 }, .{ -0.66, 0.36 }, .{ -0.58, 0.39 }, .{ -0.36, 0.22 }, .{ -0.20, 0.20 }, .{ -0.10, 0.10 } };
     const r = @max(rxz(q), 0.1);
@@ -61,7 +53,7 @@ fn seamD(q: V) f32 {
         const k = 1 - @as(f32, @floatFromInt(i)) / 11.0;
         d = @min(d, seg(x, q.y, path[i - 1][0] * r, path[i - 1][1], path[i][0] * r, path[i][1]) - 0.017 * k);
     }
-    return @min(d, seg(x, q.y, -0.58 * r, 0.39, -0.50 * r, 0.16) - 0.006); // one thin fork
+    return @min(d, seg(x, q.y, -0.58 * r, 0.39, -0.50 * r, 0.16) - 0.006);
 }
 fn seg(x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32) f32 {
     const dx = bx - ax;
@@ -69,7 +61,6 @@ fn seg(x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32) f32 {
     const t = sat(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
     return @sqrt((x - ax - dx * t) * (x - ax - dx * t) + (y - ay - dy * t) * (y - ay - dy * t));
 }
-/// Found sherds let into the wall. Areas fall off roughly 5 : 1.
 fn patchD(q: V, i: usize) f32 {
     const P = struct { o: [2]f32, pts: []const [2]f32 };
     const list = [_]P{
@@ -97,7 +88,7 @@ fn sherd(p: V, i: usize) S {
     if (i == 0) body = smax(body, -mouthD(p), 0.01);
     body = @max(body, @max(q.y - 0.95, -0.47 - q.y));
     const solid = @max(body, wedge + 0.0015);
-    if (wedge > -0.005) return m(solid, c(.soot)); // broken clay is dark inside; no gilding here
+    if (wedge > -0.005) return m(solid, c(.soot));
     var out = m(solid, if (q.y < -0.30 + 0.05 * s.noise(q, 5)) c(.soot) else c(.clay));
     if (i == 0 or i == 5) {
         const p0 = patchD(q, 0);
@@ -114,11 +105,10 @@ fn sherdFn(comptime i: usize) *const fn (V) S {
         }
     }.f;
 }
-fn pSeam(p: V) S { // its own mesh: a bead of gold, razor edged
+fn pSeam(p: V) S {
     const q = axis(p);
     return m(@max(seamD(q), @abs(vatD(q) - 0.002) - 0.014), c(.gold));
 }
-/// Kiln mouth: hand-set bricks, no two alike, and two bars where there were three.
 fn pDoor(p: V) S {
     const d = vatD(axis(p));
     const mo = mouthD(p);
@@ -135,7 +125,7 @@ fn pDoor(p: V) S {
     var r = m(@max(@max(@abs(mo - 0.028) - 0.029, @abs(d) - 0.032 - lift), 0.007 - gap), c(.soot));
     r = u(r, m(@max(@max(@abs(z + 0.012 - 0.12 * y) - 0.012, @abs(d + 0.012) - 0.013), mo - 0.015), c(.wood)));
     r = u(r, m(@max(@max(@abs(z - 0.058 + 0.05 * y) - 0.015, @abs(d + 0.012) - 0.014), mo - 0.015), c(.wood)));
-    r = u(r, m(@max(@max(@max(@abs(z + 0.068) - 0.011, @abs(d + 0.012) - 0.012), mo - 0.015), y + 0.05), c(.wood))); // snapped
+    r = u(r, m(@max(@max(@max(@abs(z + 0.068) - 0.011, @abs(d + 0.012) - 0.012), mo - 0.015), y + 0.05), c(.wood)));
     return r;
 }
 fn pCore(p: V) S {
@@ -146,7 +136,6 @@ fn pCore(p: V) S {
     if (w < 0.13 or in_mouth) return m(d + 0.012, c(.ms_amber));
     return m(d - 0.010 * s.smooth(0.13, 0.3, w), c(.soot));
 }
-/// Two ropes of different weight, crossing once; they hold the flue on. They stay when the vat flies.
 fn pRope(p: V) S {
     const q = axis(p);
     const d = vatD(q);
@@ -156,13 +145,11 @@ fn pRope(p: V) S {
     var r = m(@sqrt(t1 * t1 + (d - 0.014) * (d - 0.014)) - 0.024 + tw, c(.hemp));
     const t2 = q.y - 0.44 + 0.30 * @sin(a * 1.0 + 2.2);
     r = u(r, m(@sqrt(t2 * t2 + (d - 0.010) * (d - 0.010)) - 0.014 + tw * 0.5, c(.hemp)));
-    // Knot on the right flank, with a loose tail
     const k = arr(sk.vat.place(.{ 0.10, 0.56, 0.50 }));
     r = u(r, m(ell(p, k, v(0.055, 0.045, 0.05)) + tw, c(.hemp)));
     r = u(r, m(cap(p, k, k.add(v(0.05, -0.24, 0.06)), 0.018, 0.010), c(.hemp)));
     return r;
 }
-/// The foot of the vat and the yoke: what is left standing when everything else is in the air.
 fn pFrame(p: V) S {
     const q = axis(p);
     const d = vatD(q);
@@ -175,12 +162,10 @@ fn pFrame(p: V) S {
     return r;
 }
 
-/// Plain cloth bound round the belly: the quiet that everything else is heard against.
 fn pWrap(p: V) S {
     const q = axis(p);
     const d = vatD(q);
     const a = std.math.atan2(q.z, q.x);
-    // Hitched up high on his right, slipping under the door at the front
     const top = 0.80 + 0.13 * sat(@sin(a - 0.35)) - 0.06 * sat(@cos(a)) + 0.05 * sat(-@cos(a)) + 0.02 * @sin(a * 3.0 + 1.0);
     const reg = @max(p.y - top, 0.46 + 0.05 * @abs(@mod(a * 1.3, 1) - 0.5) - p.y);
     const fold = 0.016 * @sin(p.y * 38 + 2.2 * @sin(a * 2 + 1)) * s.smooth(0.5, 0.0, @abs(p.y - top) * 2) + 0.012 * s.noise(q, 4);
@@ -188,9 +173,7 @@ fn pWrap(p: V) S {
     return m(@max(@abs(d - 0.030 - fold - roll * 0.5) - 0.022 - roll * 0.5, reg) * 0.8, c(.linen));
 }
 
-// ---------------------------------------------------------------- flues
-
-fn pFlue(p: V) S { // tall and dead straight: the counter to every curve
+fn pFlue(p: V) S {
     const q = p.sub(v(-0.30, 1.66, 0.34));
     const bow = q.x;
     _ = bow;
@@ -198,14 +181,13 @@ fn pFlue(p: V) S { // tall and dead straight: the counter to every curve
     const joint = @abs(q.y - 0.16);
     d -= 0.016 * s.smooth(0.05, 0.035, joint) + 0.010 * s.smooth(0.03, 0.02, @abs(q.y + 0.44));
     var r = m(d + s.noise(p, 6) * 0.010, c(.soot));
-    // Lip, bitten on one side
     const lip = smax(cyl(q, v(0, 0.70, 0), 0.125, 0.130, 0.055, 0.015), -sph(q, v(0.10, 0.78, -0.09), 0.10), 0.01);
     r = u(r, m(lip, c(.soot)));
     r.d = smax(r.d, -cyl(q, v(0, 0.74, 0), 0.075, 0.08, 0.10, 0.005), 0.008);
     r = u(r, m(cyl(q, v(0, 0.655, 0), 0.08, 0.08, 0.02, 0.004), c(.ms_amber)));
     return r;
 }
-fn pStump(p: V) S { // the other one, long gone
+fn pStump(p: V) S {
     const q = s.rx(p, v(-0.42, 1.78, -0.34), -0.35);
     const cut = q.y - 0.05 - 0.38 * q.z - 0.2 * q.x + 0.07 * s.noise(p, 9);
     const d = smax(cyl(q, v(0, 0, 0), 0.172, 0.150, 0.26, 0.015), cut, 0.008);
@@ -213,10 +195,8 @@ fn pStump(p: V) S { // the other one, long gone
     return m(hollow + s.noise(p, 5) * 0.015, if (cut > -0.018) c(.soot) else c(.clay));
 }
 
-// ------------------------------------------------------------------ head
-
 const head_c = v(0.44, 1.38, 0.27);
-fn headSpace(p: V) V { // the old mask sculpt, shrunk and moved off centre
+fn headSpace(p: V) V {
     const k: f32 = 1.06;
     return v((p.x - head_c.x) / k + 0.03, (p.y - head_c.y) / k + 1.865, (p.z - head_c.z) / k);
 }
@@ -224,7 +204,6 @@ fn pMask(p: V) S {
     const q = headSpace(p);
     var r = A.mask(.{ .male = true, .glow = .ms_amber, .mark = .none }, q);
     const z = s.mirrorZ(q);
-    // One brow heavier than the other; a whisker on the left only
     const w: f32 = if (q.z > 0) 0.013 else 0.019;
     r = A.su(r, m(cap(z, v(0.128, 1.898, 0.018), v(0.086, 1.882 - (w - 0.013), 0.098), w, 0.006), c(.porcelain)), 0.012);
     r = u(r, m(cap(q, v(0.126, 1.802, -0.012), v(0.112, 1.690, -0.060), 0.013, 0.005), c(.hemp)));
@@ -233,28 +212,25 @@ fn pMask(p: V) S {
     r.d *= 1.0;
     return r;
 }
-fn hatSpace(p: V) V { // scaled down: the hat is a note, not a second body
+fn hatSpace(p: V) V {
     return s.rx(s.rz(p, v(0.395, 1.515, 0.275), -0.30), v(0, 0, 0), -0.36).mul(1.0 / 0.84);
 }
 fn pHat(p: V) S {
     const q = hatSpace(p);
     const rr = rxz(q);
     const a = std.math.atan2(q.z, q.x);
-    const wav = 0.016 * @sin(a * 2 + 0.8) * rr / 0.34; // warped brim
+    const wav = 0.016 * @sin(a * 2 + 0.8) * rr / 0.34;
     const top = 0.21 - rr * 0.60 + 0.030 * @sin(sat(rr / 0.34) * pi);
     var d = @max(q.y - top - wav, top + wav - 0.048 - q.y) * 0.82;
     d = @max(d, rr - 0.350 - 0.010 * @sin(a * 7));
-    // Bite out of the right brim, and a split running in from it
     d = smax(d, -sph(q, v(0.06, 0.02, 0.385), 0.145), 0.006);
     d = smax(d, -(@max(@abs(q.x - 0.07 - 0.3 * (q.z - 0.22)) - 0.008, 0.13 - q.z)), 0.004);
-    // Weave: spiral strands
     d -= 0.0035 * @sin(rr * 118 + a * 2.0);
     return m(d * 0.84, c(.bamboo));
 }
 fn pHatTrim(p: V) S {
     const q = hatSpace(p);
     var r = m(1, 0);
-    // Ribs at uneven angles; one has slipped
     for ([_]f32{ -2.9, -1.75, -1.2, 0.25, 1.95, 2.3 }, 0..) |a, i| {
         const t: f32 = if (i == 3) 0.30 else 0.345;
         const e = v(@cos(a) * t, 0.21 - t * 0.60 + 0.016 + 0.016 * @sin(a * 2 + 0.8), @sin(a) * t);
@@ -264,9 +240,6 @@ fn pHatTrim(p: V) S {
     return r;
 }
 
-// ------------------------------------------------------------------ arms
-
-/// Right: sleeve rolled hard, bare clay forearm, one turn of rope.
 fn pArmR(p: V) S {
     const q = p.sub(v(0.06, 0, 0.46));
     var r = m(cap(q, v(0, 1.24, 0), v(0, 1.02, 0), 0.105, 0.088) + 0.008 * @sin(p.y * 40 + p.x * 14) + s.noise(p, 6) * 0.016, c(.linen));
@@ -281,7 +254,6 @@ fn pForeR(p: V) S {
     r = u(r, fist(q.sub(v(0, 0.59, 0)), 0.92));
     return r;
 }
-/// Left: long torn sleeve over a thinner arm, open hand.
 fn pArmL(p: V) S {
     const q = p.sub(v(0.14, 0, -0.70));
     return m(cap(q, v(0, 1.26, 0), v(0.0, 0.98, 0), 0.085, 0.080) + 0.008 * @sin(p.y * 40 + p.z * 20), c(.linen));
@@ -293,7 +265,6 @@ fn pForeL(p: V) S {
     var r = m(smax(cap(q, v(0, 0.98, 0), v(0.01, 0.74, 0), 0.080, 0.105) + 0.008 * @sin(p.y * 36), hem - p.y, 0.006), c(.linen));
     _ = t;
     r = u(r, m(cap(q, v(0, 0.80, 0), v(0, 0.70, 0), 0.040, 0.036), c(.clay)));
-    // Open palm: the mending hand
     const h = q.sub(v(0.01, 0.645, 0));
     r = u(r, m(ell(h, v(0, 0, 0), v(0.050, 0.058, 0.026)), c(.clay)));
     for ([_][3]f32{ .{ 0.040, -0.095, 0.0 }, .{ 0.014, -0.115, 0.004 }, .{ -0.014, -0.108, 0.0 }, .{ -0.040, -0.078, -0.006 } }) |f| r = u(r, m(cap(h, v(f[0] * 0.8, -0.03, 0), v(f[0], f[1], f[2]), 0.015, 0.012), c(.clay)));
@@ -310,7 +281,6 @@ fn fist(q0: V, k: f32) S {
     d = smin(d, cap(q, v(0.055, 0.03, -0.01), v(0.065, -0.02, 0.03), 0.020, 0.016), 0.012);
     return m(d * k, c(.clay));
 }
-/// The jewel: a piece of somebody else's vase, worn like a trophy. Bare white, one rust brushstroke, a broken rim.
 fn pJewel(p: V) S {
     const q = s.rx(s.rz(p, v(0.10, 1.42, -0.67), -0.12), v(0, 0, 0), -0.42);
     const sh = @abs(ell(q, v(0, 0, 0), v(0.24, 0.22, 0.215))) - 0.028;
@@ -318,8 +288,7 @@ fn pJewel(p: V) S {
     const rim = -0.03 + 0.05 * @sin(a * 2 + 0.4) + 0.045 * (@abs(@mod(a * 0.9 + 0.3, 1) - 0.5));
     const d = smax(sh, rim - q.y, 0.008);
     var r = m(d, c(.porcelain));
-    if (q.y - rim < 0.016) r = m(d + 0.002, c(.clay)); // raw biscuit at the break
-    // One painted grass stroke and a ring, nothing more
+    if (q.y - rim < 0.016) r = m(d + 0.002, c(.clay));
     const t = q.y - 0.02;
     const st = @abs(q.x - 0.05 + 0.9 * t * t - 0.10 * t) - 0.020 * sat(1 - t / 0.22);
     const st2 = @abs(q.x - 0.02 - 1.1 * t) - 0.013 * sat(1 - t / 0.16);
@@ -328,9 +297,7 @@ fn pJewel(p: V) S {
     return r;
 }
 
-// ------------------------------------------------------------------ legs
-
-fn pLegR(p: V) S { // trouser rolled above the knee
+fn pLegR(p: V) S {
     const q = p.sub(v(0, 0, 0.15));
     var r = m(cap(q, v(0, 0.70, 0), v(0.01, 0.44, 0), 0.135, 0.105) + 0.010 * @sin(p.y * 46 + p.x * 12), c(.linen));
     r = u(r, m(s.torus(q, v(0.01, 0.42, 0), 0.088, 0.028), c(.linen)));
@@ -344,7 +311,7 @@ fn pLegL(p: V) S {
     const q = p.sub(v(0, 0, -0.15));
     return m(cap(q, v(0, 0.70, 0), v(0.01, 0.38, 0), 0.130, 0.108) + 0.012 * @sin(p.y * 38 + p.z * 18), c(.linen));
 }
-fn pShinL(p: V) S { // bound from ankle to knee, the wraps uneven
+fn pShinL(p: V) S {
     const q = p.sub(v(0, 0, -0.15));
     const w = @mod(p.y * 15 + std.math.atan2(q.z, q.x) * 0.5 + 0.6 * s.noise(p, 3), 1);
     return m(cap(q, v(0.01, 0.40, 0), v(0, 0.12, 0), 0.092, 0.064) - 0.010 * s.smooth(0.0, 0.5, w), c(.hemp));
@@ -355,21 +322,19 @@ fn foot(p: V, z: f32, x: f32) f32 {
     d = smin(d, cap(q, v(0, 0.12, 0), v(0, 0.06, 0), 0.055, 0.066), 0.04);
     return smax(d, 0.004 - p.y, 0.01);
 }
-fn pFootR(p: V) S { // bare
+fn pFootR(p: V) S {
     const d = foot(p, 0.15, 0);
     var r = m(d, c(.clay));
     if (p.x > 0.14 and @abs(@mod((p.z - 0.15) * 22, 1) - 0.5) > 0.42) r.d += 0.006;
     return r;
 }
-fn pFootL(p: V) S { // straw sandal
+fn pFootL(p: V) S {
     const d = foot(p, -0.15, 0);
     var r = m(d, c(.hemp));
     r.d -= 0.005 * @sin(p.x * 70);
     r = u(r, m(@max(d - 0.012, @abs(p.x - 0.10 - (p.y - 0.05) * 0.6) - 0.020), c(.wood)));
     return r;
 }
-
-// ----------------------------------------------------------------- cloth
 
 fn sheet(p: V, x: f32, w0: f32, w1: f32, z0: f32, skew: f32, y0: f32, y1: f32, amp: f32) f32 {
     const t = sat((y0 - p.y) / (y0 - y1));
@@ -380,10 +345,9 @@ fn sheet(p: V, x: f32, w0: f32, w1: f32, z0: f32, skew: f32, y0: f32, y1: f32, a
     const bow = x + amp * @sin(z * 17 + p.y * 5) * t + 0.9 * z * z * (if (x > 0) @as(f32, -1) else 1);
     return @max(@abs(p.x - bow) - 0.020, reg) * 0.8;
 }
-fn pApron(p: V) S { // plain work apron, off centre
+fn pApron(p: V) S {
     return m(sheet(p, 0.22, 0.12, 0.17, 0.08, 0.08, 0.80, 0.24, 0.018), c(.linen));
 }
-/// The only team colour on the body: one cloth thrown over the hump, falling down the back.
 fn pShawl(p: V) S {
     const q = axis(p);
     const d = vatD(q);
@@ -401,21 +365,17 @@ fn pBelt(p: V) S {
     const b = ell(p, v(0, 0.74, 0), v(0.215, 0.16, 0.235));
     var r = m(b, c(.linen));
     r = u(r, m(@max(@abs(b) - 0.022, @abs(p.y - 0.75 - 0.10 * p.z) - 0.028) + 0.005 * @sin(std.math.atan2(p.z, p.x) * 40), c(.hemp)));
-    // The one cup he could not finish
     const q = s.rz(p, v(0.17, 0.60, -0.21), 0.35);
     r = u(r, m(cap(p, v(0.18, 0.74, -0.18), v(0.172, 0.63, -0.21), 0.008, 0.008), c(.hemp)));
     r = u(r, m(smax(@abs(ell(q, v(0, 0.015, 0), v(0.056, 0.060, 0.056))) - 0.009, q.y - 0.026 + 0.03 * @sin(std.math.atan2(q.z, q.x) * 2), 0.004), c(.porcelain)));
     return r;
 }
 
-// --------------------------------------------------------------- hammer
-
-/// A field mill on a haft cut from a branch: rough stone, one end worn smaller.
 fn pMill(pin: V) S {
     const p = v(pin.x - 0.06, pin.y - 0.59, pin.z - 0.46);
     const bend = 0.016 * @sin(p.y * 3.4 + 0.6);
     var r = m(cap(v(p.x - bend, p.y, p.z), v(0, -0.64, 0), v(0, 0.84, 0), 0.026, 0.036) + s.noise(p, 9) * 0.008, c(.wood));
-    r = u(r, m(sph(p, v(0.024, -0.26, 0.018), 0.034), c(.wood))); // knot in the branch
+    r = u(r, m(sph(p, v(0.024, -0.26, 0.018), 0.034), c(.wood)));
     r = u(r, m(@max(cap(p, v(0, -0.07, 0), v(0, 0.09, 0), 0.043, 0.043), @sin(p.y * 150 + std.math.atan2(p.z, p.x)) * 0.004), c(.hemp)));
     const q = s.rz(p, v(0, 0.76, 0), pi / 2.0);
     const pts = comptime s.spline(&.{ .{ 0, -0.27 }, .{ 0.13, -0.27 }, .{ 0.165, -0.19 }, .{ 0.180, 0.02 }, .{ 0.222, 0.23 }, .{ 0.19, 0.31 }, .{ 0, 0.31 } });
@@ -424,7 +384,6 @@ fn pMill(pin: V) S {
     const dress = 0.006 * s.smooth(0.25, 0.0, @abs(@mod(a * 1.9 + 0.3, 1) - 0.5)) * s.smooth(0.22, 0.1, @abs(q.y));
     r = u(r, m(s.poly(rxz(q), q.y, &pts) - 0.014 + chip + dress + s.noise(q, 5) * 0.012, c(.grit)));
     r = u(r, m(@max(@abs(rxz(q) - 0.190) - 0.018, @abs(q.y - 0.07) - 0.022), c(.hemp)));
-    // One sealing slip
     const t = s.rx(p, v(0.0, 0.46, 0.05), 0.16);
     r = u(r, m(@max(@max(@max(t.y, -0.22 - t.y), @abs(t.x) - 0.030), @abs(t.z - 0.010 * @sin(t.y * 22)) - 0.011) * 0.85, c(.hemp)));
     return r;

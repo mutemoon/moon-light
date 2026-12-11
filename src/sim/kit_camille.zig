@@ -1,4 +1,3 @@
-//! 弦 (Cord): 应釉适应盾、Q 双切真伤转化、W 弧扫外圈最大生命吸血、E 悬索蹬壁突刺、R 月牢禁区。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -20,7 +19,7 @@ const tune = data.camille;
 
 pub const State = struct {
     shield_cd: f32 = 0,
-    q_stage: u8 = 0, // 0=idle, 1=Q1 armed, 2=Q2 window/armed
+    q_stage: u8 = 0,
     q_ready: bool = false,
     q_win: f32 = 0,
     q_elapsed: f32 = 0,
@@ -265,7 +264,7 @@ fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
             const total = dmg + thp.max * pct;
             g.hit(.{ .src = e, .dst = te, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = .camille_w });
             if (g.w.get(te, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.w_slow, .time = tune.w_slow_dur });
-            if (tu.kind == .hero) hero_dmg_total += total * 0.7; // post-mitigation approx heal
+            if (tu.kind == .hero) hero_dmg_total += total * 0.7;
         }
     }
     if (hero_dmg_total > 0) {
@@ -394,7 +393,6 @@ fn landR(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     k.r_center = tp;
     k.r_arena_t = tune.r_arena_dur;
-    // Interrupt target cast/windup and knock away other enemies.
     if (g.w.get(k.r_target, .hero)) |th| th.cast = .{};
     if (g.w.get(k.r_target, .attack)) |tat| tat.windup = 0;
     knockAwayOthers(g, e, u.team, k.r_target, tp);

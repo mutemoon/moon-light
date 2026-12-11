@@ -1,4 +1,3 @@
-//! Shop transactions: recursive multi-tier recipe deduction, unique item/boot rules, and active dispatch.
 const std = @import("std");
 const data = @import("data.zig");
 const game = @import("game.zig");
@@ -11,7 +10,6 @@ const ItemId = data.ItemId;
 fn creditComponents(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
     var credit: f32 = 0;
     for (data.item(id).from) |c| {
-        // Direct component match first.
         const matched = for (inv, 0..) |have, i| {
             if (have == c and !consumed[i]) {
                 consumed[i] = true;
@@ -19,13 +17,11 @@ fn creditComponents(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
                 break true;
             }
         } else false;
-        // Otherwise recursively credit sub-components owned in inventory.
         if (!matched) credit += creditComponents(inv, c, consumed);
     }
     return credit;
 }
 
-/// Price after recursively crediting owned components. `consumed[i]` marks slots that would be used up.
 pub fn price(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
     consumed.* = @splat(false);
     const base: f32 = @floatFromInt(data.item(id).cost);
@@ -43,13 +39,11 @@ pub fn canBuy(g: *Game, e: Entity, id: ItemId) bool {
     const it = data.item(id);
     var used: [6]bool = undefined;
     if (price(h.items, id, &used) > h.gold) return false;
-    // Enforce single-boot rule (upgrading unconsumed boots is disallowed; consuming boots is allowed).
     if (it.tier == .boots) {
         for (h.items, used) |have, c| {
             if (!c and have != .none and data.item(have).tier == .boots) return false;
         }
     }
-    // Prevent duplicate Legendary items.
     if (it.tier == .legendary) {
         for (h.items) |have| if (have == id) return false;
     }

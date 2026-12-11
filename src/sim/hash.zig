@@ -1,4 +1,3 @@
-//! Digest of the whole match state, for replays and desync checks. Storage order counts: it decides iteration order.
 const std = @import("std");
 const comp = @import("components.zig");
 const data = @import("data.zig");
@@ -34,13 +33,11 @@ fn put(h: *Hasher, v: anytype) void {
         },
         .array => for (v) |x| put(h, x),
         .@"struct" => |s| if (T == comp.Mover) {
-            // Path points past `len` are undefined.
             for (v.path[0..v.len]) |p| put(h, p);
             inline for (s.field_names) |n| if (!comptime std.mem.eql(u8, n, "path")) put(h, @field(v, n));
         } else if (T == comp.Buffs) {
-            put(h, v.list); // `kinds` is derived from it
+            put(h, v.list);
         } else if (T == comp.Hero) {
-            // Undo slots past `undo_n` are undefined (reused memory: they made the digest differ run to run).
             for (v.undo_buf[0..v.undo_n]) |u| put(h, u);
             inline for (s.field_names) |n| if (!comptime std.mem.eql(u8, n, "undo_buf")) put(h, @field(v, n));
         } else inline for (s.field_names) |n| put(h, @field(v, n)),

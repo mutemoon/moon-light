@@ -1,4 +1,3 @@
-//! Multi-touch virtual joystick, skill wheel aiming, and safe-area layout helpers for iOS.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -42,7 +41,6 @@ pub const Layout = struct {
         const rx = u.w - 30 - sr;
         const by = u.h - 26 - sb;
         const atk_r: Rect = .{ .x = rx - 110, .y = by - 110, .w = 110, .h = 110 };
-        // Arc around the attack button: Q, W, E, R (generous spacing and hit targets).
         const offsets = [4][2]f32{
             .{ -206, -74 },
             .{ -178, -162 },
@@ -75,7 +73,7 @@ pub const Touch = struct {
     stick_on: bool = false,
     move_cd: f32 = 0,
     was_moving: bool = false,
-    aim_slot: ?u8 = null, // 0..3 for QWER, 4 for blink
+    aim_slot: ?u8 = null,
     aim_dir: Vec2 = .{ .x = 1, .y = 0 },
     aim_screen: Vec2 = .{},
     aim_dragging: bool = false,
@@ -148,7 +146,6 @@ pub const Touch = struct {
                     t.aim_screen = if (len > clamp_r) d.mul(clamp_r / len) else d;
                     if (len > 14) {
                         t.aim_dragging = true;
-                        // Screen +y is down, world +y is up (and flipped for side 1).
                         const world_d: Vec2 = .{ .x = d.x, .y = -d.y };
                         t.aim_dir = world_d.norm().mul(view.turnSign());
                     }
@@ -184,14 +181,12 @@ pub const Touch = struct {
         const pos = g.w.get(p, .pos).?.p;
         const lay = Layout.compute(u);
 
-        // Minimap drag moves camera.
         for (&t.fingers) |*f| if (f.active and f.role == .minimap) {
             if (hud_mod.Hud.mapPickAt(u, f.cur)) |mp| {
                 cam.locked = false;
                 cam.at = mp;
             }
         };
-        // Right-side blank area drag pans camera.
         if (t.pan_delta.len() > 0.5) {
             cam.locked = false;
             const s = view.turnSign() * 30.0;
@@ -200,7 +195,6 @@ pub const Touch = struct {
         }
         t.pan_delta = .{};
 
-        // Virtual joystick -> throttled move / stop commands.
         t.move_cd = @max(0, t.move_cd - dt);
         if (t.stick_on and t.stick_dir.len() > 0.05) {
             const world_dir: Vec2 = .{ .x = t.stick_dir.x * view.turnSign(), .y = -t.stick_dir.y * view.turnSign() };
@@ -214,7 +208,6 @@ pub const Touch = struct {
             t.was_moving = false;
         }
 
-        // Skill release -> cast toward dragged vector or auto-target.
         if (t.release_aim) |rel| {
             t.release_aim = null;
             const dir = if (rel.dragged) rel.dir else autoAimDir(g, p, pos);
@@ -227,7 +220,6 @@ pub const Touch = struct {
             }
         }
 
-        // Direct action buttons when tapped.
         if (t.pending_tap) |tap| {
             if (hitCircle(lay.atk, tap)) {
                 g.command(p, .{ .attack_move = pos });
@@ -248,7 +240,6 @@ pub const Touch = struct {
         const hero = g.w.get(g.player, .hero).?;
         const d = data.hero(hero.kind);
 
-        // Quick toggles under the top-left minimap.
         if (u.button(lay.shop_btn)) shop_open.* = !shop_open.*;
         u.slab(lay.shop_btn, if (shop_open.*) 1 else 0);
         if (game.shop.canShop(g, g.player)) u.round(lay.shop_btn, 4, @splat(0), leaf, 1.2);
@@ -258,7 +249,6 @@ pub const Touch = struct {
         u.slab(lay.lock_btn, if (cam.locked) 1 else 0);
         u.label(lay.lock_btn.x + lay.lock_btn.w / 2, lay.lock_btn.y + 18, 13, .center, ui_mod.rgba(style.ui.text, 1), if (cam.locked) "锁定" else "自由");
 
-        // Virtual joystick visual.
         if (t.stick_on) {
             u.round(.{ .x = t.stick_center.x - 58, .y = t.stick_center.y - 58, .w = 116, .h = 116 }, 58, slot_bg, rim, 2);
             u.round(.{ .x = t.stick_pos.x - 24, .y = t.stick_pos.y - 24, .w = 48, .h = 48 }, 24, leaf, rim, 1.5);
@@ -268,7 +258,6 @@ pub const Touch = struct {
             u.round(.{ .x = bx - 48, .y = by - 48, .w = 96, .h = 96 }, 48, ui_mod.rgba(style.ui.slot, 0.52), ui_mod.rgba(style.ui.bark_hi, 0.75), 1.8);
         }
 
-        // Right-hand combat wheel.
         u.round(lay.atk, lay.atk.w / 2, slot_bg, if (t.atk_down) leaf else rim, if (t.atk_down) 2.8 else 2);
         u.label(lay.atk.x + lay.atk.w / 2, lay.atk.y + lay.atk.h / 2, 20, .center, ui_mod.rgba(style.ui.text, 1), "攻");
         for (0..4) |i| {
@@ -303,7 +292,6 @@ pub const Touch = struct {
         u.round(lay.recall, lay.recall.w / 2, slot_bg, rim, 1.5);
         u.label(lay.recall.x + lay.recall.w / 2, lay.recall.y + lay.recall.h / 2, 14, .center, ui_mod.rgba(style.ui.text, 1), "回");
 
-        // Skill cancel zone when dragging any skill or blink.
         if (t.aim_slot != null) {
             const bad = ui_mod.rgba(style.ui.bad, 1);
             const bg = ui_mod.rgba(style.ui.bad, if (t.aim_cancel) 0.65 else 0.25);

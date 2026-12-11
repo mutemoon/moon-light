@@ -1,5 +1,3 @@
-//! The player's end of a match. Like host.zig it has no sockets and no clock: feed it packets, call `advance` once
-//! per 30 Hz step, send what it hands out.
 const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
@@ -10,7 +8,6 @@ const predict = @import("predict.zig");
 const game = @import("../sim/game.zig");
 
 pub const State = enum { connecting, playing, wrong_version };
-/// Frames the view stays behind the newest one, to ride out jitter.
 const min_delay = 2;
 const max_delay = 8;
 
@@ -31,7 +28,6 @@ pub const Client = struct {
     rtt: f32 = 0,
 
     frames: *[rep.ring]rep.Frame,
-    /// Events of every tick, kept separately: one snapshot may carry those of many.
     blocks: *[rep.ring]struct { tick: u32 = 0, b: events.Block = .{} },
     empty: *rep.Frame,
     newest: u32 = 0,
@@ -82,7 +78,6 @@ pub const Client = struct {
         c.part_tick = 0;
     }
 
-    /// The server's newest word on our own hero.
     fn me(c: *Client) ?*const rep.Unit {
         const f = &c.frames[c.newest % rep.ring];
         if (f.tick != c.newest) return null;
@@ -90,7 +85,6 @@ pub const Client = struct {
         return null;
     }
 
-    /// Queue an order. `m` translates local handles into wire names.
     pub fn command(c: *Client, cmd_in: game.Command) void {
         var cmd = cmd_in;
         const m = &(c.mirror orelse return);
@@ -105,10 +99,8 @@ pub const Client = struct {
         c.cmd_len += 1;
     }
 
-    /// Bytes to send now, if any. Call often.
     pub fn poll(c: *Client, now: f64, buf: *[wire.mtu]u8) ?[]const u8 {
         if (c.state == .wrong_version or now < c.next_send) return null;
-        // A silent server means our link is gone (restart, sleep, new address): start over with the same grant.
         if (c.state == .playing and now - c.last_heard > 3) {
             c.state = .connecting;
             c.rng.bytes(&c.crand);
@@ -167,11 +159,8 @@ pub const Client = struct {
         const index = b[4] & 15;
         const count = b[4] >> 4;
         if (count == 0 or count > wire.max_frags or index >= count or b.len - 5 > wire.frag_body) return error.BadValue;
-        // Whole snapshots need no assembling; a late one still fills a gap in the ring.
         if (count == 1) return c.snapshot(b[5..], now);
         if (tick != c.part_tick or count != c.part_count) {
-            // Late pieces of an older snapshot are useless once a newer one is being put together,
-            // unless the whole thing restarted.
             if (tick < c.part_tick and c.part_tick - tick < rep.ring) return;
             c.part_tick = tick;
             c.part_count = count;
@@ -204,7 +193,6 @@ pub const Client = struct {
             }
             break :blk f;
         };
-        // Peek at the match first: a new one makes everything we hold meaningless.
         if (head.base == 0) {
             var peek = r;
             const g = try rep.patch(&peek, c.empty.globals);
@@ -231,7 +219,6 @@ pub const Client = struct {
         out.tick = head.tick;
         c.stats.snapshots += 1;
         c.newest = @max(c.newest, head.tick);
-        // Commands the server has consumed.
         const done = head.cmd_ack -% c.cmd_first;
         if (done <= c.cmd_len) {
             c.cmd_first +%= done;
@@ -241,7 +228,6 @@ pub const Client = struct {
         if (ms < 2000) c.rtt += (ms - c.rtt) * if (c.rtt == 0) 1 else @as(f32, 0.1);
     }
 
-    /// Once per 30 Hz step: move the mirrored game one tick along. `fresh` makes a Game when a match begins.
     pub fn advance(c: *Client, ctx: anytype, comptime fresh: fn (@TypeOf(ctx)) anyerror!*game.Game) !void {
         if (c.newest == 0) return;
         if (c.mirror == null) {
@@ -252,23 +238,21 @@ pub const Client = struct {
         const lead = @as(f32, @floatFromInt(c.newest)) - @as(f32, @floatFromInt(c.shown));
         var target = c.shown + 1;
         if (c.shown == 0 or lead > rep.ring - 4) {
-            target = c.newest -| @as(u32, @intFromFloat(c.delay)); // first frame, or hopelessly behind
+            target = c.newest -| @as(u32, @intFromFloat(c.delay));
             if (target == 0) target = c.newest;
             if (c.shown != 0) c.stats.skips += 1;
         } else if (c.shown >= c.newest) {
-            // Ran dry: hold still and keep more in hand from now on.
             c.stats.stalls += 1;
             c.delay = @min(max_delay, c.delay + 1);
             c.freeze();
             return;
         } else if (lead > c.delay + 2) {
-            target += 1; // catch up gently
+            target += 1;
             c.delay = @max(min_delay, c.delay - 0.02);
         } else c.delay = @max(min_delay, c.delay - 0.002);
         const m = &c.mirror.?;
         const own = m.g.w.get(m.g.player, .pos).?;
         const drawn = own.p;
-        // The mirror continues from what the server showed, not from what we drew over it.
         if (c.predictor.raw) |r| own.p = r;
         defer if (c.me()) |u| {
             const lag: u32 = @intFromFloat(@ceil(c.rtt / 1000 * 30) + 1);
@@ -276,7 +260,6 @@ pub const Client = struct {
         };
         m.g.fxSystem();
         m.g.w.flush();
-        // Events first: they may name things that leave in this very frame.
         var t = if (c.shown == 0) target else c.shown + 1;
         while (t <= target) : (t += 1) {
             const slot = &c.blocks[t % rep.ring];
@@ -285,7 +268,6 @@ pub const Client = struct {
             };
         }
         c.shown = target;
-        // A lost frame: move part of the way to the next one we hold, without using it up.
         var next = target;
         while (next <= c.newest and c.frames[next % rep.ring].tick != next) next += 1;
         if (next > c.newest) return c.freeze();

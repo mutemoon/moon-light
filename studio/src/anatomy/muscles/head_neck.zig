@@ -1,31 +1,3 @@
-//! L2 Myology Module 1: Head, Craniofacial Expression & Neck Musculature (`head_neck.zig`).
-//! Museum-grade 3-Pass Layered Écorché Myology calibrated against multi-view anatomical references
-//! and anchored onto the sculpted L1 cranium, mandible, dental arches, hyoid, and cervical spine:
-//!
-//!   PASS 1 (Deep Bone-Hugging Layer):
-//!     - Cervical Core: Longus Colli & Capitis, Semispinalis Cervicis & Capitis, Scalenus Anterior /
-//!       Medius / Posterior (tightly tapered to 1st & 2nd ribs, zero lateral flare or exposed vertebrae),
-//!       Levator Scapulae, Deep Sternothyroid-Thyrohyoid laryngeal bed, Omohyoid, Mylohyoid submental
-//!       floor, and Posterior Digastric + Stylohyoid sealing the retromandibular / submandibular space.
-//!     - Deep Mastication & Deep Facial: Broad fan Temporalis (gliding medial to bare zygomatic arch
-//!       into coronoid process) + Temporal Fascia rim, Deep Masseter sheet, full Buccinator cheek wall
-//!       (tucked deep to Masseter -> converging onto Modiolus), Levator Anguli Oris (canine fossa ->
-//!       Modiolus), paired sculpted Mentalis cushions, broad quadrangular Depressor Labii Inferioris,
-//!       Corrugator Supercilii, and Nasalis (transverse & alar slips).
-//!
-//!   PASS 2 (Mid / Superficial Layer — BVH-Draped over Pass 1 `deep_surf`):
-//!     - Posterior & Anterior Neck: Bandage-like Splenius Capitis, paired Sternohyoid ribbons,
-//!       sculpted Anterior Digastric bellies, iconic 2-Head V-Architecture Sternocleidomastoid
-//!       (clavicular strap + corded sternal head framing the lesser supraclavicular fossa).
-//!     - Superficial Mastication: Full-coverage oblique Superficial Masseter w/ upper aponeurosis
-//!       sheathing the lateral ramus and sculpted gonial angle.
-//!     - Epicranius & Upper Face: Seamless cranial-vault Galea Aponeurotica (zero parietal breakthrough),
-//!       paired arched Frontalis & Occipitalis bellies, midline Procerus, and concentric-fiber
-//!       Orbicularis Oculi (orbital + palpebral upper/lower rings framing bare recessed orbits).
-//!     - Perioral Expression System: Levator Labii Superioris Alaeque Nasi (LLSAN), Levator Labii
-//!       Superioris (LLS), Zygomaticus Minor, full-width horizontal-fiber Orbicularis Oris upper &
-//!       lower arches (spanning Modiolus-to-Modiolus across midline w/ zero dental poke-through),
-//!       Zygomaticus Major, Risorius, triangular Depressor Anguli Oris (DAO), and Modiolus hub.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -37,13 +9,11 @@ const lerp = ms.lerp;
 const lerpV = ms.lerpV;
 const d2r: f32 = std.math.pi / 180.0;
 
-/// Point on the investing-fascia ellipse of the neck at height `y` and azimuth `phi` (0 = front midline,
-/// 90 deg = lateral). Center tracks the posed cervical bodies (+~0.3 neck_rz forward to the airway column).
 fn neckSurfacePoint(sp: spec.CharSpec, anc: *const ba.OsteoAnchors, side: f32, y: f32, phi: f32, inset: f32) Vec3 {
     var vz = anc.vert_body[7].z;
     var i: usize = 0;
     while (i < 7) : (i += 1) {
-        const a = anc.vert_body[i]; // C1..C7 descending
+        const a = anc.vert_body[i];
         const b = anc.vert_body[i + 1];
         if (y <= a.y and y >= b.y) {
             const t = (a.y - y) / @max(a.y - b.y, 1e-5);
@@ -61,10 +31,8 @@ fn neckSurfacePoint(sp: spec.CharSpec, anc: *const ba.OsteoAnchors, side: f32, y
     return Vec3.init(side * rx * @sin(phi), y, cz + rz * @cos(phi));
 }
 
-/// Pushes a straight-chord point radially out (never in) onto the investing-fascia ellipse at its height,
-/// so superficial neck straps ride the column surface instead of cutting through the cervical core.
 fn neckPushOut(sp: spec.CharSpec, anc: *const ba.OsteoAnchors, p: Vec3, inset: f32) Vec3 {
-    const c = neckSurfacePoint(sp, anc, 1.0, p.y, 0.0, 0.0); // center (zero radius)
+    const c = neckSurfacePoint(sp, anc, 1.0, p.y, 0.0, 0.0);
     const rx = sp.neck_rx * 0.86 * inset;
     const rz = sp.neck_rz * 0.86 * inset;
     const nx = p.x / rx;
@@ -74,8 +42,6 @@ fn neckPushOut(sp: spec.CharSpec, anc: *const ba.OsteoAnchors, p: Vec3, inset: f
     return Vec3.init(p.x / rho, p.y, c.z + (p.z - c.z) / rho);
 }
 
-/// Exact craniofacial metric mirror matching L1 `bones/skull.zig` (`SkullDims`) so every facial
-/// muscle anchor aligns to millimeter accuracy across Real Male, Real Female, and Anime presets.
 const HeadMetrics = struct {
     k: f32,
     sex: f32,
@@ -183,7 +149,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
     const torso_bit = spec.partBit(.torso);
     const hn_torso = head_bit | torso_bit;
 
-    // Phenotype sculpting scales: lean muscular Real Male, sleek feminine Real Female, delicate Anime.
     const jaw_sleek: f32 = (0.86 + 0.14 * sp.sex) * (1.0 - 0.30 * st);
     const neck_sleek: f32 = (0.88 + 0.12 * sp.sex) * (1.0 - 0.44 * st);
     const face_s: f32 = (0.90 + 0.10 * sp.sex) * (1.0 - 0.38 * st);
@@ -195,12 +160,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         .anime_soften = 0.24,
     };
 
-    // Shared anatomical landmarks in world space
     const hyoid_pos = anc.hyoid.add(Vec3.init(0.0, 0.0044 * k, 0.0020 * k));
     const larynx_prom = (0.0014 + 0.0034 * sp.sex) * (1.0 - 0.65 * st) * k;
 
-    // Precompute bilateral Modiolus (fibromuscular hub lateral to oral commissure)
-    // Placed slightly anterior & lateral to the canine/premolar alveolar cortex so teeth never poke through!
     var modiolus: [2]Vec3 = undefined;
     const mouth_w = @max(hm.arch_w_up * lerp(0.96, 0.90, st), sp.mouth_half_w * 1.06);
     for ([2]f32{ 1.0, -1.0 }) |side| {
@@ -214,10 +176,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         modiolus[si] = mb.snapper.snapToCortex(mod_raw, head_bit, 2.2 * (0.65 + 0.35 * face_s), mod_out);
     }
 
-    // =========================================================================
-    // PASS 1 (DEEP LAYER): PREVERTEBRAL, POSTERIOR DEEP NECK, SCALENES, LEVATOR,
-    //                      SUPRAHYOID FLOOR, DEEP MASTICATION, DEEP FACIAL BED
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const mast = anc.mastoid[si];
@@ -228,10 +186,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const z2 = anc.zygomatic_arch[si][2];
         const z3 = anc.zygomatic_arch[si][3];
 
-        // ---------------------------------------------------------------------
-        // 1A. TEMPORALIS (Full Fan Sheet hugging temporal fossa -> gliding MEDIAL
-        //     to bare ivory zygomatic arch -> coronoid process) + Temporal Fascia
-        // ---------------------------------------------------------------------
         {
             const out_temp = Vec3.init(side * 0.96, 0.20, 0.06).norm();
             const cor = anc.coronoid_mandible[si];
@@ -241,9 +195,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 cor.add(Vec3.init(0.0, -0.0024 * k, -0.0048 * k)),
             };
 
-            // Full temporal fossa rim sweeping high along superior temporal line
-            // to meet Temporal Fascia & Galea Aponeurotica cleanly (ref_1 & ref_2).
-            // Moderated lift on highly spherical `anime` vaults keeps mid-sheet proud of cortex!
             const temp_lift_s: f32 = 1.0 - 0.60 * st;
             const temp_orig = [5]Vec3{
                 anc.temporal_line[si][0].add(Vec3.init(0.0, -0.0015 * sc, 0.0055 * sc * temp_lift_s)),
@@ -253,8 +204,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 anc.temporal_line[si][4].add(Vec3.init(0.0, 0.0040 * sc * temp_lift_s, -0.0036 * sc * temp_lift_s)),
             };
 
-            // Sample TWO stations along upper belly & bias `temp_mid` slightly proud of cranial cortex
-            // so even round `anime` skulls show the full uninterrupted Temporalis fan above the bare zygomatic arch!
             const temp_mid_clr_mm: f32 = 2.4 + 2.8 * st;
             var temp_mid: [5]Vec3 = undefined;
             for (0..5) |i| {
@@ -278,7 +227,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .part0 = .head_neck,
                 .snap_origin = true,
                 .snap_insert = true,
-                .wrap_bone = false, // Glides cleanly MEDIAL to exposed zygomatic arch!
+                .wrap_bone = false,
                 .origin_outward_mm = 0.20,
                 .insert_outward_mm = 0.20,
                 .thickness_out = 0.0078 * temp_thick_s,
@@ -302,7 +251,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // 1B. Temporal Fascia (Broad pearlescent aponeurotic bridge seamlessly meeting Galea Aponeurotica!)
             const out_tf = Vec3.init(side * 0.86, 0.50, 0.04).norm();
             var tf_top: [5]Vec3 = undefined;
             var tf_bot: [5]Vec3 = undefined;
@@ -338,10 +286,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1C. DEEP MASSETER SHEET (Vertical posterior fibers: posterior half of
-        //     zygomatic arch -> upper lateral ascending ramus, tucked behind Superficial Masseter!)
-        // ---------------------------------------------------------------------
         {
             const out_deep = Vec3.init(side * 0.96, -0.02, 0.24).norm();
             const dm_orig = [3]Vec3{
@@ -393,9 +337,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1D. DEEP PREVERTEBRAL CORE: LONGUS COLLI & LONGUS CAPITIS
-        // ---------------------------------------------------------------------
         {
             const out_longus = Vec3.init(side * 0.48, 0.04, 0.88).norm();
             const lc_orig = [3]Vec3{
@@ -452,10 +393,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1E. POSTERIOR DEEP NECK: SEMISPINALIS CERVICIS & SEMISPINALIS CAPITIS
-        //     Full paired posterior columns sealing C1-T2 lamina -> occipital base!
-        // ---------------------------------------------------------------------
         {
             const out_scerv = Vec3.init(side * 0.44, 0.06, -0.89).norm();
             const scerv_orig = [4]Vec3{
@@ -563,16 +500,11 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1F. SCALENUS GROUP (Anterior, Medius, Posterior — Compact, Tightly
-        //     Shingled Lateral Cervical Column with ZERO lateral splay or rib spikes!)
-        // ---------------------------------------------------------------------
         {
             const rib1_ant = anc.rib_ant_mid[si][0];
             const rib1_post = anc.rib_post_angle[si][0];
             const rib_up = Vec3.init(side * 0.20, 0.96, 0.18).norm();
 
-            // Scalenus Anterior (C2-C6 anterior tubercles -> 1st rib scalene tubercle)
             const out_sca = Vec3.init(side * 0.74, 0.18, 0.64).norm();
             const sca_orig = [4]Vec3{
                 anc.transverse[si][1].add(Vec3.init(0.0, 0.0, 0.0032 * k)),
@@ -631,8 +563,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Scalenus Medius (C1-C7 transverse -> compact medial-mid 1st rib, tightly hugged to cervical column
-            // & completely covering C7 transverse process so ZERO white bone nub protrudes laterally!)
             const out_smed = Vec3.init(side * 0.94, 0.20, 0.22).norm();
             const smed_orig = [5]Vec3{
                 anc.transverse[si][0].add(Vec3.init(0.0, -0.0010 * k, 0.0008 * k)),
@@ -641,7 +571,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 anc.transverse[si][5].add(Vec3.init(0.0, 0.0, -0.0002 * k)),
                 anc.transverse[si][6].add(Vec3.init(side * 0.0015 * k, 0.0, -0.0008 * k)),
             };
-            // Tightly tapered 1st-rib footprint (0.34..0.62) eliminates lateral flaring!
             const smed_ins_raw = [5]Vec3{
                 lerpV(rib1_ant, rib1_post, 0.34).add(Vec3.init(0.0, 0.0068 * k, 0.0)),
                 lerpV(rib1_ant, rib1_post, 0.41).add(Vec3.init(0.0, 0.0068 * k, 0.0)),
@@ -700,7 +629,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Scalenus Posterior (C4-C7 -> 2nd rib superior border, sealing C7 transverse nub cleanly!)
             const out_scp = Vec3.init(side * 0.88, 0.20, -0.42).norm();
             const scp_orig = [4]Vec3{
                 anc.transverse[si][3].add(Vec3.init(0.0, 0.0, -0.0012 * k)),
@@ -761,10 +689,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1G. LEVATOR SCAPULAE (Full-bodied 4-Slip Posterolateral Strap:
-        //     C1-C4 Transverse -> Superior Angle & Upper Medial Scapular Border)
-        // ---------------------------------------------------------------------
         {
             const out_lev = Vec3.init(side * 0.78, 0.14, -0.61).norm();
             const lev_orig = [4]Vec3{
@@ -831,12 +755,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1H. ANTERIOR DEEP NECK: STERNOTHYROID/THYROHYOID, OMOHYOID,
-        //     MYLOHYOID SUBMENTAL FLOOR, & POSTERIOR DIGASTRIC + STYLOHYOID
-        // ---------------------------------------------------------------------
         {
-            // Deep Sternothyroid + Thyrohyoid visceral laryngeal bed
             const out_st_th = Vec3.init(side * 0.44, 0.04, 0.90).norm();
             const st_th_orig = [3]Vec3{
                 anc.sternum_line[0].add(Vec3.init(side * 0.0024 * k, -0.0032 * k, -0.0020 * k)),
@@ -892,7 +811,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Omohyoid (Slender 2-belly infrahyoid strap diving deep to SCM -> superior scapular notch)
             const out_omo = Vec3.init(side * 0.64, 0.20, 0.74).norm();
             const omo_orig = hyoid_pos.add(Vec3.init(side * 0.0145 * k, -0.0012 * k, -0.0010 * k));
             const omo_ins = lerpV(anc.scapula_medial[si][0], anc.coracoid[si], 0.22)
@@ -944,7 +862,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Mylohyoid Submental Floor (Complete muscular diaphragm closing entire inferior mandibular arch -> hyoid!)
             const out_subm = Vec3.init(side * 0.24, -0.90, 0.36).norm();
             const subm_orig = [4]Vec3{
                 chin.add(Vec3.init(side * 0.0022 * k, -0.0022 * k, -0.0045 * k)),
@@ -992,8 +909,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Posterior Digastric + Stylohyoid (Mastoid notch -> oblique forward-downward to greater horn of hyoid!
-            // Seals the submandibular/retromandibular triangle behind gonion cleanly!)
             const out_digp = Vec3.init(side * 0.72, -0.34, 0.60).norm();
             const digp_orig = mast.add(Vec3.init(-side * 0.0035 * k, 0.0010 * k, 0.0015 * k));
             const digp_ins = hyoid_pos.add(Vec3.init(side * 0.0150 * k, 0.0015 * k, -0.0035 * k));
@@ -1037,13 +952,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 1I. DEEP FACIAL LAYER: BUCCINATOR, LEVATOR ANGULI ORIS, MENTALIS,
-        //     DEPRESSOR LABII INFERIORIS, CORRUGATOR SUPERCILII, NASALIS
-        // ---------------------------------------------------------------------
-
-        // (a) Buccinator — Broad muscular cheek wall (maxillary & mandibular molar ridges tucked
-        //     deep beneath anterior Masseter -> seamlessly converging into Modiolus & deep lips!)
         {
             const out_buc = Vec3.init(side * 0.84, 0.02, 0.54).norm();
             const buc_back_x = hm.arch_w_up * 1.15;
@@ -1097,7 +1005,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (b) Levator Anguli Oris (Caninus — deep canine fossa -> Modiolus, fills submalar hollow!)
         {
             const out_lao = Vec3.init(side * 0.44, -0.06, 0.90).norm();
             const lao_orig = [3]Vec3{
@@ -1140,7 +1047,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (c) Mentalis (Paired sculpted fan cushions sheathing anterior chin symphysis — ref_3 purple pair!)
         {
             const out_ment = Vec3.init(side * 0.16, -0.20, 0.97).norm();
             const ment_w = lerp(0.0124, 0.0156, sp.sex) * sc * (1.0 - 0.14 * st);
@@ -1187,7 +1093,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (d) Depressor Labii Inferioris (Broad quadrangular sheet overlapping Mentalis tubercle cleanly -> lower lip!)
         {
             const out_dli = Vec3.init(side * 0.34, -0.18, 0.92).norm();
             const dli_orig = [4]Vec3{
@@ -1233,7 +1138,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (e) Corrugator Supercilii (Deep oblique brow-furrow strap along medial superciliary arch!)
         {
             const out_corr = Vec3.init(side * 0.22, 0.16, 0.96).norm();
             const y_brow_in = hm.y_eye + hm.orb_h + 0.0030 * sc;
@@ -1276,14 +1180,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // Snapshot Pass 1 deep musculature into a fast BVH so superficial neck & facial sheets
-    // drape seamlessly over deep bellies with zero interpenetration and zero air gaps!
     var deep_surf = try mb.captureLayerSurface();
     defer deep_surf.deinit();
 
-    // =========================================================================
-    // PASS 2 (MID & SUPERFICIAL NECK + SUPERFICIAL MASSETER + CRANIOFACIAL RING)
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const mast = anc.mastoid[si];
@@ -1296,18 +1195,14 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const z1 = anc.zygomatic_arch[si][1];
         const z2 = anc.zygomatic_arch[si][2];
 
-        // ---------------------------------------------------------------------
-        // 2A. SPLENIUS CAPITIS (Broad Oblique Posterior Bandage draped cleanly
-        //     over Semispinalis Capitis — tightly anchored along spinous midline!)
-        // ---------------------------------------------------------------------
         {
             const out_spl = Vec3.init(side * 0.62, 0.12, -0.78).norm();
             const spl_orig = [5]Vec3{
-                anc.spinous[3].add(Vec3.init(side * 0.0020 * k, 0.0, -0.0012 * k)), // C4
-                anc.spinous[4].add(Vec3.init(side * 0.0022 * k, 0.0, -0.0014 * k)), // C5
-                anc.spinous[6].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)), // C7
-                anc.spinous[7].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)), // T1
-                anc.spinous[8].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)), // T2
+                anc.spinous[3].add(Vec3.init(side * 0.0020 * k, 0.0, -0.0012 * k)),
+                anc.spinous[4].add(Vec3.init(side * 0.0022 * k, 0.0, -0.0014 * k)),
+                anc.spinous[6].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)),
+                anc.spinous[7].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)),
+                anc.spinous[8].add(Vec3.init(side * 0.0024 * k, 0.0, -0.0015 * k)),
             };
             const spl_ins = [5]Vec3{
                 anc.superior_nuchal_line[si][1].add(Vec3.init(side * 0.0012 * k, -0.0016 * k, -0.0012 * k)),
@@ -1369,9 +1264,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 2B. ANTERIOR SUPERFICIAL NECK: STERNOHYOID & ANTERIOR DIGASTRIC BELLIES
-        // ---------------------------------------------------------------------
         {
             const out_sh = Vec3.init(side * 0.20, 0.04, 0.98).norm();
             const sh_orig = anc.sternum_line[0].add(Vec3.init(side * 0.0062 * k, -0.0024 * k, -0.0010 * k));
@@ -1417,7 +1309,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Anterior Digastric Belly (Sculpted paired anterior submental ribbons resting cleanly on Mylohyoid!)
             const out_diga = Vec3.init(side * 0.24, -0.88, 0.42).norm();
             const diga_orig = chin.add(Vec3.init(side * 0.0068 * k, -0.0032 * k, -0.0055 * k));
             const diga_ins = hyoid_pos.add(Vec3.init(side * 0.0115 * k, 0.0005 * k, 0.0005 * k));
@@ -1461,22 +1352,14 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 2C. STERNOCLEIDOMASTOID (Iconic 2-Head V-Architecture!)
-        //     Clavicular strap seated cleanly on medial 1/3 clavicle crest ->
-        //     distinct Lesser Supraclavicular Fossa gap -> corded Sternal head!
-        // ---------------------------------------------------------------------
         {
-            // Belly bow scales with muscle mass, not style: a slender neck still wraps the SCM around its column.
             const scm_in = (0.76 + 0.16 * sp.sex) * (1.0 - 0.25 * st);
 
-            // Clavicular Head (built first so Sternal head overlays its anterior margin cleanly!)
             const out_scm_c = Vec3.init(side * 0.86, 0.24, 0.45).norm();
             const up_post_hint = Vec3.init(0.0, 0.92, -0.39).norm();
             const cl0 = anc.clavicle_curve[si][0];
             const cl1 = anc.clavicle_curve[si][1];
             const cl2 = anc.clavicle_curve[si][2];
-            // Offset laterally just enough from sternal head to sculpt the authentic Lesser Supraclavicular Fossa!
             const raw_cl_orig = [3]Vec3{
                 lerpV(cl0, cl1, 0.46 - 0.14 * st).add(Vec3.init(0.0, 0.0092 * k, -0.0042 * k)),
                 lerpV(cl0, cl1, 0.76 - 0.18 * st).add(Vec3.init(0.0, 0.0092 * k, -0.0048 * k)),
@@ -1536,13 +1419,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 },
             });
 
-            // Sternal Head (Crisp taut straight-curved strap w/ silver manubrial tendon framing jugular notch -> Mastoid!)
             const out_scm_s = Vec3.init(side * 0.68, 0.04, 0.73).norm();
             const scm_s_orig = anc.sternum_line[0].add(Vec3.init(side * 0.0074 * k, -0.0034 * k, 0.0034 * k));
             const scm_s_ins = lerpV(mast, nuch4, 0.14).add(Vec3.init(side * 0.0016 * k, 0.0016 * k, -0.0006 * k));
-            // Sternal head rides the neck column: the chord from manubrium to mastoid already turns from anterior
-            // to lateral-posterior (the SCM spiral); push it out onto the investing-fascia ellipse so it never cuts
-            // straight through the cervical core.
             var scm_wps: [4]Vec3 = undefined;
             for (0..4) |wi| {
                 const t = @as(f32, @floatFromInt(wi + 1)) / 5.0;
@@ -1565,7 +1444,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .wrap_bone = true,
                 .drape_surface = &deep_surf,
                 .drape_clearance_mm = 0.8,
-                // Sternal head spirals ~40 deg: anterior face at the manubrium turns lateral at the mastoid.
                 .twist_deg = 40.0 * side,
                 .origin_outward_mm = 0.20,
                 .insert_outward_mm = 0.20,
@@ -1596,21 +1474,14 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 2D. SUPERFICIAL MASSETER (Full-bodied oblique rectangular muscle with
-        //     crisp upper aponeurosis sheathing posterior body & full gonial angle!)
-        // ---------------------------------------------------------------------
         {
             const out_mass = Vec3.init(side * 0.88, -0.08, 0.46).norm();
-            // Inferior border of anterior 2/3 of zygomatic arch -> keeps ivory zygomatic arch sharp & bare!
             const mass_orig = [4]Vec3{
                 z0.add(Vec3.init(-side * 0.0020 * sc, -0.0044 * sc, 0.0075 * sc)),
                 lerpV(z0, z1, 0.52).add(Vec3.init(-side * 0.0008 * sc, -0.0048 * sc, 0.0022 * sc)),
                 lerpV(z1, z2, 0.44).add(Vec3.init(-side * 0.0008 * sc, -0.0046 * sc, 0.0)),
                 z2.add(Vec3.init(-side * 0.0010 * sc, -0.0044 * sc, -0.0020 * sc)),
             };
-            // Extends cleanly forward to antegonial molar region (`lerp(chin, mbody, 0.62)`) and sweeps
-            // solidly across the entire sculpted gonial angle so zero bare jaw strip splits Masseter & DAO!
             const mass_ant_ins = lerpV(chin, mbody, 0.62).add(Vec3.init(side * 0.0010 * sc, 0.0010 * sc, 0.0010 * sc));
             const mass_ins = [4]Vec3{
                 mass_ant_ins,
@@ -1644,7 +1515,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .thickness_out = 0.0080 * jaw_sleek,
                 .thickness_in = 0.0024,
                 .edge_thick = 0.0012,
-                .t_mtj0 = 0.17, // Iconic upper pearlescent aponeurotic sheen!
+                .t_mtj0 = 0.17,
                 .t_mtj1 = 0.94,
                 .mtj_feather = 0.10,
                 .peak_v = 0.58,
@@ -1663,9 +1534,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // =========================================================================
-    // PASS 3 (CRANIOFACIAL EPICRANIUS & COMPLETE LAYERED EXPRESSION SYSTEM)
-    // =========================================================================
     {
         const y_eye = hm.y_eye;
         const y_nose = hm.y_nose;
@@ -1675,10 +1543,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const y_brow = y_eye + hm.orb_h + 0.0025 * sc;
         const y_occ_top = anc.inion.y + 0.038 * k;
 
-        // ---------------------------------------------------------------------
-        // 3A. GALEA APONEUROTICA (Broad Seamless Cranial Vault Skull Cap —
-        //     meets Temporal Fascia cleanly laterally, ZERO bone breakthrough!)
-        // ---------------------------------------------------------------------
         {
             const gw_f = hm.cr_w * 0.94;
             const gw_m = hm.cr_w * 1.04;
@@ -1728,9 +1592,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 3B. PROCERUS & TRANSVERSE NASALIS (Seamless Midline Glabella & Nasal Bridge!)
-        // ---------------------------------------------------------------------
         {
             const out_proc = Vec3.init(0.0, 0.14, 0.99).norm();
             const pw_b = 0.0072 * sc;
@@ -1777,8 +1638,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = face_bio,
             });
 
-            // Transverse Nasalis spanning cleanly across nasal bridge (left canine fossa -> bridge -> right canine fossa!)
-            // Eliminates midline bridge split while leaving the piriform aperture crisp and open below!
             const out_nas = Vec3.init(0.0, 0.18, 0.98).norm();
             const nas_l = [3]Vec3{
                 atlas.pt(.head, Vec3.init(0.0132 * sc, y_nose + 0.0055 * sc, hm.z_face - 0.0045 * sc)),
@@ -1826,13 +1685,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 3C. ORBICULARIS ORIS — FULL-WIDTH HORIZONTAL-FIBER UPPER & LOWER ARCHES!
-        //     Spanning Modiolus (+X) -> Midline -> Modiolus (-X):
-        //       * Fibers run horizontally (`v` along mouth width) like true sphincter!
-        //       * Gentle Cupid's bow lip fullness & clean oral fissure!
-        //       * Generous alveolar bone clearance guarantees ZERO tooth poke-through!
-        // ---------------------------------------------------------------------
         {
             const out_lip = Vec3.init(0.0, 0.0, 1.0);
             const z_lip_up = hm.z_inc_up + 0.0054 * sc * (0.70 + 0.30 * face_s);
@@ -1852,7 +1704,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 modiolus[1].add(Vec3.init(0.0, 0.0064 * sc, -0.0002 * sc)),
                 modiolus[1].add(Vec3.init(0.0010 * sc, 0.0092 * sc, -0.0008 * sc)),
             };
-            // Subtle Cupid's-bow central tubercle dip at vermilion edge (u=0) & natural profile lip pout (u=1)!
             const oo_u_mid = [4]Vec3{
                 atlas.pt(.head, Vec3.init(0.0, y_mouth - 0.0003 * sc, z_lip_up + 0.0086 * sc)),
                 atlas.pt(.head, Vec3.init(0.0, y_mouth + lip_h_up * 0.38, z_lip_up + 0.0102 * sc)),
@@ -1940,9 +1791,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // ---------------------------------------------------------------------
-        // 3D. BILATERAL CRANIOFACIAL EXPRESSION MUSCLES
-        // ---------------------------------------------------------------------
         for ([2]f32{ 1.0, -1.0 }) |side| {
             const si = ba.sideIdx(side);
             const z0 = anc.zygomatic_arch[si][0];
@@ -1950,12 +1798,10 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             const chin = anc.chin_menton;
             const brow_boost = 0.0036 * sp.sex * sc * (1.0 - st);
 
-            // (i) Occipitofrontalis — Frontalis Belly (Arched Dome Forehead meeting Procerus & Orbicularis Oculi!)
             {
                 const out_fr = Vec3.init(side * 0.28, 0.26, 0.92).norm();
                 const fw = hm.cr_w * 0.90;
                 const z_brow_f = hm.z_face + 0.0035 * sc + brow_boost;
-                // Lower margin interdigitates directly across supraorbital arch into Orbicularis Oculi & Procerus!
                 const fr_orig = [5]Vec3{
                     atlas.pt(.head, Vec3.init(side * 0.0008 * sc, y_brow - 0.0040 * sc, z_brow_f)),
                     atlas.pt(.head, Vec3.init(side * fw * 0.28, y_brow - 0.0008 * sc, z_brow_f - 0.003 * sc)),
@@ -1963,7 +1809,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     atlas.pt(.head, Vec3.init(side * fw * 0.80, y_brow - 0.0040 * sc, z_brow_f - 0.018 * sc)),
                     atlas.pt(.head, Vec3.init(side * fw, y_brow - 0.0072 * sc, z_brow_f - 0.028 * sc)),
                 };
-                // Double-domed upper margin with authentic upper anterior midline V into Galea!
                 const fr_ins = [5]Vec3{
                     atlas.pt(.head, Vec3.init(side * 0.0032 * sc, y_fore_hi - 0.0055 * sc, hm.z_face - hm.hd * 0.20)),
                     atlas.pt(.head, Vec3.init(side * fw * 0.30, y_fore_hi + 0.0095 * sc, hm.z_face - hm.hd * 0.25)),
@@ -2002,7 +1847,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (ii) Occipitofrontalis — Occipitalis Belly (Broad posterior vault ribbon -> Galea)
             {
                 const out_oc = Vec3.init(side * 0.28, 0.12, -0.95).norm();
                 const occ_orig = [4]Vec3{
@@ -2048,9 +1892,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (iii) ORBICULARIS OCULI — FULL CONCENTRIC-FIBER PERIORBITAL RINGS!
-            //       Exact quadratic Bezier midpoint inversion (`y_mid = 2 * y_target - y_end`) blankets
-            //       the supraorbital brow ridge & broad malar cheek cleanly with ZERO brow-bone slicing!
             {
                 const out_eye = Vec3.init(side * 0.30, 0.02, 0.95).norm();
                 const ex_c = side * hm.eye_x;
@@ -2075,8 +1916,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     const z_l = hm.z_face - lerp(0.0155, 0.0225, uf) * sc;
                     oo_lat[iu] = atlas.pt(.head, Vec3.init(x_l, y_end - 0.0008 * sc, z_l));
 
-                    // Snap exact endpoints & true supraorbital/infraorbital cortex apex so B(0.5) hugs
-                    // the skull profile to sub-millimeter precision on Male, Female & Anime (ZERO brow visor)!
                     const p0_s = mb.snapper.snapToCortex(oo_med[iu], head_bit, 0.20, out_eye_sup);
                     const p1_s = mb.snapper.snapToCortex(oo_lat[iu], head_bit, 0.20, out_eye_sup);
                     const chord_s = p0_s.add(p1_s).mul(0.5);
@@ -2158,7 +1997,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (iv) Levator Labii Superioris Alaeque Nasi (LLSAN — straight strap hugging lateral nose wall -> upper lip! ref_3 orange strip)
             {
                 const out_llsan = Vec3.init(side * 0.44, 0.04, 0.90).norm();
                 const llsan_o = [2]Vec3{
@@ -2199,7 +2037,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (v) Levator Labii Superioris (Broad infraorbital trapezoid tucking seamlessly under lower eye ring -> upper lip!)
             {
                 const out_lls = Vec3.init(side * 0.42, -0.02, 0.91).norm();
                 const y_infra = y_eye - hm.orb_h - 0.0018 * sc;
@@ -2245,7 +2082,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (vi) Zygomaticus Minor (Malar cheekbone -> lateral upper lip! ref_3 magenta strap)
             {
                 const out_zmin = Vec3.init(side * 0.54, 0.0, 0.84).norm();
                 const zmin_o = [2]Vec3{
@@ -2288,7 +2124,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (vii) Zygomaticus Major (Iconic diagonal malar-to-modiolus ribbon draping cleanly over Buccinator! ref_3 cyan strap)
             {
                 const out_zmaj = Vec3.init(side * 0.64, 0.0, 0.77).norm();
                 const zm_o = [2]Vec3{
@@ -2331,7 +2166,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (viii) Risorius (Delicate horizontal smile ribbon: anterior masseteric fascia -> Modiolus! ref_2 #16, ref_3 amber)
             {
                 const out_ris = Vec3.init(side * 0.78, -0.04, 0.62).norm();
                 const mass_ant_ref = lerpV(chin, mbody, 0.72).add(Vec3.init(side * 0.0068 * sc * jaw_sleek, 0.0110 * sc, 0.0015 * sc));
@@ -2375,8 +2209,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (ix) Depressor Anguli Oris (Broad superficial triangle: mandibular oblique line 0.22..0.64 -> Modiolus,
-            //      abutting anterior Masseter & draped cleanly over Depressor Labii Inferioris! ref_2 #17, ref_3 green)
             {
                 const out_dao = Vec3.init(side * 0.50, -0.12, 0.86).norm();
                 const dao_o = [4]Vec3{
@@ -2421,7 +2253,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // (x) Modiolus Fibromuscular Hub (Compact soft commissural node uniting all perioral slips!)
             {
                 const out_mod = Vec3.init(side * 0.52, 0.0, 0.85).norm();
                 const mod_c = modiolus[si].add(Vec3.init(-side * 0.0010 * sc, 0.0, 0.0006 * sc));

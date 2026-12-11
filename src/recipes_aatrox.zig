@@ -1,4 +1,3 @@
-//! 炽 (Pyre / Aatrox): 焦刃猩红余烬、Q 三段暗血黑描边刺框与甜区熔火、W 炽金链爪与六芒漩涡、E 暗影掠步、R 魔翼与黑金棘刺爆发。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -47,7 +46,6 @@ fn crom(pts: []const [2]Vec3, i: usize, t: f32, w: usize) Vec3 {
     return p0.mul(-0.5 * t + t2 - 0.5 * t3).add(p1.mul(1 - 2.5 * t2 + 1.5 * t3)).add(p2.mul(0.5 * t + 2 * t2 - 1.5 * t3)).add(p3.mul(-0.5 * t2 + 0.5 * t3));
 }
 
-/// Ink-bordered 3D greatsword ribbon (`v_ink = 1` in ribbon.frag: pitch-black outer trail + glowing crimson blade core).
 fn ribbonInk(v: *Vfx, b: Builder, tx_: vfx.Tex, pts: []const [2]Vec3, inner: f32, over: f32, col: [3]f32, a: f32) void {
     if (pts.len < 3) return;
     const fx_p = tx_.pack();
@@ -82,7 +80,6 @@ fn ribbonInk(v: *Vfx, b: Builder, tx_: vfx.Tex, pts: []const [2]Vec3, inner: f32
     }
 }
 
-/// 3D crossed-ribbon forged chain stretched from `p0` to `p1`.
 fn chainRibbon(b: Builder, p0: Vec3, p1: Vec3, hw: f32, tex_: vfx.Tex, col: [3]f32, a: f32, time: f32, ink_edge: bool) void {
     const seg = p1.sub(p0);
     const len = seg.len();
@@ -120,7 +117,6 @@ fn chainRibbon(b: Builder, p0: Vec3, p1: Vec3, hw: f32, tex_: vfx.Tex, col: [3]f
     }
 }
 
-/// Swept broad 3D crimson-black Darkin demon banner wings anchored to Aatrox's chest during R (World Ender).
 fn drawWings(b: Builder, o: *const rig.Out, run: f32, time: f32) void {
     const chest_m = o.world[@intFromEnum(sk.Bone.chest)];
     const flap = @sin(time * (4.2 + run * 3.6)) * (0.14 + 0.14 * run);
@@ -161,7 +157,6 @@ fn drawWings(b: Builder, o: *const rig.Out, run: f32, time: f32) void {
                 .ctr = .{ ctr.x, ctr.y, ctr.z, -10.55 },
                 .m = .{ -1, 0, 0, 1 },
             }) catch {};
-            // Glowing crimson leading bone spar & finger strut.
             b.s.ribbons.append(b.gpa, .{
                 .a = .{ p0u.x, p0u.y + 0.036, p0u.z, s0 },
                 .b = .{ p0u.x, p0u.y - 0.036, p0u.z, s0 },
@@ -202,15 +197,12 @@ pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     }
 }
 
-/// W 缚链 projectile in flight: molten-gold clawed fang head trailing black-crimson ink smoke & glowing chain.
 pub fn projectile(v: *Vfx, b: Builder, pr: *const game.comp.Projectile, w: Vec3, p_vis: Vec2, face_vis: f32, dt: f32) void {
     const dvec = Vec2.fromAngle(face_vis);
     const tail_p = p_vis.sub(dvec.mul(1.6));
-    // Dark smoky ink wake on ground & air behind the chained claw.
     b.decalX(p_vis.sub(dvec.mul(1.1)), 1.75, 0.56, ink, 0.62, .trail, face_vis, 0, 0.07, 0, 0, 1);
     b.decalX(p_vis.sub(dvec.mul(0.95)), 1.50, 0.36, blood, 0.85, .trail, face_vis, 0, 0.09, 1, 0, 2);
     chainRibbon(b, at(tail_p, 1.0), w, 0.24, tx(T, .chain, .{ .flow = 1.6 }), m3(blood, orange_fire, 0.60), 1.40, v.time, true);
-    // Fiery molten claw/fang projectile core + pincer prongs.
     v.shellNow(b, .{ .kind = .spire, .c = w.sub(dir3(face_vis).mul(0.30)), .r = 0.34, .h = 1.20, .dir = face_vis, .tilt = 0.32, .dur = 1, .col = k3(orange_fire, 1.40), .col2 = blood, .a = 0.98, .tex = tx(S, .trail, .{}), .ink = true, .rim = 1.6 }, 0.35);
     v.shellNow(b, .{ .kind = .blade, .c = w, .r = 0.85, .h = 0.35, .dir = face_vis + pi, .half = 0.55, .dur = 1, .col = k3(blood, 1.35), .col2 = amber, .a = 0.92, .tex = tx(T, .cleave, .{}), .ink = true, .rim = 1.2 }, 0.35);
     v.part1(w, 0.38, k3(amber, 1.8));
@@ -225,7 +217,6 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     switch (c.a.style) {
         .aatrox_e => {
             if (g.w.get(c.src, .hero)) |h| if (h.cast.slot >= 4) v.anims.get(c.src).play(&clips.e);
-            // Crisp dark-crimson shadow dash streak.
             v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.0)), .r = 1.25, .ry = 0.42, .dur = 0.26, .col = ink, .a = 0.56, .kind = .trail, .rot = c.dir, .add = 0 });
             v.splinter(at(p, 0.9), dir3(c.dir), 2.5, 0.18, k3(blood, 1.45), 0.20, .cut);
             v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.2)), 1.4, 0.48, c.dir, tx(T, .dash, .{}), 0.32, dark_red, 0.85, 0);
@@ -234,7 +225,6 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
         },
         .aatrox_r => {
             v.anims.get(c.src).play(&clips.r);
-            // Pitch-black radial spikes + molten gold-orange eruption core (R_sheet row 1 col 1-2).
             v.mark(.{ .p = p, .r = 4.6, .ry = 4.6, .dur = 0.52, .col = ink, .a = 0.88, .kind = .scorch, .height = 0.08, .add = 0, .tex = tx(T, .aatrox_sigil, .{}).layer + 1 });
             v.stamp(p, 3.8, 3.8, v.rnd() * 6, tx(T, .aatrox_sigil, .{}), 0.45, k3(m3(orange_fire, amber, 0.45), 1.35), 1.0, 0.08);
             v.shell(.{ .kind = .dome, .c = at(p, 0.05), .r = 4.4, .h = 2.6, .dur = 0.36, .col = k3(blood, 1.35), .col2 = ink, .a = 0.88, .tex = tx(T, .flame, .{ .flow = 1.2, .erode = 0.45 }), .ramp = &vfx.ramp.bloom, .s0 = 0.35, .ink = true, .rim = 1.6 });
@@ -279,7 +269,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 else => p.add(dir.mul(2.0)),
             };
             if (k.seg == 0) {
-                // Q1 scorched narrow trench + downward vertical darkin blade + sweetspot rectangle flash.
                 const q1_ctr = p.add(dir.mul(3.125));
                 v.mark(.{ .p = q1_ctr, .r = 3.28, .ry = 1.02, .dur = 1.10, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = 1.0, .seed = 0.36, .add = 0, .height = 0.05 });
                 v.mark(.{ .p = q1_ctr, .r = 3.28, .ry = 1.02, .dur = 0.26, .col = m3(blood, orange_fire, 0.55), .a = 0.92, .kind = .trapezoid, .rot = ang, .param = 1.0, .seed = -0.36, .add = 1, .height = 0.07 });
@@ -294,7 +283,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.shards(sweet_p, 0.4, 8, style.soot, 5.5, 0.20);
                 v.shards(sweet_p, 0.4, 5, blood, 6.2, 0.18);
             } else if (k.seg == 1) {
-                // Q2 scorched flaring trapezoid + sweetspot trapezoid flash + linear edge fissures & shards.
                 const q2_ctr = p.add(dir.mul(2.60));
                 const side = Vec2.init(-dir.y, dir.x);
                 v.mark(.{ .p = q2_ctr, .r = 2.52, .ry = 2.95, .dur = 1.15, .col = ink, .a = 0.60, .kind = .trapezoid, .rot = ang, .param = 0.385, .seed = 0.333, .add = 0, .height = 0.05 });
@@ -307,7 +295,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                     v.shards(edge_p, 0.28, 2, if (i % 2 == 0) orange_fire else blood, 6.0, 0.19);
                 }
             } else {
-                // Q3 meteoric circular crater: ink+crimson 3D dome shockwave + fiery inner sweetspot blast.
                 v.mark(.{ .p = sweet_p, .r = 3.0, .ry = 3.0, .dur = 1.4, .col = ink, .a = 0.68, .kind = .swirl, .add = 0, .height = 0.05 });
                 v.shell(.{ .kind = .dome, .c = at(sweet_p, 0.05), .r = 3.05, .h = 1.95, .dur = 0.34, .col = k3(blood, 1.35), .col2 = ink, .a = 0.92, .tex = tx(T, .cleave_sweet, .{ .erode = 0.45 }), .ramp = &vfx.ramp.bloom, .s0 = 0.35, .ink = true, .rim = 1.6 });
                 v.shell(.{ .kind = .dome, .c = at(sweet_p, 0.08), .r = 1.50, .h = 1.55, .dur = 0.28, .col = k3(orange_fire, 1.6), .col2 = blood, .a = 0.90, .tex = tx(T, .flame, .{ .erode = 0.4 }), .ramp = &vfx.ramp.bloom, .s0 = 0.4, .rim = 1.8 });
@@ -347,10 +334,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         },
         .aatrox_tether => {
             const ang = k.to.angle();
-            const cage_c = p.add(Vec2.fromAngle(ang).mul(0.25));
-            // Closed W-cage impact flash (seed 0.001 avoids v.mark zero-seed randomization while keeping abs(seed) < 0.01).
-            v.mark(.{ .p = cage_c, .r = 2.68, .ry = 3.27, .dur = 0.28, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = 0.582, .seed = 0.001, .add = 0, .height = 0.05 });
-            v.mark(.{ .p = cage_c, .r = 2.68, .ry = 3.27, .dur = 0.24, .col = orange_fire, .a = 0.72, .kind = .trapezoid, .rot = ang, .param = 0.582, .seed = 0.001, .add = 1, .height = 0.064 });
+            const wc = wCage(p, ang);
+            v.mark(.{ .p = wc.c, .r = wc.r, .ry = wc.ry, .dur = 0.28, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = wc.ratio, .seed = 0.001, .add = 0, .height = 0.05 });
+            v.mark(.{ .p = wc.c, .r = wc.r, .ry = wc.ry, .dur = 0.24, .col = orange_fire, .a = 0.72, .kind = .trapezoid, .rot = ang, .param = wc.ratio, .seed = 0.001, .add = 1, .height = 0.064 });
             v.mark(.{ .p = p, .r = 0.90, .ry = 0.90, .dur = 0.45, .col = ink, .a = 0.72, .kind = .scorch, .add = 0, .height = 0.05 });
             v.stamp(p, 0.95, 0.95, 0, tx(T, .bind, .{}), 0.42, blood, 0.92, 0.45);
             for (0..3) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 3.0), 1.05, 0.30, 0.7, crimson);
@@ -391,7 +377,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
     const def = data.hero(h.kind);
     const o_opt = st.out;
 
-    // Ink-outlined crimson greatsword ribbon on attacks & Q1/Q2/Q3 (+ hot fiery core during Q).
     if (st.clip) |c| {
         const is_q = c == &clips.q or c == &clips.q2 or c == &clips.q3;
         const swing = is_q or c == &clips.attack_a or c == &clips.attack_b;
@@ -407,7 +392,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    // Q1/Q2/Q3 Darkin ground telegraphs (ink shadow backing + barbed crimson rails + molten sweetspot).
     if (h.cast.slot == 0) {
         const f = std.math.clamp(1 - h.cast.t / @max(def.abilities[0].windup, 0.01), 0, 1);
         const qdir = Vec2.fromAngle(pk.q_dir);
@@ -434,7 +418,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    // Passive 焦刃 ready: glowing blood-crimson greatsword edge & subtle embers.
     if (pk.passive_cd <= 0) {
         if (o_opt) |o| {
             v.line(b, o.grip, o.head, 0.042, blood, 0.85);
@@ -446,15 +429,14 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    // W 缚链: 4-sided flaring darkin trapezoid cage + central vortex pit + 3D forged crimson-gold chain.
     if (pk.tether_t > 0 and g.aliveUnit(pk.tether_dst) != null) {
         const tp = wm(pk.tether_p);
         const dp = wm(g.w.get(pk.tether_dst, .pos).?.p);
-        const cage_c = tp.add(Vec2.fromAngle(pk.tether_dir).mul(0.25));
+        const wc = wCage(tp, pk.tether_dir);
         const prog = std.math.clamp(1 - pk.tether_t / data.aatrox.w_tether_t, 0, 1);
         const ccol = m3(blood, orange_fire, prog * 0.55);
-        b.decalX(cage_c, 2.68, 3.27, ink, 0.62 + 0.22 * prog, .trapezoid, pk.tether_dir, 0.582, 0.05, 0, prog, 0.0);
-        b.decalX(cage_c, 2.68, 3.27, ccol, 0.65 + 0.28 * prog, .trapezoid, pk.tether_dir, 0.582, 0.064, 1, prog, 0.0);
+        b.decalX(wc.c, wc.r, wc.ry, ink, 0.62 + 0.22 * prog, .trapezoid, pk.tether_dir, wc.ratio, 0.05, 0, prog, 0.0);
+        b.decalX(wc.c, wc.r, wc.ry, ccol, 0.65 + 0.28 * prog, .trapezoid, pk.tether_dir, wc.ratio, 0.064, 1, prog, 0.0);
         b.decalX(tp, 0.80, 0.80, ink, 0.82, .swirl, v.time * 2.5, 0, 0.070, 0, 0.3, 1);
         b.decalX(tp, 0.72, 0.72, ccol, 0.85, .glow, 0, 0, 0.076, 1, 0, 1);
         chainRibbon(b, at(tp, 0.28), at(dp, 1.05), 0.16, tx(T, .chain, .{ .flow = 1.2 }), ccol, 1.25, v.time, true);
@@ -462,7 +444,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         v.emit(.{ .kind = .spark, .n = v.rate(20, dt), .p = at(dp, 1.0), .jitter = 0.25, .up = 0.8, .life = .{ 0.14, 0.26 }, .s0 = 0.04, .col = k3(orange_fire, 1.8), .col2 = blood });
     }
 
-    // E 掠步: dark crimson-black shadow streak (never obscures Q telegraph during Q+E combo).
     if (dash) |d| {
         b.decalX(p.sub(Vec2.fromAngle(d).mul(1.0)), 1.35, 0.45, ink, 0.56, .trail, d, 0, 0.35, 0, 0, 1);
         b.decalX(p.sub(Vec2.fromAngle(d).mul(1.0)), 1.30, 0.35, dark_red, 0.72, .trail, d, 0, 0.42, 1, 0, 1);
@@ -470,7 +451,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         v.emit(.{ .kind = .glow, .n = v.rate(28, dt), .p = at(p, 0.85), .jitter = 0.2, .dir = dir3(d + pi), .speed = .{ 1, 2.5 }, .life = .{ 0.12, 0.22 }, .s0 = 0.075, .col = k3(blood, 1.6), .col2 = orange_fire });
     }
 
-    // R 焚躯: unfurled dark-crimson demon wings + swirling black-blood aura & molten sword edge.
     if (pk.ult_t > 0) {
         if (o_opt) |o| {
             drawWings(b, &o, st.run, v.time);
@@ -484,4 +464,19 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         v.emit(.{ .kind = .glow, .n = v.rate(6, dt), .p = at(p, 0.5), .jitter = 0.65, .flat = true, .up = 0.8, .drag = 2, .life = .{ 0.45, 0.75 }, .s0 = 0.48, .s1 = 0.82, .col = k3(dark_red, 1.1), .col2 = orange_fire, .tex = tx(T, .flame, .{ .flow = 0.5, .erode = 0.4 }) });
         b.light(at(p, 1.5), k3(blood, 1.35), 4.6);
     }
+}
+
+const WCage = struct { c: Vec2, r: f32, ry: f32, ratio: f32 };
+
+fn wCage(tp: Vec2, dir: f32) WCage {
+    const c = data.aatrox.w_cage;
+    const to_m = 1.0 / game.map.unit_per_m;
+    const mid_off = (c.far - c.near) * 0.5 * to_m;
+    const half_h = (c.near + c.far) * 0.5 * to_m;
+    return .{
+        .c = tp.add(Vec2.fromAngle(dir).mul(mid_off)),
+        .r = half_h / 0.88,
+        .ry = (c.far_hw * to_m) / 0.84,
+        .ratio = c.near_hw / c.far_hw,
+    };
 }

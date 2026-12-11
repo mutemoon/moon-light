@@ -1,4 +1,3 @@
-//! In-game Settings & Key Rebinding panel with local file persistence (`moon_settings.cfg`).
 const std = @import("std");
 const ui = @import("ui.zig");
 const style = @import("style.zig");
@@ -99,7 +98,7 @@ pub const Config = struct {
 pub const Panel = struct {
     open: bool = false,
     tab: enum { audio, keys } = .audio,
-    listening: ?u8 = null, // 0..11 action, 12..17 item slot
+    listening: ?u8 = null,
     cfg: Config = .{},
 
     pub fn keyName(k: c_int, buf: *[8]u8) []const u8 {
@@ -132,7 +131,6 @@ pub const Panel = struct {
             return;
         }
 
-        // Tabs
         for ([_]struct { t: @TypeOf(p.tab), name: []const u8 }{
             .{ .t = .audio, .name = "音频与镜头" },
             .{ .t = .keys, .name = "按键绑定" },
@@ -190,7 +188,6 @@ pub const Panel = struct {
                 }
             }
         } else {
-            // Listening for a new key press
             if (p.listening) |slot| {
                 if (Key.escape < pressed.len and pressed[@intCast(Key.escape)]) {
                     p.listening = null;
@@ -231,7 +228,6 @@ pub const Panel = struct {
             }
         }
 
-        // Bottom buttons
         const reset_r: Rect = .{ .x = r.x + 22, .y = r.y + r.h - 46, .w = 128, .h = 32 };
         u.round(reset_r, 3, ui.rgba(style.ui.slot, 0.9), rim_lo, 1);
         u.label(reset_r.x + 64, reset_r.y + 16, 13, .center, dim, "恢复默认");

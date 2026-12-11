@@ -1,12 +1,11 @@
-//! Platform abstraction decoupling App and Renderer from GLFW on desktop vs CAMetalLayer on iOS.
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
 
 pub const is_ios = builtin.os.tag == .ios;
 pub const is_windows = builtin.os.tag == .windows;
+pub const is_macos = builtin.os.tag == .macos;
 
-/// Key codes mapped cleanly so app.zig and touch/ios_entry share them without requiring GLFW on iOS.
 pub const Key = struct {
     pub const escape: c_int = if (is_ios) 256 else c.GLFW_KEY_ESCAPE;
     pub const enter: c_int = if (is_ios) 257 else c.GLFW_KEY_ENTER;
@@ -46,14 +45,13 @@ pub const ClipboardGetFn = *const fn (?*anyopaque, [*]u8, usize) callconv(.c) us
 pub const ClipboardSetFn = *const fn (?*anyopaque, [*:0]const u8) callconv(.c) void;
 
 pub const Platform = struct {
-    handle: ?*anyopaque = null, // *c.GLFWwindow on desktop, *CAMetalLayer on iOS
+    handle: ?*anyopaque = null,
     fb_w: u32 = 1280,
     fb_h: u32 = 720,
-    /// Physical pixel safe area insets: top, left, bottom, right.
     safe_insets: [4]f32 = .{ 0, 0, 0, 0 },
     focused: bool = true,
     active: bool = true,
-    thermal: u8 = 0, // 0=nominal, 1=fair, 2=serious, 3=critical
+    thermal: u8 = 0,
     bundle_path: []const u8 = "",
     cache_path: []const u8 = "",
     host_ctx: ?*anyopaque = null,
@@ -129,6 +127,16 @@ pub const Platform = struct {
             if (p.on_text_input) |cb| cb(p.host_ctx, on);
         } else if (is_windows) {
             @import("win/window.zig").textInput(on);
+        } else if (is_macos) {
+            if (p.handle) |w| @import("mac_ime.zig").setTextInput(w, on);
+        }
+    }
+
+    pub fn detachTextInput(p: *const Platform) void {
+        if (is_macos) {
+            if (p.handle) |w| @import("mac_ime.zig").detach(w);
+        } else {
+            p.setTextInput(false);
         }
     }
 };

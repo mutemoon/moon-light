@@ -1,4 +1,3 @@
-//! 玄 (Soot): 烟萦三层黑烟光环、Q 孤立重杵、W 凝壳蓄盾回血、E 烟爪拖拽、R 封窑放逐单挑。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -17,12 +16,15 @@ const Ability = data.Ability;
 const dt = types.dt;
 const tune = data.mordekaiser;
 
+const w_shield_tag: f32 = 8102.0;
+
 pub const State = struct {
     stacks: u8 = 0,
     stack_t: f32 = 0,
     aura_t: f32 = 0,
     aura_tick: f32 = 0,
     pool: f32 = 0,
+    pool_hold_t: f32 = 0,
     w_shield_t: f32 = 0,
     w_shield_val: f32 = 0,
     w_rank: u8 = 1,
@@ -76,15 +78,38 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (tu.kind == .hero or kits.aatrox.isBigWild(tu.kind)) addStack(g, e, h);
 }
 
-pub fn onHurt(h: *comp.Hero, max_hp: f32, dealt: f32, src: ?*const comp.Unit) void {
-    if (h.kind != .mordekaiser) return;
+fn storePool(h: *comp.Hero, max_hp: f32, amount: f32) void {
     const k = &h.kit.mordekaiser;
-    if (k.w_shield_t > 0) return;
-    var ratio = tune.pool_pct;
-    if (src) |su| if (su.kind == .melee or su.kind == .ranged or su.kind == .siege) {
-        ratio *= 0.25;
+    if (k.w_shield_t > 0 or amount <= 0 or max_hp <= 0) return;
+    k.pool_hold_t = tune.pool_decay_delay;
+    k.pool = @min(max_hp * tune.pool_max_pct, k.pool + amount);
+}
+
+fn syncShield(b: *const comp.Buffs, hp: *comp.Health) void {
+    var total: f32 = 0;
+    for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+        total += x.value;
     };
-    k.pool = @min(max_hp * tune.pool_max_pct, k.pool + dealt * ratio);
+    hp.shield = total;
+}
+
+pub fn onHurt(h: *comp.Hero, max_hp: f32, dealt: f32, src: ?*const comp.Unit) void {
+    if (h.kind != .mordekaiser or dealt <= 0) return;
+    var ratio = tune.pool_pct;
+    if (src) |su| if (su.kind == .melee or su.kind == .ranged or su.kind == .siege or su.kind == .summon) {
+        ratio *= tune.pool_non_hero_scale;
+    };
+    storePool(h, max_hp, dealt * ratio);
+}
+
+pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
+    _ = dst;
+    _ = flags;
+    if (h.kind != .mordekaiser or dealt <= 0) return;
+    if (tu.kind.structure()) return;
+    const hp = g.w.get(src, .health) orelse return;
+    const scale: f32 = if (tu.kind == .hero) 1.0 else tune.pool_non_hero_scale;
+    storePool(h, hp.max, dealt * tune.pool_dealt_pct * scale);
 }
 
 pub fn onKill(g: *Game, e: Entity, h: *comp.Hero, victim: Entity) void {
@@ -164,21 +189,36 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (k.aura_t <= 0) k.aura_t = 0;
     }
 
+    const cap = hp.max * tune.pool_max_pct;
+    const floor = hp.max * tune.pool_min_pct;
+    if (k.pool > cap) k.pool = cap;
+    if (k.pool_hold_t > 0) {
+        k.pool_hold_t = @max(0, k.pool_hold_t - dt);
+    } else if (k.w_shield_t <= 0 and k.pool > floor) {
+        k.pool = @max(floor, k.pool - hp.max * tune.pool_decay_rate * dt);
+    }
+
     if (k.w_shield_t > 0) {
         k.w_shield_t -= dt;
         const b = g.w.get(e, .buffs).?;
         if (k.w_shield_t < tune.w_shield_dur - 1.0) {
-            for (&b.list) |*x| if (x.kind == .shield) {
-                x.value = @max(0, x.value - hp.max * 0.005 * dt);
+            for (&b.list) |*x| if (x.kind == .shield and x.src.eql(e) and x.dur == w_shield_tag) {
+                x.value = @max(0, x.value - hp.max * tune.w_shield_decay_rate * dt);
                 break;
             };
         }
         var cur_sh: f32 = 0;
-        for (b.list) |x| if (x.kind == .shield) {
+        for (b.list) |x| if (x.kind == .shield and x.src.eql(e) and x.dur == w_shield_tag) {
             cur_sh += x.value;
         };
         k.w_shield_val = cur_sh;
+        syncShield(b, hp);
         if (k.w_shield_t <= 0 or cur_sh <= 0) {
+            for (&b.list) |*x| if (x.kind == .shield and x.src.eql(e) and x.dur == w_shield_tag) {
+                x.* = .{};
+            };
+            b.settle();
+            syncShield(b, hp);
             k.w_shield_t = 0;
             k.w_shield_val = 0;
             const a = &data.hero(.mordekaiser).abilities[1];
@@ -228,12 +268,16 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     _ = cursor;
     const k = &h.kit.mordekaiser;
     if (slot == 1 and k.w_shield_t > 0) {
+        if (h.cd[1] > 0) return true;
         const b = g.w.get(e, .buffs).?;
+        const hp = g.w.get(e, .health).?;
         var rem: f32 = 0;
-        for (b.list) |x| if (x.kind == .shield) {
+        for (&b.list) |*x| if (x.kind == .shield and x.src.eql(e) and x.dur == w_shield_tag) {
             rem += x.value;
+            x.* = .{};
         };
-        b.remove(.shield);
+        b.settle();
+        syncShield(b, hp);
         const ri = std.math.clamp(k.w_rank, 1, 5) - 1;
         const heal_v = rem * tune.w_heal[ri];
         _ = effect.healUnit(g, e, e, heal_v);
@@ -291,12 +335,24 @@ fn castW1(g: *Game, e: Entity) void {
     const hp = g.w.get(e, .health).?;
     const sh = @max(k.pool, hp.max * tune.pool_min_pct);
     k.pool = 0;
+    k.pool_hold_t = 0;
     k.w_rank = std.math.clamp(h.rank[1], 1, 5);
     k.w_shield_val = sh;
     k.w_shield_t = tune.w_shield_dur;
     h.cd[1] = 0.25;
     h.cd_max[1] = 0.25;
+    const b = g.w.get(e, .buffs).?;
+    var slot_idx: ?usize = null;
+    for (b.list, 0..) |x, i| if (x.kind == .none) {
+        slot_idx = i;
+        break;
+    };
     effect.shieldUnit(g, e, sh, tune.w_shield_dur);
+    if (slot_idx) |i| if (b.list[i].kind == .shield) {
+        b.list[i].dur = w_shield_tag;
+        b.list[i].src = e;
+        k.w_shield_val = b.list[i].value;
+    };
     g.emit(.{ .kit = .{ .src = e, .tag = .mordekaiser_w, .p = g.w.get(e, .pos).?.p, .seg = 0 } });
 }
 

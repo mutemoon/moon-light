@@ -1,11 +1,10 @@
-//! Gwen — AP melee skirmisher with Thousand Cuts max-HP magic + hero heal, Q multi-snip cone with center true damage, W Hallowed Mist untargetability + resists, E dash + attack steroid, and R 3-cast Needlework.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
 const std = c.std;
 
 const passive_base_pct: f32 = 0.01;
-const passive_ap_per_ap: f32 = 0.00006; // +0.6% per 100 AP
+const passive_ap_per_ap: f32 = 0.00006;
 const passive_heal_frac: f32 = 0.50;
 const passive_wild_cap_base: f32 = 10.0;
 const passive_wild_cap_ap: f32 = 0.15;
@@ -589,8 +588,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 fn setupDummy(g: *c.Game, foe: c.Entity, at: c.Vec2) void {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.teleport(foe, at);
@@ -651,7 +648,7 @@ test "gwen Q Snip Snip consumes stacks and delivers multi-snip damage" {
     try std.testing.expect(saw_q_cone);
     try std.testing.expect(saw_q_center);
 
-    c.runSim(g, 0.85); // remaining windup + all 6 snips
+    c.runSim(g, 0.85);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).stacks.count);
     try std.testing.expect(fhp.hp < hp0 - 200.0);
 }
@@ -681,13 +678,11 @@ test "gwen W Hallowed Mist grants resists, spawns slot 1 field, repositions once
     }
     try std.testing.expect(saw_field);
 
-    // Enemy stepping inside mist can target and damage Gwen
     g.teleport(foe, p0.add(.{ .x = 150, .y = 0 }));
     g.tick();
     try std.testing.expect(!untargetable(g, p, h));
     try std.testing.expect(!blocksDamage(g, p, h, foe));
 
-    // Gwen stepping out of mist once pulls the mist to her new position
     const p1 = p0.add(.{ .x = 500, .y = 500 });
     g.teleport(p, p1);
     g.tick();
@@ -731,7 +726,6 @@ test "gwen R Needlework fires 1, 3, and 5 needles across 3 activations" {
     const fhp = g.w.get(foe, .health).?;
     const hp0 = fhp.hp;
 
-    // R1 (1 needle)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.10);
     var saw_r_tele = false;
@@ -747,7 +741,6 @@ test "gwen R Needlework fires 1, 3, and 5 needles across 3 activations" {
     try std.testing.expect(c.dynConst(g.w.get(p, .hero).?).recast.active());
     try std.testing.expectEqual(@as(u8, 3), c.dynConst(g.w.get(p, .hero).?).u[dyn_r_needles]);
 
-    // R2 (3 needles)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.65);
     const hp_after_r2 = fhp.hp;
@@ -755,7 +748,6 @@ test "gwen R Needlework fires 1, 3, and 5 needles across 3 activations" {
     try std.testing.expect(c.dynConst(g.w.get(p, .hero).?).recast.active());
     try std.testing.expectEqual(@as(u8, 5), c.dynConst(g.w.get(p, .hero).?).u[dyn_r_needles]);
 
-    // R3 (5 needles)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.65);
     try std.testing.expect(fhp.hp < hp_after_r2 - 200.0);

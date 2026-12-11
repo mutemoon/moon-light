@@ -1,4 +1,3 @@
-//! Garen — The Might of Demacia. Spec: docs/wiki/garen.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -6,22 +5,6 @@ const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
-// DynState slot indices:
-// f[0]: passive Perseverance lockout timer (8s after hero/epic/tower hit)
-// f[1]: Q empowered attack window (4s)
-// f[2]: W damage reduction timer (4s)
-// f[3]: W parry window for 60% tenacity (0.75s)
-// f[4]: E active spin remaining duration
-// f[5]: E elapsed duration (for 1s manual cancel gate)
-// f[6]: E spin tick accumulator
-// f[7]: E spin interval
-// u[0]: low nibble = Q rank, high nibble = W rank
-// u[1]: E rank
-// u[2]: E spins remaining
-// u[3]: W pending tenacity reducible CC mask low byte
-// u[4]: W pending tenacity reducible CC mask high byte
-// u[5..7]: E per-enemy-hero hit counters (4 bits per enemy slot 0..4)
-// ent[0]: R target entity
 const F_P_LOCK = 0;
 const F_Q_T = 1;
 const F_W_DR_T = 2;

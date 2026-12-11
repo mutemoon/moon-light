@@ -1,4 +1,3 @@
-//! `.zon` projectiles and tethers.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");

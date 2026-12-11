@@ -1,4 +1,3 @@
-//! Shop panel, pinned interactive detail drawer (3-tier recipe tree + structured stats), and item badges.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const ui = @import("ui.zig");
@@ -201,7 +200,6 @@ fn collectStats(s: data.Stats, out: *[10]StatEntry) usize {
     return n;
 }
 
-/// Extract pure passive/active text from `desc` (skipping the leading "+stats；" clause when structured stats exist).
 fn effectText(it: *const data.Item, has_stats: bool) []const u8 {
     if (!has_stats) return it.desc;
     if (it.desc.len > 0 and it.desc[0] == '+') {
@@ -216,7 +214,6 @@ fn effectText(it: *const data.Item, has_stats: bool) []const u8 {
 fn drawEffects(u: *Ui, x: f32, y_in: f32, w: f32, it: *const data.Item, text: []const u8) f32 {
     if (text.len == 0) return y_in;
     var y = y_in;
-    // Measure total height to draw a crisp recessed effect card.
     var total_lines: usize = 0;
     var clauses: [4][]const u8 = undefined;
     var nc: usize = 0;
@@ -259,7 +256,6 @@ fn inTab(tab: Tab, id: data.ItemId, build: []const data.ItemId) bool {
     };
 }
 
-/// Floating tooltip for HUD inventory slots and Tab scoreboard (structured stats + effect card).
 pub fn itemTip(u: *Ui, id: data.ItemId, inv: [6]data.ItemId, ax: f32, ay: f32, mode: TipMode, can_shop: bool, gold: f32, above: bool) void {
     const it = data.item(id);
     const w: f32 = 296;
@@ -311,7 +307,6 @@ pub fn itemTip(u: *Ui, id: data.ItemId, inv: [6]data.ItemId, ax: f32, ay: f32, m
     }
 }
 
-/// Interactive 3-tier visual recipe tree inside the right-hand detail drawer.
 fn drawTree(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.ItemId, x: f32, y_in: f32, w: f32, open: bool, hover_node: *?data.ItemId) f32 {
     const it = data.item(id);
     if (it.from.len == 0) return y_in;
@@ -319,7 +314,6 @@ fn drawTree(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.Item
     u.label(x, y + 6, 11, .left, dim, "合成路线（左键查详情 · 右键/双击直购小件）");
     y += 16;
 
-    // Determine whether any direct child has sub-components (3-tier vs 2-tier).
     var has_tier3 = false;
     for (it.from) |c| if (data.item(c).from.len > 0) {
         has_tier3 = true;
@@ -327,7 +321,6 @@ fn drawTree(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.Item
     const box_h: f32 = if (has_tier3) 144 else 94;
     u.round(.{ .x = x, .y = y, .w = w, .h = box_h }, 4, ui.rgba(style.ui.slot, 0.55), ui.rgba(style.ui.bark, 0.55), 1);
 
-    // Track owned inventory matches so owned nodes light up green without double-counting.
     var matched: [6]bool = @splat(false);
     const root_sz: f32 = 30;
     const root_cx = x + w * 0.5;
@@ -342,7 +335,6 @@ fn drawTree(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.Item
     const bus1_y = root_y + root_sz + 7;
     const slot_w = (w - 16) / @as(f32, @floatFromInt(n1));
 
-    // Vertical drop from root to horizontal bus.
     u.rect(.{ .x = root_cx - 0.75, .y = root_y + root_sz, .w = 1.5, .h = 7 }, line_c);
     if (n1 > 1) {
         const left_cx = x + 8 + slot_w * 0.5;
@@ -423,7 +415,6 @@ fn drawTree(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.Item
     return y + box_h + 8;
 }
 
-/// Pinned right-hand detail drawer: Identity -> Builds Into -> 3-tier Tree -> Stats -> Effects -> Buy/Sell CTA.
 fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.ItemId, r: Rect, open: bool) void {
     u.panel(r);
     const it = data.item(id);
@@ -431,7 +422,6 @@ fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.It
     const iw = r.w - pad * 2;
     var y = r.y + 12;
 
-    // 1. Header: Back button + Icon + Name + Tier + Price.
     var hx = r.x + pad;
     if (s.hist_n > 0) {
         const br: Rect = .{ .x = hx, .y = y + 4, .w = 24, .h = 26 };
@@ -454,7 +444,6 @@ fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.It
     }
     y += 44;
 
-    // 2. Builds Into strip (clickable upward jump).
     var into: [8]data.ItemId = undefined;
     var into_n: usize = 0;
     for (std.enums.values(data.ItemId)) |cand| {
@@ -483,7 +472,6 @@ fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.It
         y += 36;
     }
 
-    // 3. Interactive 3-tier recipe tree.
     y = drawTree(s, u, g, e, hero, id, r.x + pad, y, iw, open, &hover_node);
     if (hover_node) |nid| {
         var nu: [6]bool = undefined;
@@ -492,7 +480,6 @@ fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.It
         y += 12;
     }
 
-    // 4. Structured 2-column stats + Active/Passive effect card.
     var st_buf: [10]StatEntry = undefined;
     const st_n = collectStats(it.stats, &st_buf);
     if (st_n > 0) {
@@ -505,7 +492,6 @@ fn drawDetail(s: *State, u: *Ui, g: *Game, e: Entity, hero: anytype, id: data.It
     const eff = effectText(it, st_n > 0);
     _ = drawEffects(u, r.x + pad, y, iw, it, eff);
 
-    // 5. Bottom CTA bar: Buy (with exact shortfall / status) + Sell if owned.
     const can_buy = game.shop.canBuy(g, e, id);
     const has_owned = countInv(hero.items, id) > 0;
     const btn_y = r.y + r.h - 48;
@@ -749,7 +735,6 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
     }
     s.hovered = hov orelse .none;
 
-    // Subtle hover preview strip at bottom of left panel (never hijacks right detail drawer).
     if (!is_ios) {
         if (hov) |hid| if (hid != s.selected) {
             var hu: [6]bool = undefined;
@@ -767,7 +752,6 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
         }
     }
 
-    // Always render the pinned interactive detail drawer on the right!
     drawDetail(s, u, g, e, hero, s.selected, detail_r, open);
 
     if (is_ios and u.clicked and !r.has(u.mx, u.my) and !detail_r.has(u.mx, u.my)) open_flag.* = false;

@@ -1,7 +1,3 @@
-//! `zig build rl-bench -- [envs] [threads] [steps] [frameskip]`: the SOLO (riven vs darius) RL batch driven from Zig
-//! with random legal actions (no Python), agent steps and sim ticks per second.
-//! `zig build rl-bench -- replay [envs] [minutes]`: records one match per row with random actions into
-//! zig-out/replays-check and replays each file; every one must reach its final digest.
 const std = @import("std");
 const env = @import("rl/env.zig");
 const replay = @import("net/replay.zig");

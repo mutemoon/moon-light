@@ -32,7 +32,6 @@ const r_wall_step_m: f32 = 1.55;
 const r_wall_step_dt: f32 = 0.045;
 const r_wall_steps_max: u8 = 10;
 
-// Dynamic state slot indices (comp.Hero.kit.dyn)
 const idx_elem: usize = 0;
 const idx_eq_window: usize = 1;
 const idx_telegraph: usize = 2;
@@ -505,7 +504,6 @@ fn tickRWave(g: *Game, e: Entity, h: *comp.Hero, u: *const comp.Unit) void {
     d.pt[1] = next_p;
     d.f[idx_r_left] = @max(0.0, d.f[idx_r_left] - step);
 
-    // Knockback enemies swept by advancing wind wave (once per target).
     const pushed = c.effect.queryRect(g, e, u.team, prev_p, d.f[idx_r_dir], step + 70.0, r_wave_hw, .{});
     for (pushed.slice()) |tgt| {
         if (c.kits.realmIsolated(g, e, tgt) or hasMarker(g, tgt, e, mark_r_push)) continue;
@@ -513,7 +511,6 @@ fn tickRWave(g: *Game, e: Entity, h: *comp.Hero, u: *const comp.Unit) void {
         c.effect.displaceUnit(g, tgt, prev_p.sub(dir.mul(150.0)), 260.0);
     }
 
-    // Check river, brush, and wall across the leading edge.
     var wall_hit: ?Vec2 = null;
     var env_emitted = false;
     for ([3]f32{ 0, -110, 110 }) |lat| {
@@ -795,7 +792,6 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Base Q emits telegraph_rect during 0.25s windup and hits target
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.12);
@@ -811,26 +807,22 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     try std.testing.expect(hp1 < hp0);
     try std.testing.expect(g.w.get(p, .hero).?.cd[0] > 0);
 
-    // River point near mid-top river (~6200, 8200) -> Ice element resets Q CD & spawns slot-1 tether
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6200, .y = 8200 } } });
     c.runSim(g, 0.30);
     try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .hero).?.cd[0]);
     try std.testing.expect(c.dyn(g.w.get(p, .hero).?).u[idx_elem] != elem_none);
 
-    // Elemental Ice Q throws projectile & detonates on foe
     g.teleport(foe, .{ .x = 6800, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.72);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1);
 
-    // E dashes through foe and damages on arrival
     const hp_pre_e = g.w.get(foe, .health).?.hp;
     g.teleport(p, .{ .x = 6500, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_e);
 
-    // R in open lane (no terrain within 875u) knocks back without detonating
     g.teleport(p, .{ .x = 5600, .y = 5600 });
     g.teleport(foe, .{ .x = 5800, .y = 5800 });
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
@@ -841,7 +833,6 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     g.w.get(p, .hero).?.cd[3] = 0;
     g.w.get(p, .hero).?.mp = 375;
 
-    // R near mid-lane wall (~6850, 6050) emits telegraph_rect, launches wave, and propagates wall shockwave
     g.teleport(p, .{ .x = 6900, .y = 6600 });
     g.teleport(foe, .{ .x = 6880, .y = 6350 });
     const hp2 = g.w.get(foe, .health).?.hp;

@@ -322,7 +322,6 @@ test "hecarim P: bonus movement speed grants bonus AD" {
     const base_ad = g.w.get(d.p, .stats).?.ad;
     const base_ms = g.w.get(d.p, .stats).?.ms;
 
-    // Cast E for +65% MS
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, d.foe) } });
     c.runSim(g, 0.05);
 
@@ -346,7 +345,6 @@ test "hecarim Q: deals physical damage, stacks up to 4, and reduces cooldown" {
     try std.testing.expectEqual(@as(u8, 1), ph.kit.dyn.stacks.count);
     try std.testing.expect(ph.cd[0] < 3.6);
 
-    // Wait for reduced CD and cast again to verify stack bonus & max 4 stacks
     for (0..4) |_| {
         c.runSim(g, 3.7);
         const before = fhp.hp;
@@ -380,13 +378,11 @@ test "hecarim W: grants armor/mr, deals aura magic damage, and heals from damage
     }
     try std.testing.expect(saw_w_field);
 
-    // Let W tick and also hit with Q for W healing
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, d.p) } });
     c.runSim(g, 1.2);
     try std.testing.expect(fhp.hp < hp_f0);
     try std.testing.expect(php.hp > hp_p0);
 
-    // Wait for W to expire and verify slot-1 field is cleared
     c.runSim(g, 4.0);
     var active_w_field = false;
     for (g.fields.list) |f| {
@@ -411,7 +407,6 @@ test "hecarim E: grants ghost, extra range, charge bonus damage, and 100 knockba
     try std.testing.expect(c.kits.ghost(ph));
     try std.testing.expect(c.kits.extraRange(ph) > 100.0);
 
-    // Run toward foe to charge distance, then basic attack
     g.command(d.p, .{ .move = .{ .x = 6820, .y = 7000 } });
     c.runSim(g, 0.6);
     const fpos_before = c.posOf(g, d.foe);
@@ -440,7 +435,6 @@ test "hecarim R: dashes to target, deals magic damage, and fears nearby enemies 
     const hp0 = fhp.hp;
 
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7050, .y = 7000 } } });
-    // After 0.05s windup, dash starts with telegraph_rect + telegraph_ring
     c.runSim(g, 0.15);
     var saw_rect = false;
     var saw_ring = false;
@@ -453,7 +447,6 @@ test "hecarim R: dashes to target, deals magic damage, and fears nearby enemies 
     try std.testing.expect(saw_rect);
     try std.testing.expect(saw_ring);
 
-    // Wait for remaining dash to finish (650 / 1200 ~= 0.55s)
     c.runSim(g, 0.60);
 
     try std.testing.expect(c.posOf(g, d.p).dist(.{ .x = 7050, .y = 7000 }) < 100.0);

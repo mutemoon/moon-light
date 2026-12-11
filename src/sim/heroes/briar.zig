@@ -1,35 +1,9 @@
-//! Briar — The Restrained Hunger (clean-room kit implementation).
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
-
-// dyn.f[0]:  W (Blood Frenzy) remaining duration
-// dyn.f[1]:  Q cast rank (1..5)
-// dyn.f[2]:  E (Chilling Scream) remaining max charge time (1.0 -> 0.0)
-// dyn.f[3]:  E heal tick accumulator (0.25s intervals)
-// dyn.f[4]:  R (Hematomania) remaining duration
-// dyn.f[5]:  R hemolith projectile remaining range
-// dyn.f[6]:  Passive cached missing HP fraction (0..1)
-// dyn.f[7]:  Passive cached bonus HP
-// dyn.f[8]:  R cast rank (1..3)
-// dyn.f[9]:  R windup telegraph emitted latch (0/1)
-// dyn.pt[0]: E scream aim target
-// dyn.pt[1]: R hemolith projectile position
-// dyn.pt[2]: R hemolith projectile unit direction
-// dyn.ent[0]: R marked prey target
-// dyn.ent[1]: Q dash target entity
-// dyn.ent[2]: R visual hemolith projectile entity
-// dyn.u[0]:  1 when W2 (Snack Attack) is available during Frenzy/Hematomania
-// dyn.u[1]:  1 when Q targeted a non-hero during Frenzy (prioritize non-heroes)
-// dyn.u[2]:  1 when next basic attack is empowered Snack Attack bite
-// dyn.u[3]:  1 during the tick Snack Attack lands (heals from damage dealt)
-// dyn.u[4]:  1 while E (Chilling Scream) is charging
-// dyn.u[5]:  1 while flying to R-marked prey (CC-immune)
-// dyn.u[6]:  1 while Q (Head Rush) leap dash is in flight
-// dyn.u[7]:  1 while W1 (Blood Frenzy) initial dash is in flight
 
 pub const def: c.data.HeroDef = .{
     .name = "贝蕾亚",
@@ -214,7 +188,6 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
         hp.hp = @max(1.0, hp.hp * 0.95);
     }
     if (slot == 2) {
-        // Casting E immediately terminates Blood Frenzy / Hematomania.
         h.kit.dyn.f[0] = 0;
         h.kit.dyn.f[4] = 0;
         h.kit.dyn.u[0] = 0;
@@ -251,7 +224,6 @@ pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Ve
 
 pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
-    // E recast cannot be interrupted by CC; W2 recast respects cast-blocking CC.
     if (slot == 2 and h.kit.dyn.u[4] == 1) {
         releaseScream(g, e, h);
         return true;
@@ -456,7 +428,6 @@ fn resolveHeadRush(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) void {
     g.hit(.{ .src = e, .dst = target, .amount = q_dmg, .dtype = .physical, .flags = .{ .basic = true, .ability = true }, .style = .dash_strike });
     _ = c.effect.applyCc(g, e, target, .stun, 0.85, 0);
 
-    // Armor & MR shred for 5s
     const shred = q_shred_table[r_idx];
     if (g.w.get(target, .stats)) |tst| {
         if (g.w.get(target, .buffs)) |tb| {
@@ -468,7 +439,6 @@ fn resolveHeadRush(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) void {
         }
     }
 
-    // If Q hits a non-hero during Blood Frenzy, shift target priority to non-heroes.
     if (g.w.get(target, .unit)) |tu| {
         if (tu.kind != .hero and frenzyActive(h)) {
             h.kit.dyn.u[1] = 1;
@@ -491,7 +461,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Head Rush
             const target = findQTarget(g, e, ctx.cursor);
             if (target.isNone()) return;
             const tp = c.posOf(g, target);
@@ -513,7 +482,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Blood Frenzy
             const dashed = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = 300.0,
@@ -538,7 +506,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E - Chilling Scream (begin charge)
             h.kit.dyn.u[4] = 1;
             h.kit.dyn.f[2] = 1.0;
             h.kit.dyn.f[3] = 0.0;
@@ -578,7 +545,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Certain Death (launch hemolith)
             const u = g.w.get(e, .unit) orelse return;
             const dir = c.dirTo(pos, ctx.cursor);
             const start = pos.add(dir.mul(u.radius));
@@ -645,10 +611,8 @@ fn cleanseAllCc(b: *c.comp.Buffs) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    // Clear per-tick Snack Attack heal latch (runs after damageSystem).
     h.kit.dyn.u[3] = 0;
 
-    // Cache missing HP fraction & bonus HP for Crimson Curse healAmp.
     if (g.w.get(e, .health)) |hp| {
         if (g.w.get(e, .stats)) |st| {
             h.kit.dyn.f[6] = if (hp.max > 0) std.math.clamp(1.0 - hp.hp / hp.max, 0.0, 1.0) else 0.0;
@@ -656,7 +620,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick Crimson Curse bleeds on enemies.
     const my_st = g.w.get(e, .stats).?.*;
     const bonus_ad = @max(0.0, my_st.ad - baseAdAtLevel(h.level));
     const base_heal = c.effect.levelLerp(h.level, 2.0, 13.68) + 0.12 * bonus_ad;
@@ -681,7 +644,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     const pos_comp = g.w.get(e, .pos) orelse return;
 
-    // Emit R windup telegraph once when cast begins.
     if (h.cast.slot == 3) {
         if (h.kit.dyn.f[9] <= 0) {
             h.kit.dyn.f[9] = 1.0;
@@ -713,7 +675,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         h.kit.dyn.f[9] = 0;
     }
 
-    // Resolve Q dash impact on landing.
     if (h.kit.dyn.u[6] == 1) {
         const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
         if (dash_done) {
@@ -724,7 +685,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Emit W1 landing wide blood shockwave when initial dash finishes.
     if (h.kit.dyn.u[7] == 1) {
         const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
         if (dash_done) {
@@ -733,7 +693,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick R hemolith flight.
     if (h.kit.dyn.f[5] > 0) {
         const from = h.kit.dyn.pt[1];
         const step = @min(h.kit.dyn.f[5], 2000.0 * c.dt);
@@ -775,7 +734,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick R unstoppable dash to marked prey.
     if (h.kit.dyn.u[5] == 1) {
         const prey = h.kit.dyn.ent[0];
         if (g.aliveUnit(prey) == null) {
@@ -819,7 +777,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick E (Chilling Scream) charge.
     if (h.kit.dyn.u[4] == 1) {
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
         if (g.w.get(e, .order)) |o| o.* = .{};
@@ -840,7 +797,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Tick Blood Frenzy / Hematomania forced targeting.
     if (h.kit.dyn.f[0] > 0) {
         h.kit.dyn.f[0] = @max(0.0, h.kit.dyn.f[0] - c.dt);
         if (h.kit.dyn.f[0] <= 0) {
@@ -930,13 +886,11 @@ test "briar passive bleed stacks, heals on bleed death, and amplifies healing by
     c.runSim(g, 0.05);
 
     const h = g.w.get(p, .hero).?;
-    // Missing HP increases healAmp
     const base_amp = healAmp(h);
     g.w.get(p, .health).?.hp = g.w.get(p, .health).?.max * 0.3;
     c.runSim(g, 0.05);
     try std.testing.expect(healAmp(h) > base_amp + 0.2);
 
-    // Basic attacks apply Crimson Curse bleed and tick damage over time
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.45);
     g.command(p, .stop);
@@ -944,7 +898,6 @@ test "briar passive bleed stacks, heals on bleed death, and amplifies healing by
     c.runSim(g, 0.5);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_hit);
 
-    // Killing a bleeding target heals 125% of remaining bleed damage
     const php0 = g.w.get(p, .health).?.hp;
     g.w.get(foe, .health).?.hp = 5;
     g.hit(.{ .src = p, .dst = foe, .amount = 100, .dtype = .true_damage });
@@ -968,7 +921,6 @@ test "briar Q stuns, shreds armor/mr, and resets attack timer" {
     const mr0 = g.w.get(foe, .stats).?.mr;
     const hp0 = g.w.get(p, .health).?.hp;
 
-    // Trigger an auto at melee range first, then test Q reset
     g.teleport(foe, .{ .x = 6480, .y = 7000 });
     g.tick();
     g.command(p, .{ .attack = foe });
@@ -1012,7 +964,6 @@ test "briar W enters Blood Frenzy, blocks manual moves, and recasts W2 Snack Att
     try std.testing.expect(g.w.get(p, .stats).?.ms > base_ms * 1.3);
     try std.testing.expect(onMoveOrder(g, p, .{ .x = 6000, .y = 7000 }));
 
-    // Cast W2 (Snack Attack) and let Briar bite foe for heal
     g.w.get(p, .health).?.hp -= 600;
     const hp_before = g.w.get(p, .health).?.hp;
     const heal_before = h.healing_done;
@@ -1045,7 +996,6 @@ test "briar E terminates Frenzy, heals during charge, and slams enemies into wal
     g.tick();
     c.runSim(g, 0.05);
 
-    // Spawn terrain wall behind foe so full-charge E slams foe into it
     _ = g.fields.spawnTerrainWall(g, p, 0, .{ .x = 6750, .y = 7000 }, 80.0, 5.0);
     g.tick();
 
@@ -1056,7 +1006,6 @@ test "briar E terminates Frenzy, heals during charge, and slams enemies into wal
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();
 
-    // Cast E: cancels Blood Frenzy, gains 35% DR, heals over 1s, then slams foe into wall
     g.w.get(p, .health).?.hp -= 500;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     const heal0 = h.healing_done;
@@ -1103,7 +1052,6 @@ test "briar R launches hemolith, cleanses CC, flies unstoppable, fears nearby, e
     const foe2_hp0 = g.w.get(foe2, .health).?.hp;
     const armor0 = g.w.get(p, .stats).?.armor;
 
-    // Cast R toward foe (1.25s windup + 0.25s recover)
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7400, .y = 7000 } } });
     c.runSim(g, 0.15);
     var saw_r_rect = false;
@@ -1124,7 +1072,6 @@ test "briar R launches hemolith, cleanses CC, flies unstoppable, fears nearby, e
     }
     try std.testing.expect(saw_r_proj);
 
-    // Hemolith should be flying; apply a slow to Briar just before hit to verify cleanse
     _ = c.effect.applyCc(g, foe, p, .slow, 3.0, 0.50);
     c.runSim(g, 0.9);
 

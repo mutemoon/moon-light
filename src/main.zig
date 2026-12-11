@@ -13,17 +13,17 @@ const Args = struct {
     validate: bool = false,
     autoplay: bool = false,
     train: bool = false,
-    forge: bool = false, // dev: sculpt and keep the meshes, then exit
+    forge: bool = false,
     hero: ?game.data.HeroKind = null,
     seed: ?u64 = null,
-    skip: f32 = 0, // fast-forward seconds before the first frame
+    skip: f32 = 0,
     script: ?[]const u8 = null,
-    level: ?u8 = null, // dev: start at this level with abilities ranked up
-    join: ?[]const u8 = null, // invite to join at once
-    control: []const u8 = config.control, // control plane address, empty = no lobby
-    ident: ?u64 = null, // dev: several clients on one machine
-    look: ?[]const u8 = null, // dev: render a contact sheet and exit
-    replay: ?[]const u8 = null, // watch a replay file, or the newest in a folder
+    level: ?u8 = null,
+    join: ?[]const u8 = null,
+    control: []const u8 = config.control,
+    ident: ?u64 = null,
+    look: ?[]const u8 = null,
+    replay: ?[]const u8 = null,
 };
 
 fn parseArgs(init: std.process.Init) !Args {

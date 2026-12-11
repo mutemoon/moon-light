@@ -1,4 +1,3 @@
-//! Immediate-mode 2D drawing. Coordinates are virtual pixels on a 720-high canvas.
 const std = @import("std");
 const scene = @import("gfx/scene.zig");
 const text = @import("gfx/text.zig");
@@ -29,7 +28,7 @@ pub const Ui = struct {
     gpa: std.mem.Allocator,
     s: *scene.Scene,
     font: *text.Font,
-    k: f32 = 1, // virtual -> framebuffer pixels
+    k: f32 = 1,
     w: f32 = 1280,
     h: f32 = 720,
     safe_top: f32 = 0,
@@ -40,9 +39,9 @@ pub const Ui = struct {
     my: f32 = 0,
     clicked: bool = false,
     rclicked: bool = false,
-    captured: bool = false, // pointer is over a panel
-    hot: ?Rect = null, // button under the pointer this frame
-    pressed: bool = false, // a button was clicked this frame
+    captured: bool = false,
+    hot: ?Rect = null,
+    pressed: bool = false,
 
     pub fn quad(u: *Ui, r: Rect, uv: [4]f32, col: Color, border: Color, param: [4]f32) void {
         u.s.ui.append(u.gpa, .{
@@ -53,7 +52,6 @@ pub const Ui = struct {
             .param = .{ param[0], param[1] * u.k, param[2] * u.k, param[3] },
         }) catch {};
     }
-    /// Rounds a virtual-pixel coordinate or length to the nearest framebuffer pixel.
     pub fn snap(u: *const Ui, v: f32) f32 {
         return @round(v * u.k) / u.k;
     }
@@ -63,50 +61,39 @@ pub const Ui = struct {
     pub fn round(u: *Ui, r: Rect, rad: f32, col: Color, border: Color, bw: f32) void {
         u.quad(r, @splat(0), col, border, .{ 0, rad, bw, 0 });
     }
-    /// The one panel: a slab of pine-green wood with a bark rim (ui.frag mode 4).
     pub fn panel(u: *Ui, r: Rect) void {
         u.slab(r, 0);
         if (u.hover(r)) u.captured = true;
     }
-    /// Square-cornered wood frame for the minimap (no deep top-left bevel).
     pub fn box(u: *Ui, r: Rect) void {
         u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), @splat(0), .{ 4, 1, 1, 0 });
         if (u.hover(r)) u.captured = true;
     }
-    /// Panel face without capturing the pointer. `lit` 0..1 warms the rim (hover, selected).
     pub fn slab(u: *Ui, r: Rect, lit: f32) void {
         u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), @splat(0), .{ 4, 0, 1, lit });
     }
-    /// Moss and one sprig growing over a panel's top-left corner. Use on one panel only (art.md: 单点夸张).
     pub fn sprig(u: *Ui, r: Rect) void {
         u.quad(r, @splat(0), @splat(1), @splat(0), .{ 7, 0, 1, 0 });
     }
-    /// Empty hollow cut into a panel.
     pub fn slot(u: *Ui, r: Rect) void {
         u.round(r, 3, rgba(style.ui.slot, 0.9), rgba(style.ui.bark, 0.8), 1);
     }
-    /// Dark wood tile with an icon (icons.zig). `lit` 0..1 fades it out when unavailable.
     pub fn icon(u: *Ui, r: Rect, rad: f32, id: u8, hue: [3]f32, lit: f32, border: Color) void {
         const f: f32 = @floatFromInt(id);
         u.quad(r, .{ f, 0, f, 0 }, rgba(hue, lit), border, .{ 3, rad, 1.5, 0 });
     }
-    /// Chamfered obsidian tactical slate (ui.frag mode 13).
     pub fn slate(u: *Ui, r: Rect, chamfer: f32, col: Color, border: Color, lit: f32) void {
         u.quad(r, @splat(0), col, border, .{ 13, chamfer, 0, lit });
     }
-    /// Chamfered obsidian slate with an accent rail (`bar_side`: 1 left, 2 right, 3 bottom).
     pub fn slateBar(u: *Ui, r: Rect, chamfer: f32, col: Color, border: Color, bar_side: f32, lit: f32) void {
         u.quad(r, .{ bar_side, 0, bar_side, 0 }, col, border, .{ 13, chamfer, 0, lit });
     }
-    /// Directional gradient scrim over 3D viewport (dir: 0 L->R, 1 R->L, 2 B->T, 3 T->B, 4 vignette).
     pub fn scrim(u: *Ui, r: Rect, dir: f32, col: Color) void {
         u.quad(r, .{ dir, 0, dir, 0 }, col, @splat(0), .{ 14, 0, 0, 0 });
     }
-    /// 1px crisp tactical hairline divider.
     pub fn hairline(u: *Ui, r: Rect, col: Color) void {
         u.rect(r, col);
     }
-    /// Chamfered primary CTA button with diagonal sheen sweep (ui.frag mode 15).
     pub fn cta(u: *Ui, r: Rect, chamfer: f32, text_str: []const u8, enabled: bool) bool {
         const hov = enabled and u.hover(r);
         const col = if (enabled) rgba(style.ui.obs_cta, 1) else rgba(style.ui.obs_bg, 0.35);
@@ -118,7 +105,6 @@ pub const Ui = struct {
     pub fn sweep(u: *Ui, r: Rect, rad: f32, frac: f32) void {
         u.quad(r, @splat(0), rgba(style.ink, 0.74), @splat(0), .{ 2, rad, 0, frac });
     }
-    /// Meter: dark hollow, glossy fill (top lit, bottom dark, lighter edge), ticks every tenth on long bars.
     pub fn bar(u: *Ui, r: Rect, frac: f32, col: Color) void {
         u.rect(r, rgba(style.ui.slot, 0.95));
         const f = std.math.clamp(frac, 0, 1);
@@ -148,11 +134,9 @@ pub const Ui = struct {
         return u.rclicked;
     }
 
-    /// `y` is the vertical centre of the line.
     pub fn label(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, str: []const u8) void {
         u.drawLabel(x, y, size, al, col, str, true);
     }
-    /// Subpixel-positioned label for world-space markers moving smoothly across frames.
     pub fn labelSmooth(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, str: []const u8) void {
         u.drawLabel(x, y, size, al, col, str, false);
     }
@@ -201,7 +185,6 @@ pub const Ui = struct {
         u.drawPrint(x + 1, y + 1, size, al, rgba(style.ink, col[3] * 0.9), align_px, fmt, args);
         u.drawPrint(x, y, size, al, col, align_px, fmt, args);
     }
-    /// Subpixel-positioned text with a dark outline and optional bold horizontal doubling.
     pub fn outlinedSmooth(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, border_col: Color, bold: bool, comptime fmt: []const u8, args: anytype) void {
         var buf: [256]u8 = undefined;
         const s = std.fmt.bufPrint(&buf, fmt, args) catch return;
@@ -222,7 +205,6 @@ pub const Ui = struct {
     pub fn textWidth(u: *Ui, size: f32, str: []const u8) f32 {
         return u.font.width(str, @intFromFloat(@max(6, @round(size * u.k)))) / u.k;
     }
-    /// Draws `str` wrapped to `max_w` with `line_h` spacing and returns the number of lines drawn.
     pub fn labelWrap(u: *Ui, x: f32, y: f32, size: f32, max_w: f32, line_h: f32, col: Color, str: []const u8, draw: bool) usize {
         var lines: usize = 0;
         var start: usize = 0;

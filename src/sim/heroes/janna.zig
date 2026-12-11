@@ -304,12 +304,10 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         return;
     }
 
-    // W passive companion Zephyr bird visible while W is learned and ready
     d.u[5] = if (h.rank[1] > 0 and h.cd[1] <= 0) 1 else 0;
 
     const my_pos = c.posOf(g, e);
 
-    // Passive: Tailwind - 6% MS to nearby allied heroes facing Janna
     for (g.heroes[u.team]) |ally| {
         if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
         const apos = g.w.get(ally, .pos) orelse continue;
@@ -323,7 +321,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q: Howling Gale charge tracking and auto-cast at 3s
     if (d.u[0] == 1) {
         if (findQChargeField(g, e)) |qf| {
             h.cd[0] = 0;
@@ -343,7 +340,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E: Remove bonus AD buff if the shield broke early
     for (g.heroes[u.team]) |ally| {
         if (g.aliveUnit(ally) == null) continue;
         const ahp = g.w.get(ally, .health) orelse continue;
@@ -359,7 +355,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (changed) ab.settle();
     }
 
-    // R: Monsoon channel periodic heals (every 0.25s up to 3.0s)
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
         if (g.w.get(e, .buffs)) |mb| {
             if (c.effect.blocksCast(mb)) {
@@ -650,13 +645,11 @@ test "janna passive tailwind speeds facing allies and empowers basic attacks" {
     g.tick();
     c.runSim(g, 0.05);
 
-    // Ally faces toward Janna (+X)
     g.w.get(ally, .pos).?.face = 0;
     c.runSim(g, 0.1);
     const ally_buffs = g.w.get(ally, .buffs).?;
     try c.std.testing.expect(ally_buffs.has(.ms));
 
-    // Janna W passive grants bonus MS which feeds Tailwind on-hit magic damage
     const mod = modifyBasicAttack(g, player, g.w.get(player, .hero).?, foe);
     try c.std.testing.expect(mod.magic_bonus > 0);
     try c.std.testing.expect(ghost(g.w.get(player, .hero).?));
@@ -677,13 +670,11 @@ test "janna q charges for higher damage/knockup and refunds e cooldown" {
 
     const h = g.w.get(player, .hero).?;
     g.command(player, .{ .stop = {} });
-    // Cast E first so we can verify Q triggers the 20% refund
     g.command(player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     g.tick();
     const e_cd_before = h.cd[2];
     try c.std.testing.expect(e_cd_before > 5.0);
 
-    // Start charging Q, wait 1.5s, verify telegraph_rect & slot 0 field, then recast
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 1.5);
@@ -726,7 +717,6 @@ test "janna w slows, e shields with ad, and r knocks back and heals" {
     const base_ad = g.w.get(player, .stats).?.ad;
     g.command(player, .{ .stop = {} });
 
-    // Cast E on self: grants shield (tagged with src) + bonus AD
     g.command(player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
     try c.std.testing.expect(g.w.get(player, .health).?.shield > 100);
@@ -737,7 +727,6 @@ test "janna w slows, e shields with ad, and r knocks back and heals" {
     }
     try c.std.testing.expect(shield_has_src);
 
-    // Cast W on foe: hides Zephyr bird while on CD, damages and slows
     try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
@@ -746,7 +735,6 @@ test "janna w slows, e shields with ad, and r knocks back and heals" {
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Damage Janna then cast R: spawns slot 3 field, knocks foe back and heals Janna, then move cancels field
     const jhp = g.w.get(player, .health).?;
     jhp.hp = jhp.max * 0.5;
     const hp_pre_r = jhp.hp;

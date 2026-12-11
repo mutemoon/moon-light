@@ -1,4 +1,3 @@
-//! Talon (泰隆) — 刀锋之影：被动三层伤口流血、Q 突刺/近战必爆、W 三连往返飞刀、E 翻越地形、R 隐身刃阵聚拢。
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -12,7 +11,7 @@ const wound_cap: u8 = 3;
 const wound_dur: f32 = 6.0;
 const bleed_dur: f32 = 2.0;
 
-const q_melee_range: f32 = 175.0; // edge-to-edge threshold for melee point-blank crit
+const q_melee_range: f32 = 175.0;
 const q_dash_speed: f32 = 1650.0;
 const q_dash_arc_h: f32 = 1.4;
 
@@ -185,7 +184,6 @@ fn rMsBonus(rank: u8) f32 {
     return 0.40 + 0.15 * @as(f32, @floatFromInt(rank -| 1));
 }
 
-/// Finds a wall along `pos -> cursor` within cast range and a walkable landing spot on the other side.
 fn findVault(g: *const Game, pos: Vec2, cursor: Vec2) ?struct { wall: Vec2, land: Vec2 } {
     const dir = c.dirTo(pos, cursor);
     var d: f32 = 25.0;
@@ -281,7 +279,7 @@ fn addWound(g: *Game, src: Entity, h: *comp.Hero, target: Entity) void {
     var lowest_score: f32 = std.math.floatMax(f32);
     for (0..3) |i| {
         if (dyn.ent[i].eql(target)) {
-            if (dyn.u[i] == 4) return; // already bleeding
+            if (dyn.u[i] == 4) return;
             dyn.u[i] = @min(wound_cap, dyn.u[i] + 1);
             dyn.f[i] = wound_dur;
             syncWoundBuff(g, src, target, dyn.u[i], wound_dur);
@@ -610,7 +608,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
     const caster_pos = c.posOf(g, e);
 
-    // W return window countdown + apex hover pause before snap-back
     dyn.stacks.tick(c.dt);
     if (dyn.stacks.timer > 0 and dyn.u[5] > 0) {
         const w_elapsed = w_total_win - dyn.stacks.timer;
@@ -641,7 +638,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (spin_cue_fire) dyn.u[7] |= 0x08;
     }
 
-    // E per-wall terrain cooldowns + landing puff
     for (dyn.f[6..9]) |*t| t.* = @max(0.0, t.* - c.dt);
     if (dyn.stacks.count > 0) {
         const m = g.w.get(e, .mover).?;
@@ -651,7 +647,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q ranged leap landing
     if (dyn.u[3] > 0) {
         const m = g.w.get(e, .mover).?;
         if (m.dash_t <= 0) {
@@ -663,7 +658,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Passive Wound timers and physical Bleed DoT
     for (0..3) |i| {
         if (dyn.u[i] == 0) continue;
         const target = dyn.ent[i];
@@ -688,7 +682,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R stealth, outer blade ring hover, & automatic R2 convergence on expiry
     if (dyn.u[4] == 1) {
         if (g.w.get(e, .unit)) |u| {
             u.stealth = .invisible;
@@ -732,7 +725,6 @@ test "talon kit" {
     const h = g.w.get(p, .hero).?;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
-    // 1. W Rake: outward + apex hover pause + return hits apply 2 Wound stacks and slow on return
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     c.runSim(g, 1.65);
     const foe_hp_after_w = g.w.get(foe, .health).?.hp;
@@ -740,7 +732,6 @@ test "talon kit" {
     const w_slot = findWoundSlot(h, foe).?;
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[w_slot]);
 
-    // 2. Q Noxian Diplomacy (ranged leap) adds 3rd Wound stack, then basic attack pops physical bleed!
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);
     try std.testing.expectEqual(@as(u8, 3), c.dynConst(h).u[findWoundSlot(h, foe).?]);
@@ -749,7 +740,6 @@ test "talon kit" {
     c.runSim(g, 2.2);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_pop - 150.0);
 
-    // 3. Q point-blank melee crit (1.5x)
     h.cd[0] = 0;
     h.mp = 400;
     g.teleport(p, spot);
@@ -760,7 +750,6 @@ test "talon kit" {
     c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_melee_q - 100.0);
 
-    // 4. R Shadow Assault: invisibility + MS + R2 convergence on recast
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     g.tick();
@@ -771,7 +760,6 @@ test "talon kit" {
     try std.testing.expectEqual(comp.Stealth.none, g.w.get(p, .unit).?.stealth);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r2);
 
-    // 5. E Assassin's Path: find a real map wall, vault across it, verify terrain cooldown blocks immediate re-vault
     var found_from: ?Vec2 = null;
     var found_cur: ?Vec2 = null;
     var y: f32 = 4000;
@@ -799,7 +787,6 @@ test "talon kit" {
         saw_wall_contour = true;
     };
     try std.testing.expect(saw_wall_contour);
-    // Immediate re-vault back across the same wall area is blocked by per-area terrain cooldown
     const after_vault = c.posOf(g, p);
     h.cd[2] = 0;
     g.command(p, .{ .cast = .{ .slot = 2, .at = found_from.? } });

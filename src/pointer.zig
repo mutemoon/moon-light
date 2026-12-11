@@ -1,43 +1,34 @@
-//! The game's own pointer. The system cursor is hidden over the window and this is drawn last in the UI layer,
-//! carved from the same wood as the panels (shaders/ui.frag mode 9). Pure logic here; no GLFW.
 const std = @import("std");
 const ui_mod = @import("ui.zig");
 const game = @import("sim/game.zig");
 const math = @import("math");
 const Vec2 = math.Vec2;
 
-/// Shader kinds; the numbers are read by ui.frag as uv.x.
 pub const Kind = enum(u8) {
     arrow = 0,
-    click = 1, // a clickable UI button
-    enemy = 2, // an enemy unit or tower under the pointer
-    ally = 3, // a friendly unit under the pointer
-    attack_move = 4, // attack-move mode (A): crosshair
-    edge = 5, // the pointer is on a window edge that scrolls the camera
-    ripple = 6, // landing ring after a ground move
+    click = 1,
+    enemy = 2,
+    ally = 3,
+    attack_move = 4,
+    edge = 5,
+    ripple = 6,
 };
 
-/// Cell in virtual pixels that the shader's 32-unit drawing spans. Every kind is drawn inside it.
 pub const cell: f32 = 32;
-/// Drawn size as a share of `cell`: 1.15 puts the arrow at about 22 virtual px tall.
 pub const draw_size: f32 = 1.15;
-/// Scale while a button is held: the pointer shrinks a little, then springs back on release.
 pub const press_scale: f32 = 0.86;
-/// How long a ground-move ripple lasts, in seconds.
 pub const ripple_life: f32 = 0.35;
 
-/// What is under the pointer this frame. Filled in by the match loop.
 pub const Hover = struct {
-    over_ui: bool = false, // any panel
-    over_ui_button: bool = false, // a clickable button
+    over_ui: bool = false,
+    over_ui_button: bool = false,
     enemy: bool = false,
     ally: bool = false,
     attack_mode: bool = false,
-    edge_x: i8 = 0, // -1 left edge, +1 right edge, 0 none (only meaningful off the UI)
-    edge_y: i8 = 0, // -1 top edge, +1 bottom edge
+    edge_x: i8 = 0,
+    edge_y: i8 = 0,
 };
 
-/// Picks the kind to show. Order: UI first, then attack mode, edge scrolling, units.
 pub fn choose(h: Hover) Kind {
     if (h.over_ui) return if (h.over_ui_button) .click else .arrow;
     if (h.attack_mode) return .attack_move;
@@ -47,12 +38,10 @@ pub fn choose(h: Hover) Kind {
     return .arrow;
 }
 
-/// Rotation for the edge chevron: its tip points along the scroll direction, 0 = up.
 pub fn edgeAngle(dx: i8, dy: i8) f32 {
     return std.math.atan2(@as(f32, @floatFromInt(dx)), @as(f32, @floatFromInt(-dy)));
 }
 
-/// Edge flags for a pointer at (x, y) on a `w` x `h` virtual canvas, `zone` pixels wide.
 pub fn edgeAt(x: f32, y: f32, w: f32, h: f32, zone: f32) struct { x: i8, y: i8 } {
     return .{
         .x = if (x <= zone) -1 else if (x >= w - zone) 1 else 0,
@@ -60,14 +49,12 @@ pub fn edgeAt(x: f32, y: f32, w: f32, h: f32, zone: f32) struct { x: i8, y: i8 }
     };
 }
 
-/// Per-frame pointer state: the eased press scale and the most recent ground-move ripple.
 pub const State = struct {
     scale: f32 = 1,
     ripple_x: f32 = 0,
     ripple_y: f32 = 0,
-    ripple_age: f32 = ripple_life, // >= ripple_life means no ripple is showing
+    ripple_age: f32 = ripple_life,
 
-    /// Eases toward the press scale. A quick exponential, so it reads as a tap and never lags a click.
     pub fn update(s: *State, dt: f32, held: bool) void {
         const target: f32 = if (held) press_scale else 1;
         s.scale += (target - s.scale) * (1 - @exp(-dt * 30));
@@ -81,7 +68,6 @@ pub const State = struct {
     }
 };
 
-/// Draws only the ground-move ripple (used when the OS hardware cursor renders the pointer itself).
 pub fn drawRipple(u: *ui_mod.Ui, s: *const State) void {
     if (s.ripple_age < ripple_life) {
         const t = s.ripple_age / ripple_life;
@@ -89,10 +75,8 @@ pub fn drawRipple(u: *ui_mod.Ui, s: *const State) void {
     }
 }
 
-/// Draws the pointer at (x, y), the hotspot, in virtual pixels. Ripple first, so the pointer sits on top.
 pub fn draw(u: *ui_mod.Ui, s: *const State, kind: Kind, x: f32, y: f32, angle: f32) void {
     drawRipple(u, s);
-    // Arrows hang their tip on the hotspot and take the press scale; crosshair and chevron are centred and do not.
     const arrow = kind == .arrow or kind == .click or kind == .enemy or kind == .ally;
     drawCell(u, x, y, kind, angle, if (arrow) s.scale else 1, !arrow);
 }
@@ -120,8 +104,8 @@ test "a button wins over everything, attack mode over the world, edges over unit
     try e(Kind.enemy, choose(.{ .enemy = true }));
     try e(Kind.ally, choose(.{ .ally = true }));
     try e(Kind.arrow, choose(.{}));
-    try t(edgeAngle(1, 0) > 1.5 and edgeAngle(1, 0) < 1.7); // right points right
-    try t(@abs(edgeAngle(0, -1)) < 0.001); // top points up
+    try t(edgeAngle(1, 0) > 1.5 and edgeAngle(1, 0) < 1.7);
+    try t(@abs(edgeAngle(0, -1)) < 0.001);
 }
 
 test "edge zones: the corners give both axes, the middle gives none" {
@@ -149,8 +133,6 @@ test "press scale eases in and out, and a splash plays once" {
     try std.testing.expectEqual(ripple_life, s.ripple_age);
 }
 
-/// A friendly unit under the pointer, with the same reach as the enemy hover in app.zig.
-/// `side` is the viewing side and `sign` its turn sign (units stand toward the camera).
 pub fn friendAt(g: *game.Game, p: Vec2, side: u8, sign: f32) bool {
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |row| {

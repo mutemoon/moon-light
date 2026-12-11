@@ -1,4 +1,3 @@
-//! 阿狸 — 九尾妖狐（爆发法师）：灵魂掠夺续航、双段欺诈宝珠、狐火寻敌、魅惑增伤、灵魄三段突进。
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -171,7 +170,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Emit crisp linear skillshot telegraph during Q/E cast windup.
     if (h.cast.slot == 0 or h.cast.slot == 2) {
         if (d.u[3] == 0 and h.cast.t > 0) {
             d.u[3] = 1;
@@ -193,7 +191,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[3] = 0;
     }
 
-    // Q turnaround + W delayed homing lock-on (so fox-fires visibly orbit before streaking out).
     const q_name = def.abilities[0].name;
     const w_name = def.abilities[1].name;
     const my_pos = c.posOf(g, e);
@@ -221,7 +218,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W staggered Fox-Fire launches so orbs visibly orbit before streaking out.
     if (d.u[1] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
@@ -248,7 +244,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R spirit bolts fire at dash landing (or immediately if dash was zero-length).
     if (d.u[4] != 0) {
         const m = g.w.get(e, .mover);
         if (m == null or m.?.dash_t <= 0) {
@@ -325,7 +320,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             b.add(.{ .kind = .ms, .value = q_ms_boost, .time = q_ms_dur, .dur = q_ms_dur });
         },
         1 => {
-            // Flush any lingering staggered flames before refreshing W.
             while (d.u[1] > 0) : (d.u[1] -= 1) {
                 const idx: usize = 3 - d.u[1];
                 const angle = @as(f32, @floatFromInt(idx)) * (2.0 * c.std.math.pi / 3.0);
@@ -346,7 +340,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 });
             }
             b.add(.{ .kind = .ms, .value = w_ms_boost, .time = w_ms_dur, .dur = w_ms_dur });
-            // Prioritise charmed target for primary flame; stagger remaining flames in orbit.
             const charmed = findCharmedEnemy(g, e, u.team, pos, a.range);
             if (!charmed.isNone()) {
                 const start = pos.add(Vec2.fromAngle(0).mul(w_orbit_radius));
@@ -403,10 +396,8 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!flags.ability or flags.proc or tu.kind.structure() or dealt <= 0) return;
     const d = c.dyn(h);
 
-    // Essence Theft stack gain on ability hit; full 9 stacks heal immediately.
     gainEssenceStack(g, src, h, 1);
 
-    // Apply Charm rank-scaled duration & damage-amp mark when Charm strikes.
     if (g.w.get(dst, .buffs)) |db| {
         for (&db.list) |*x| {
             if (x.kind == .charm and x.src.eql(src) and !d.ent[0].eql(dst)) {
@@ -420,7 +411,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Bonus 20% magic damage against the charmed/marked target.
     if (d.f[2] > 0 and d.ent[0].eql(dst)) {
         g.hit(.{
             .src = src,
@@ -628,25 +618,21 @@ test "ahri P Q W E R exercise" {
 
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
-    // E: Charm
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
     c.runSim(g, 0.7);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.charm));
 
-    // Q: Orb of Deception (boomerang out magic + turnaround + return true damage + MS buff)
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 1.8);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp1);
 
-    // W: Fox-Fire (staggered homing bolts + MS burst)
     const foe_hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
     c.runSim(g, 0.8);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp2);
 
-    // R: Spirit Rush + dash-landing bolts + recast + takedown extra charge
     const foe_hp3 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.7);
@@ -658,7 +644,6 @@ test "ahri P Q W E R exercise" {
     c.runSim(g, 0.6);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r1);
 
-    // P: Essence Theft healing via stacks and hero takedown
     const my_hp = g.w.get(p, .health).?;
     my_hp.hp = my_hp.max * 0.5;
     c.dyn(h).perm_u = 8;

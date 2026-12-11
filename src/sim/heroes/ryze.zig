@@ -1,4 +1,3 @@
-//! Ryze (瑞兹) — The Rune Mage: bonus-AP mana scaling, Q cooldown resets & Flux bounces, 2-Rune haste, W slow/root, E Flux spread, and R Realm Warp.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -333,7 +332,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             return;
         }
     }
-    // This hit came from Q Overload bolt.
     if (!hasFlux(g, src, dst)) return;
     const mult = overloadMult(h);
     const q_dmg = d.f[0];
@@ -342,7 +340,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         g.hit(.{ .src = src, .dst = dst, .amount = q_dmg * mult, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
     }
 
-    // Bounce onto all connected Spell Fluxed enemies.
     var queue: [32]Vec2 = undefined;
     var head: usize = 0;
     var tail: usize = 0;
@@ -555,7 +552,6 @@ test "ryze W+E reset Q, grant 2-rune haste, and E+W roots" {
     c.runSim(g, 0.3);
     try std.testing.expect(h.cd[0] > 0);
 
-    // E applies Flux (slot 2 field) and resets Q CD + grants 1 Rune stack.
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expectEqual(@as(f32, 0), h.cd[0]);
@@ -567,7 +563,6 @@ test "ryze W+E reset Q, grant 2-rune haste, and E+W roots" {
     };
     try std.testing.expect(saw_flux_slot);
 
-    // W on Fluxed enemy roots for 1.5s, spawns prison field (slot 1), and grants 2nd Rune stack.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.40);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
@@ -578,7 +573,6 @@ test "ryze W+E reset Q, grant 2-rune haste, and E+W roots" {
     };
     try std.testing.expect(saw_prison_slot);
 
-    // Q consumes 2 Rune stacks for MS burst.
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(p, .stats).?.ms > base_ms * 1.2);

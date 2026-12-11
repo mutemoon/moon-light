@@ -6,17 +6,17 @@ layout(location = 2) in vec3 in_shade_n;
 layout(location = 3) in vec3 in_smooth_n;
 layout(location = 4) in vec2 in_uv;
 layout(location = 5) in vec2 in_quad_uv;
-layout(location = 6) in vec4 in_color; // rgb = albedo, a = cavity AO
-layout(location = 7) in vec4 in_meta;  // x = region, y = outline_w, z = spec, w = blush/extra
+layout(location = 6) in vec4 in_color;
+layout(location = 7) in vec4 in_meta;
 
 layout(std140, binding = 0) uniform UBO {
     mat4 view_proj;
-    vec4 eye_pos;     // xyz = camera, w = view_mode
-    vec4 light_dir;   // xyz = toward sun (norm), w = yaw
-    vec4 head_fwd;    // xyz = head forward, w = outline_scale
-    vec4 head_right;  // xyz = head right (+x), w = screen_h
-    vec4 head_up;     // xyz = head up (+y), w = reserved
-    vec4 params;      // x = rim_str, y = sss_str, z = over_hair_alpha, w = reserved
+    vec4 eye_pos;
+    vec4 light_dir;
+    vec4 head_fwd;
+    vec4 head_right;
+    vec4 head_up;
+    vec4 params;
 } ubo;
 
 layout(location = 0) out vec3 v_pos;

@@ -1,5 +1,3 @@
-//! The client's side of the control plane: requests on one thread, live messages on another, and a plain copy of the
-//! lobby for the UI to draw. Shapes come from net/api.zig.
 const std = @import("std");
 const api = @import("net/api.zig");
 const types = @import("sim/types.zig");
@@ -7,7 +5,6 @@ const types = @import("sim/types.zig");
 pub const seats = 2 * types.team_size;
 pub const max_friends = 300;
 
-/// Bounded text that can live in copied state.
 pub fn Text(comptime n: usize) type {
     return struct {
         buf: [n]u8 = undefined,
@@ -20,7 +17,6 @@ pub fn Text(comptime n: usize) type {
         }
         pub fn set(t: *Self, s: []const u8) void {
             var k = @min(s.len, n);
-            // Never cut a character in half.
             while (k > 0 and k < s.len and s[k] & 0xC0 == 0x80) k -= 1;
             @memcpy(t.buf[0..k], s[0..k]);
             t.len = @intCast(k);
@@ -44,11 +40,11 @@ pub const Player = struct { id: Id, name: Name, team: u8, kills: u16, deaths: u1
 pub const Result = struct { match: Id, ranked: bool, finished: bool, winner: ?u8, players: [seats]Player, n: usize };
 
 pub const Lobby = struct {
-    ready: bool = false, // hello has arrived
+    ready: bool = false,
     id: Id = .{},
     name: Name = .{},
     verified: bool = false,
-    rank: api.Rank = .{ .tier = .clay, .division = 4, .points = 0, .wins = 0, .losses = 0, .placements_left = 5 },
+    rank: api.Rank = .{ .tier = .iron, .division = 4, .points = 0, .wins = 0, .losses = 0, .placements_left = 5 },
     friends: [max_friends]Friend = undefined,
     friends_n: usize = 0,
     room: ?Room = null,
@@ -121,7 +117,6 @@ pub const Lobby = struct {
                 l.invite = .{};
             },
             .match_over => |m| {
-                // One we walked out of is no longer our business.
                 if (!l.match.is(m.id.v)) return;
                 l.match = .{};
                 l.invite = .{};
@@ -137,7 +132,6 @@ pub const Lobby = struct {
     }
 };
 
-/// {"type": tag, "data": payload}, as the website's types say it.
 pub fn parsePush(arena: std.mem.Allocator, bytes: []const u8) !api.Push {
     const Envelope = struct { type: std.meta.Tag(api.Push), data: std.json.Value };
     const e = try std.json.parseFromSliceLeaky(Envelope, arena, bytes, .{ .ignore_unknown_fields = true });
@@ -149,7 +143,6 @@ pub fn parsePush(arena: std.mem.Allocator, bytes: []const u8) !api.Push {
 pub const Failure = enum { offline, refused, bad_request, unauthorized, forbidden, not_found, conflict, rate_limited, version_mismatch, unavailable };
 pub const State = enum { signed_out, connecting, live, lost };
 
-/// The route table without its types, so that it can be indexed while running.
 const Plain = struct { name: []const u8, method: api.Method, path: []const u8 };
 const plain = blk: {
     var out: [api.routes.len]Plain = undefined;
@@ -179,7 +172,6 @@ pub const Online = struct {
     token: Text(64) = .{},
     jobs: [jobs_max]Job = undefined,
     jobs_n: usize = 0,
-    /// The live connection, so that signing out can cut it.
     stream: ?std.Io.net.Stream = null,
     epoch: u32 = 0,
     threads: [2]?std.Thread = .{ null, null },
@@ -239,11 +231,9 @@ pub const Online = struct {
         inline for (api.routes, 0..) |r, i| if (comptime std.mem.eql(u8, r.name, name)) return i;
         @compileError("no route " ++ name);
     }
-    /// Queue a request; the outcome shows up in `view`.
     pub fn send(o: *Online, comptime name: []const u8, req: api.routes[routeIndex(name)].req) void {
         o.queue(name, req, false);
     }
-    /// Background refresh: never blocks a button, and its failure is nobody's news.
     pub fn poll(o: *Online, comptime name: []const u8, req: api.routes[routeIndex(name)].req) void {
         o.queue(name, req, true);
     }
@@ -265,8 +255,6 @@ pub const Online = struct {
         o.busy += 1;
         o.failure = null;
     }
-
-    // ------------------------------------------------------------- requests
 
     fn work(o: *Online) void {
         var http: std.http.Client = .{ .allocator = o.gpa, .io = o.io };
@@ -375,8 +363,6 @@ pub const Online = struct {
         dir.writeFile(o.io, .{ .sub_path = token_file, .data = o.token.str(), .flags = .{ .permissions = only_me } }) catch {};
     }
 
-    // ---------------------------------------------------------------- live
-
     fn listen(o: *Online) void {
         var wait: u32 = 0;
         while (!o.stop.load(.acquire)) {
@@ -393,7 +379,6 @@ pub const Online = struct {
             o.lock();
             o.stream = null;
             if (o.epoch == epoch) {
-                // A refused token is gone for good; anything else may come back.
                 if (end) |_| {
                     o.state = .lost;
                 } else |e| {
@@ -471,7 +456,6 @@ pub const Online = struct {
     fn receive(o: *Online, text: []const u8, epoch: u32) !void {
         var arena: std.heap.ArenaAllocator = .init(o.gpa);
         defer arena.deinit();
-        // A newer server may say things this build does not know.
         const push = parsePush(arena.allocator(), text) catch return;
         o.lock();
         defer o.unlock();
@@ -480,7 +464,6 @@ pub const Online = struct {
         o.state = .live;
     }
 
-    /// Proxies drop quiet connections; a ping every twenty seconds keeps ours.
     fn keepAlive(o: *Online, conn: *std.http.Client.Connection, epoch: u32) void {
         var tick: u32 = 0;
         while (true) : (tick += 1) {
@@ -491,14 +474,12 @@ pub const Online = struct {
             o.unlock();
             if (over) return;
             if (tick % 200 != 199) continue;
-            // Client frames are masked; an empty one needs no mask bytes applied.
             conn.writer().writeAll(&.{ 0x89, 0x80, 1, 2, 3, 4 }) catch return;
             conn.flush() catch return;
         }
     }
 };
 
-/// The website, in the player's own browser. `base` comes from the build or the command line, never from the network.
 pub fn openSite(io: std.Io, base: []const u8) void {
     const argv: []const []const u8 = switch (@import("builtin").os.tag) {
         .windows => &.{ "rundll32.exe", "url.dll,FileProtocolHandler", base },
@@ -511,7 +492,7 @@ pub fn openSite(io: std.Io, base: []const u8) void {
 const Frame = struct { fin: bool, op: u4, len: usize };
 fn readFrame(r: *std.Io.Reader) !Frame {
     const head = (try r.takeArray(2)).*;
-    if (head[0] & 0x70 != 0 or head[1] & 0x80 != 0) return error.BadFrame; // no extensions, servers do not mask
+    if (head[0] & 0x70 != 0 or head[1] & 0x80 != 0) return error.BadFrame;
     const short = head[1] & 0x7f;
     const len: u64 = switch (short) {
         126 => try r.takeInt(u16, .big),
@@ -531,9 +512,9 @@ test "lobby: pushes land where they belong" {
     const id = "01890a5d-ac96-774b-bcce-b302099a8057";
     l.apply(try parsePush(a, "{\"type\":\"queue_left\",\"data\":{}}"));
     try std.testing.expect(!l.ready);
-    l.apply(try parsePush(a, "{\"type\":\"hello\",\"data\":{\"account\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"email_verified\":true,\"created_at\":1},\"rank\":{\"tier\":\"glaze\",\"division\":4,\"points\":1500,\"wins\":0,\"losses\":0,\"placements_left\":5},\"friends\":[{\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"釉\",\"presence\":\"online\",\"rank\":null},\"state\":\"accepted\",\"since\":1}],\"room\":null,\"queue\":null,\"match\":null}}"));
-    try std.testing.expect(l.ready and l.friends_n == 1 and l.name.is("磐") and l.rank.tier == .glaze);
-    l.apply(try parsePush(a, "{\"type\":\"room\",\"data\":{\"code\":\"ABCDEF\",\"name\":\"窑\",\"host\":\"" ++ id ++ "\",\"locked\":true,\"hidden\":false,\"seats\":[{\"team\":1,\"slot\":3,\"kind\":\"human\",\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"presence\":\"in_room\",\"rank\":null},\"hero\":\"warden\",\"ready\":true}]}}"));
+    l.apply(try parsePush(a, "{\"type\":\"hello\",\"data\":{\"account\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"email_verified\":true,\"created_at\":1},\"rank\":{\"tier\":\"gold\",\"division\":4,\"points\":1500,\"wins\":0,\"losses\":0,\"placements_left\":5},\"friends\":[{\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"隙\",\"presence\":\"online\",\"rank\":null},\"state\":\"accepted\",\"since\":1}],\"room\":null,\"queue\":null,\"match\":null}}"));
+    try std.testing.expect(l.ready and l.friends_n == 1 and l.name.is("磐") and l.rank.tier == .gold);
+    l.apply(try parsePush(a, "{\"type\":\"room\",\"data\":{\"code\":\"ABCDEF\",\"name\":\"月站\",\"host\":\"" ++ id ++ "\",\"locked\":true,\"hidden\":false,\"seats\":[{\"team\":1,\"slot\":3,\"kind\":\"human\",\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"presence\":\"in_room\",\"rank\":null},\"hero\":\"warden\",\"ready\":true}]}}"));
     try std.testing.expect(l.room.?.seat[8].ready and l.room.?.seat[8].name.is("磐"));
     l.apply(try parsePush(a, "{\"type\":\"room_left\",\"data\":\"ZZZZZZ\"}"));
     try std.testing.expect(l.room != null);

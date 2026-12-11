@@ -1,4 +1,3 @@
-//! In-game and front-menu player feedback modal: submits to the control plane or appends locally to feedback_log.txt.
 const std = @import("std");
 const ui = @import("ui.zig");
 const style = @import("style.zig");
@@ -80,7 +79,6 @@ pub const Panel = struct {
         return p.note[0..p.note_len];
     }
 
-    /// Appends UTF-8 typing/paste input into the focused buffer while filtering invalid control chars.
     pub fn applyTyping(p: *Panel, t: *const lobby_mod.Typing) void {
         if (t.tab) p.focus = if (p.focus == .message) .contact else .message;
         const allow_nl = p.focus == .message;
@@ -157,7 +155,6 @@ pub const Panel = struct {
             return;
         }
 
-        // Category pills
         for (categories, 0..) |cat, i| {
             const cr: Rect = .{ .x = r.x + 22 + @as(f32, @floatFromInt(i)) * 126, .y = r.y + 54, .w = 118, .h = 28 };
             const sel = p.category == cat.kind;
@@ -166,7 +163,6 @@ pub const Panel = struct {
             if (u.button(cr)) p.category = cat.kind;
         }
 
-        // Multiline message input
         const msg_r: Rect = .{ .x = r.x + 22, .y = r.y + 92, .w = r.w - 44, .h = 160 };
         const msg_focused = p.focus == .message;
         u.round(msg_r, 3, rgba(style.ui.slot, 0.95), if (msg_focused) leaf else rim_lo, 1.1);
@@ -174,7 +170,6 @@ pub const Panel = struct {
         drawMultiline(u, msg_r, p.msg.str(), msg_focused, p.blink);
         u.print(msg_r.x + msg_r.w - 10, msg_r.y + msg_r.h - 13, 11, .right, dim, "{d}/{d}", .{ p.msg.len, max_msg_bytes });
 
-        // Contact input (optional)
         const ct_r: Rect = .{ .x = r.x + 22, .y = r.y + 264, .w = r.w - 44, .h = 34 };
         const ct_focused = p.focus == .contact;
         u.round(ct_r, 3, rgba(style.ui.slot, 0.95), if (ct_focused) leaf else rim_lo, 1.1);
@@ -311,7 +306,6 @@ pub fn appendLocal(io: std.Io, cat: api.FeedbackCategory, ctx_str: []const u8, c
     var out_buf: [66 * 1024]u8 = undefined;
     var w = std.Io.Writer.fixed(&out_buf);
     if (prev.len > 0) {
-        // Keep the newest entries if the log approaches the buffer cap.
         const keep = if (prev.len > 60 * 1024) prev[prev.len - 48 * 1024 ..] else prev;
         w.writeAll(keep) catch return false;
     }

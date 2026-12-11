@@ -1,6 +1,3 @@
-//! Pure Core-Layer C-ABI BVH Acceleration Table (`core/bvh_host.zig`).
-//! Lives in `core/` so `anatomy/bvh.zig` and `anatomy/anchors.zig` remain 100% unidirectional (`anatomy -> core`)
-//! while letting Debug micro-DLL part plugins execute ALL BVH builds & queries inside ReleaseFast `studio-runner.exe`!
 const math = @import("ui_kit").math;
 const qm = @import("quadmesh.zig");
 const Vec3 = math.Vec3;

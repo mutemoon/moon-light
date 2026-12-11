@@ -1,4 +1,3 @@
-//! Server and clients in one process on a lossy virtual network and a virtual clock. Deterministic per seed.
 const std = @import("std");
 const rep = @import("rep.zig");
 const wire = @import("wire.zig");
@@ -18,13 +17,13 @@ pub const Report = struct {
     skips: u64 = 0,
     full: u64 = 0,
     max_snapshot: u32 = 0,
-    down_kbps_per_client: f32 = 0, // kilobytes per second
+    down_kbps_per_client: f32 = 0,
     up_kbps_per_client: f32 = 0,
     commands: u64 = 0,
     reconnects: u32 = 0,
     rtt_ms: f32 = 0,
     dropped_events: u64 = 0,
-    predict_error: f32 = 0, // units, mean while predicting
+    predict_error: f32 = 0,
     predict_snaps: u32 = 0,
     digest: u64 = 0,
 };
@@ -95,7 +94,6 @@ pub fn run(gpa: std.mem.Allocator, p: Profile) !Report {
     while (step < steps) : (step += 1) {
         net.now = @as(f64, @floatFromInt(step)) * game.dt;
         net.cut = p.outage and step > steps / 3 and step < steps / 3 + 30 * 15;
-        // Deliver what is due, in arrival order.
         while (true) {
             var best: ?usize = null;
             for (net.q.items, 0..) |k, i| {
@@ -131,7 +129,6 @@ pub fn run(gpa: std.mem.Allocator, p: Profile) !Report {
             res.ok = false;
             res.reason = "client rejected a packet";
         }
-        // Everyone must end up near live.
         if (h.tick - c.shown > 30) {
             res.ok = false;
             res.reason = "client fell behind";
@@ -157,7 +154,6 @@ pub fn run(gpa: std.mem.Allocator, p: Profile) !Report {
     return res;
 }
 
-/// Mostly sensible orders, so heroes meet and fight.
 fn humanish(rng: std.Random, m: rep.Mirror) game.Command {
     const g = m.g;
     const me = g.w.get(g.player, .pos).?.p;
@@ -172,7 +168,6 @@ fn humanish(rng: std.Random, m: rep.Mirror) game.Command {
     };
 }
 
-/// Decoded frames must equal what the server captured, minus what the seat may not see.
 fn audit(h: *host_mod.Host, c: *client_mod.Client, res: *Report, hash: *std.hash.Wyhash) ?[]const u8 {
     const t = c.newest;
     if (t == 0 or h.tick - t >= rep.ring or c.match != h.match) return null;

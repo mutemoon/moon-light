@@ -1,4 +1,3 @@
-//! Shared Vulkan VFX pipelines (decal, ribbon, particle, overlay particle) and draw calls used by the main renderer and look-vfx.
 const std = @import("std");
 const c = @import("c");
 const scene = @import("scene.zig");
@@ -79,7 +78,6 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format
     };
 }
 
-/// Packs depth-tested particles followed by overlay particles into one vertex buffer.
 pub fn uploadParticles(dst: [*]u8, s: *const scene.Scene) ParticleCounts {
     const np = @min(s.particles.items.len, max_particles);
     const base_bytes = std.mem.sliceAsBytes(s.particles.items[0..np]);

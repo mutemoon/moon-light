@@ -1,9 +1,7 @@
-//! Dynamic hero registry populated across waves; core 11 remain in data_heroes.zig + kits.zig.
 const std = @import("std");
 pub const Entry = struct { id: []const u8, mod: type };
 
 pub const entries = [_]type{
-    // Wave 1
     @import("ahri.zig"),
     @import("yasuo.zig"),
     @import("mel.zig"),
@@ -20,7 +18,6 @@ pub const entries = [_]type{
     @import("gangplank.zig"),
     @import("braum.zig"),
     @import("samira.zig"),
-    // Wave 2
     @import("ashe.zig"),
     @import("caitlyn.zig"),
     @import("corki.zig"),
@@ -38,7 +35,6 @@ pub const entries = [_]type{
     @import("sivir.zig"),
     @import("smolder.zig"),
     @import("tristana.zig"),
-    // Wave 3
     @import("twitch.zig"),
     @import("varus.zig"),
     @import("vayne.zig"),
@@ -56,7 +52,6 @@ pub const entries = [_]type{
     @import("naafiri.zig"),
     @import("pyke.zig"),
     @import("qiyana.zig"),
-    // Wave 4
     @import("rengar.zig"),
     @import("shaco.zig"),
     @import("talon.zig"),
@@ -74,7 +69,6 @@ pub const entries = [_]type{
     @import("neeko.zig"),
     @import("ryze.zig"),
     @import("syndra.zig"),
-    // Wave 5
     @import("taliyah.zig"),
     @import("teemo.zig"),
     @import("twisted_fate.zig"),
@@ -92,7 +86,6 @@ pub const entries = [_]type{
     @import("fiddlesticks.zig"),
     @import("ivern.zig"),
     @import("bard.zig"),
-    // Wave 6
     @import("alistar.zig"),
     @import("blitzcrank.zig"),
     @import("janna.zig"),
@@ -110,7 +103,6 @@ pub const entries = [_]type{
     @import("seraphine.zig"),
     @import("sona.zig"),
     @import("soraka.zig"),
-    // Wave 7
     @import("tahm_kench.zig"),
     @import("taric.zig"),
     @import("thresh.zig"),

@@ -1,4 +1,3 @@
-//! Senna (The Redeemer): Absolution Mist scaling, Piercing Darkness Q, Last Embrace W, Curse of the Black Mist E, Dawning Shadow R.
 const c = @import("common.zig");
 const std = c.std;
 const Game = c.Game;
@@ -302,7 +301,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     _ = dealt;
     if (tu.kind.structure()) return;
 
-    // Passive: 2 hits on enemy hero extracts Mist
     if (tu.alive and tu.kind == .hero and (flags.basic or flags.ability)) {
         if (g.w.get(dst, .hero)) |dh| {
             const slot: usize = @min(@as(usize, dh.slot), 4);
@@ -319,7 +317,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // W Last Embrace: latch on projectile hit and detonate AoE root after delay (or immediately if target died)
     if (flags.ability and h.kit.dyn.u[0] == 1) {
         if (c.posOf(g, dst).dist(h.kit.dyn.pt[0]) <= 220.0) {
             h.kit.dyn.u[0] = 0;

@@ -518,7 +518,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const team = c.teamOf(g, e);
     const p = c.posOf(g, e);
 
-    // Emit windup telegraphs once per cast.
     if (h.cast.slot < 4) {
         const mark_val: u8 = h.cast.slot + 1;
         if (c.dyn(h).u[5] != mark_val) {
@@ -555,12 +554,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         c.dyn(h).u[5] = 0;
     }
 
-    // Sync passive empower state with buff expiration.
     if (g.w.get(e, .buffs)) |b| {
         if (!b.has(.empower)) c.dyn(h).u[0] = 0;
     }
 
-    // Q1 hover & recast state maintenance.
     if (c.dyn(h).u[1] == 1) {
         if (findActiveQProj(g, e, h)) |qp| {
             h.cd[0] = 0;
@@ -583,7 +580,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W staggered orbital star launches (3 orbiting orbs firing 1-by-1).
     if (c.dyn(h).u[4] > 0) {
         c.dyn(h).f[1] -= c.dt;
         if (c.dyn(h).f[1] <= 0) {
@@ -608,7 +604,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Drowsy slow -> delayed Sleep (.stun) + Fragile.
     var eq = g.w.query(&.{ .unit, .pos, .buffs });
     while (eq.next()) |er| {
         const eu = er.get(.unit);
@@ -638,7 +633,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick active Drowsy -> Sleep transitions.
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e) and f.tag == tag_e_drowsy) {
             if (g.aliveUnit(f.target) == null) {
@@ -663,7 +657,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E projectile tracking: drop bubble trap on miss.
     if (findMarker(g, e, tag_e_origin)) |em| {
         if (findActiveEProj(g, e, h)) |ep| {
             em.p2 = ep.pos.p;
@@ -679,7 +672,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Fragile shield reduction when hit by any damage source (including allies).
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e) and f.tag == tag_e_fragile) {
             if (g.w.get(f.target, .health)) |thp| {
@@ -693,7 +685,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R return timer check.
     if (c.dyn(h).u[2] == 1) {
         if (findMarker(g, e, tag_r_origin)) |rm| {
             if (rm.left <= 0.15) {
@@ -707,7 +698,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Spell Thief: drop spell shards when nearby enemy heroes blink or cast.
     if (c.dyn(h).u[3] > 0) c.dyn(h).u[3] -= 1;
     if (c.dyn(h).u[3] == 0 and countShards(g, e) < 2) {
         for (g.heroes[1 - team]) |fe| {
@@ -768,7 +758,6 @@ test "zoe q redirects on second cast and hits enemy" {
     g.tick();
 
     const hp_before = g.w.get(foe, .health).?.hp;
-    // Cast Q1 backward first, then redirect toward foe.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6000, .y = 7000 } } });
     c.runSim(g, 0.35);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[1]);
@@ -800,7 +789,6 @@ test "zoe e applies drowsy slow then sleeps based on distance and fragile reduce
     const shield_before = g.w.get(foe, .health).?.shield;
     try std.testing.expect(shield_before > 0);
 
-    // Hit the fragile enemy with Q1 to trigger shield reduction.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6950, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(foe, .health).?.shield < shield_before * 0.6);

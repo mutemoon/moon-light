@@ -1,4 +1,3 @@
-//! Zed (劫) — The Master of Shadows: energy assassin with shadow clones, swaps, and Death Mark.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -22,29 +21,6 @@ const r_shadow_ttl: f32 = 6.0;
 const passive_cd: f32 = 10.0;
 const q_window_dur: f32 = 0.8;
 const death_mark_tag: f32 = 814.0;
-
-// dyn layout:
-// f[0..4] : Passive Contempt for the Weak per-enemy-hero cooldown (slot 0..4)
-// f[5]    : Q overlap-detection window timer
-// f[6]    : R untargetable dash timer (0.6s)
-// f[7]    : R Death Mark active timer (3.0s)
-// f[8]    : R Death Mark accumulated damage
-// f[9]    : Non-hero Passive cooldown timer
-// f[10]   : W Living Shadow missile travel timer
-// f[11]   : R Death Mark pre-pop lock flash emitted flag (0/1)
-// u[0]    : W2 swap used flag (0 = available while W shadow alive, 1 = used)
-// u[1]    : R2 swap used flag (0 = available while R shadow alive, 1 = used)
-// u[2]    : E cast overlap-refunded flag
-// u[3]    : Q hero-hit bitmask for current cast (bits 0..4)
-// u[4]    : Q overlap-refunded flag for current cast
-// u[5]    : Set to 1 on the tick E resolves so damageSystem skips E hits during Q overlap tracking
-// u[6]    : Q windup telegraph emitted flag
-// u[7]    : W Living Shadow missile in-flight flag
-// ent[0]  : W Living Shadow clone entity
-// ent[1]  : R Death Mark Shadow clone entity
-// ent[2]  : R Death Mark target entity
-// ent[3]  : Q non-hero first-hit entity
-// pt[0]   : W Living Shadow landing destination
 
 pub const def: data.HeroDef = .{
     .name = "劫",
@@ -298,7 +274,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[9] > 0) d.f[9] = @max(0.0, d.f[9] - c.dt);
     if (d.f[5] > 0) d.f[5] = @max(0.0, d.f[5] - c.dt);
 
-    // Emit linear telegraph during Q windup from Zed and active shadows.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if (d.u[6] == 0) {
             d.u[6] = 1;
@@ -336,7 +311,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[6] = 0;
     }
 
-    // W Living Shadow missile arrival -> spawn clone at destination.
     if (d.u[7] != 0) {
         d.f[10] -= c.dt;
         if (d.f[10] <= 0) {
@@ -351,7 +325,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Keep shadows stationary and clear any follower orders spawned by summon.system.
     for ([2]*Entity{ &d.ent[0], &d.ent[1] }) |sh_ptr| {
         const sh = sh_ptr.*;
         if (sh.isNone()) continue;
@@ -363,7 +336,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.w.get(sh, .mover)) |mov| c.movement.stop(mov);
     }
 
-    // R untargetable dash phase -> land behind target and start 3s Death Mark.
     if (d.f[6] > 0) {
         d.f[6] -= c.dt;
         if (d.f[6] <= 0) {
@@ -396,7 +368,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Death Mark countdown and detonation.
     if (d.f[7] > 0) {
         const tgt = d.ent[2];
         if (tgt.isNone() or g.aliveUnit(tgt) == null) {
@@ -431,12 +402,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     const d = c.dyn(h);
 
-    // R Death Mark damage accumulation (only during the active 3s mark, before detonation clears ent[2]).
     if (d.f[7] > 0 and !d.ent[2].isNone() and dst.eql(d.ent[2]) and dealt > 0) {
         d.f[8] += dealt;
     }
 
-    // Q overlap detection: Zed and a Shadow shuriken hitting the same target.
     if (d.f[5] > 0 and d.u[5] == 0 and d.u[4] == 0 and flags.ability and !flags.proc and !tu.kind.structure()) {
         if (g.w.get(dst, .hero)) |dh| {
             const bit: u8 = @as(u8, 1) << @intCast(dh.slot);
@@ -469,7 +438,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Razor Shuriken from Zed and every active shadow toward cursor.
             const dmg = 80.0 + 40.0 * @as(f32, @floatFromInt(c.rankIdx(r, 5))) + bonusAd(h, ctx.stats);
             d.f[5] = q_window_dur;
             d.u[3] = 0;
@@ -500,7 +468,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Launch fast Living Shadow missile toward cursor (clamped to w_range).
             killShadow(g, &d.ent[0]);
             const delta = ctx.cursor.sub(my_pos);
             const dist = @min(delta.len(), w_range);
@@ -537,7 +504,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Shadow Slash around Zed and every active shadow.
             const dmg = 70.0 + 25.0 * @as(f32, @floatFromInt(c.rankIdx(r, 5))) + 0.8 * bonusAd(h, ctx.stats);
             const slow_amt = 0.25 + 0.05 * @as(f32, @floatFromInt(c.rankIdx(r, 5)));
             d.u[2] = 0;
@@ -589,7 +555,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Death Mark on nearest enemy hero to cursor.
             const tgt = c.nearestHero(g, e, ctx.cursor, r_range);
             if (tgt.isNone()) {
                 h.cd[3] = 0;
@@ -619,7 +584,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const d = c.dynConst(ctx.h);
     switch (ctx.slot) {
         3 => {
-            // Don't blindly R2 swap; only cast R1 to engage killable target.
             if (!d.ent[1].isNone()) return false;
             if (dist <= r_range * 0.92 and ctx.ehp.hp < ctx.ehp.max * 0.85) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
@@ -675,7 +639,6 @@ test "zed kit" {
     const h = g.w.get(p, .hero).?;
     try c.std.testing.expectEqual(@as(f32, 200), g.w.get(p, .stats).?.mp);
 
-    // W1 launches shadow missile and spawns untargetable clone on arrival; W2 swaps positions.
     const w_pos = start.add(.{ .x = 300, .y = 0 });
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_pos } });
@@ -692,7 +655,6 @@ test "zed kit" {
     };
     try c.std.testing.expect(saw_w_arrive);
 
-    // Q emits telegraph_rect during windup and fires from both Zed and Shadow.
     h.mp = 120;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 0.05);
@@ -704,7 +666,6 @@ test "zed kit" {
     try c.std.testing.expect(saw_q_telegraph);
     c.runSim(g, 0.45);
 
-    // E emits area from both Zed and Shadow.
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
     c.runSim(g, 0.2);
@@ -717,7 +678,6 @@ test "zed kit" {
     };
     try c.std.testing.expectEqual(@as(usize, 2), e_areas);
 
-    // W2 recast swaps Zed with W Shadow and emits swap bursts.
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_pos } });
     try c.std.testing.expect(c.posOf(g, p).dist(start) > 200);
@@ -730,7 +690,6 @@ test "zed kit" {
     };
     try c.std.testing.expectEqual(@as(usize, 2), w_swap_areas);
 
-    // R Death Mark grants 0.6s untargetability, spawns R Shadow, applies Death Mark tag, accumulates damage, and pops.
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 350, .y = 0 }));
     const hp_before = g.w.get(foe, .health).?.hp;
     g.events.clearRetainingCapacity();
@@ -764,7 +723,6 @@ test "zed kit" {
     };
     try c.std.testing.expect(saw_r_cast and saw_r_land and saw_r_lock and saw_r_pop);
 
-    // R2 recast swaps Zed with R Shadow.
     g.events.clearRetainingCapacity();
     const p_before_r2 = c.posOf(g, p);
     g.command(p, .{ .cast = .{ .slot = 3, .at = p_before_r2 } });

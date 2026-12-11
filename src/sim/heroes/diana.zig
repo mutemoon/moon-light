@@ -1,4 +1,3 @@
-//! Diana — Scorn of the Moon (clean-room implementation).
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -407,7 +406,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
     const abs = &data.hero(h.kind).abilities;
 
-    // Emit windup telegraphs for Q (curved Bezier arc + landing circle) and R (pull radius).
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((h.kit.dyn.u[6] & 0x01) == 0) {
             h.kit.dyn.u[6] |= 0x01;
@@ -428,7 +426,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[6] = 0;
     }
 
-    // Passive cleave stack decay & burst AS decay.
     if (h.kit.dyn.f[0] > 0) {
         h.kit.dyn.f[0] -= c.dt;
         if (h.kit.dyn.f[0] <= 0) {
@@ -438,7 +435,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     h.kit.dyn.f[1] = @max(0, h.kit.dyn.f[1] - c.dt);
 
-    // Q Crescent Strike curved arc flight.
     if (h.kit.dyn.u[1] == 1) {
         const q_ab = &abs[0];
         const prev_p = h.kit.dyn.pt[3];
@@ -501,7 +497,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Pale Cascade orbiting spheres -> AoE pop on contact, refresh shield when all 3 pop.
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] -= c.dt;
         if (h.kit.dyn.f[5] > 0.05) {
@@ -548,7 +543,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Lunar Rush dash arrival cleave.
     if (h.kit.dyn.u[7] == 1) {
         h.kit.dyn.f[7] -= c.dt;
         const still_dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0.001 else false;
@@ -559,7 +553,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Moonfall delayed crash.
     if (h.kit.dyn.f[6] > 0) {
         h.kit.dyn.f[6] -= c.dt;
         if (h.kit.dyn.f[6] <= 0) {
@@ -628,7 +621,6 @@ test "diana W spawns 3 orbs, refreshes shield on all 3 popping, and R pulls then
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expectEqual(@as(u8, 3), g.w.get(p, .hero).?.kit.dyn.u[3]);
 
-    // R Moonfall pulls with telegraph_ring and crashes 1s later.
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     const hp1 = g.w.get(foe, .health).?.hp;

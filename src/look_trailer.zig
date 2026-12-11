@@ -1,5 +1,3 @@
-//! Programmatic 8-shot cinematic trailer director + synced 60fps MP4 & stereo WAV exporter.
-//! Run via `zig build look -Doptimize=fast -- trailer` or `trailer:<1..8>`.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -89,7 +87,7 @@ fn slotEntity(g: *const game.Game, slot: u8) Entity {
 
 fn setBlueKayn(g: *game.Game, e: Entity) void {
     if (g.w.get(e, .hero)) |h| if (h.kind == .kayn) {
-        h.kit.dyn.perm_u = (1000 << 2) | 1; // Blue Shadow Assassin form 1
+        h.kit.dyn.perm_u = (1000 << 2) | 1;
         h.kit.dyn.f[2] = 3.0;
     };
 }
@@ -215,16 +213,16 @@ fn prepScene(a: *App, mask_b: u8, mask_r: u8, lv: u8, spots: []const Spot) !void
 }
 
 const baron_spots_open = [_]Spot{
-    .{ .slot = 3, .p = .{ .x = 4760, .y = 9020 }, .face_to = .{ .x = 5960, .y = 9380 } }, // Ezreal (ADC)
-    .{ .slot = 4, .p = .{ .x = 4930, .y = 9130 }, .face_to = .{ .x = 4360, .y = 9340 } }, // Braum (Sup)
-    .{ .slot = 2, .p = .{ .x = 5150, .y = 8880 }, .face_to = .{ .x = 5960, .y = 9380 } }, // Lux (Mid)
-    .{ .slot = 0, .p = .{ .x = 5380, .y = 9620 }, .face_to = .{ .x = 5960, .y = 9380 } }, // Aatrox (Top N flank)
-    .{ .slot = 1, .p = .{ .x = 6080, .y = 8860 }, .face_to = .{ .x = 5960, .y = 9380 } }, // Kayn (Jg SE flank)
-    .{ .slot = 8, .p = .{ .x = 5960, .y = 9380 }, .face_to = .{ .x = 4760, .y = 9020 } }, // Ashe (ADC)
-    .{ .slot = 9, .p = .{ .x = 5800, .y = 9310 }, .face_to = .{ .x = 4760, .y = 9020 } }, // Leona (Sup)
-    .{ .slot = 7, .p = .{ .x = 5810, .y = 9080 }, .face_to = .{ .x = 4760, .y = 9020 } }, // Ahri (Mid)
-    .{ .slot = 5, .p = .{ .x = 4360, .y = 9340 }, .face_to = .{ .x = 4760, .y = 9020 } }, // Riven (Top W flank)
-    .{ .slot = 6, .p = .{ .x = 5260, .y = 8580 }, .face_to = .{ .x = 4760, .y = 9020 } }, // LeeSin (Jg S flank)
+    .{ .slot = 3, .p = .{ .x = 4760, .y = 9020 }, .face_to = .{ .x = 5960, .y = 9380 } },
+    .{ .slot = 4, .p = .{ .x = 4930, .y = 9130 }, .face_to = .{ .x = 4360, .y = 9340 } },
+    .{ .slot = 2, .p = .{ .x = 5150, .y = 8880 }, .face_to = .{ .x = 5960, .y = 9380 } },
+    .{ .slot = 0, .p = .{ .x = 5380, .y = 9620 }, .face_to = .{ .x = 5960, .y = 9380 } },
+    .{ .slot = 1, .p = .{ .x = 6080, .y = 8860 }, .face_to = .{ .x = 5960, .y = 9380 } },
+    .{ .slot = 8, .p = .{ .x = 5960, .y = 9380 }, .face_to = .{ .x = 4760, .y = 9020 } },
+    .{ .slot = 9, .p = .{ .x = 5800, .y = 9310 }, .face_to = .{ .x = 4760, .y = 9020 } },
+    .{ .slot = 7, .p = .{ .x = 5810, .y = 9080 }, .face_to = .{ .x = 4760, .y = 9020 } },
+    .{ .slot = 5, .p = .{ .x = 4360, .y = 9340 }, .face_to = .{ .x = 4760, .y = 9020 } },
+    .{ .slot = 6, .p = .{ .x = 5260, .y = 8580 }, .face_to = .{ .x = 4760, .y = 9020 } },
 };
 const baron_spots_climax = [_]Spot{
     .{ .slot = 3, .p = .{ .x = 4860, .y = 9060 }, .face_to = .{ .x = 5860, .y = 9380 } },
@@ -241,7 +239,7 @@ const baron_spots_climax = [_]Spot{
 
 fn prepBaron5v5(a: *App, lv: u8, climax: bool) !void {
     try a.newGame(.{ .seed = 19, .player = .aatrox, .autoplay = false, .fog = false, .roster = roster5v5(true) });
-    a.g.objectives.pits[1].back = 0; // spawn Baron in NW pit (4800, 9800)
+    a.g.objectives.pits[1].back = 0;
     for (0..10) |i| prepHero(a.g, slotEntity(a.g, @intCast(i)), lv, 6);
     a.g.objectives.pits[1].foe = .none;
     placeSpots(a.g, if (climax) &baron_spots_climax else &baron_spots_open);
@@ -333,116 +331,110 @@ const cam_8 = [_]CamKey{
 
 const beats_1 = [_]Beat{.{ .t = 0.1, .who = 0, .act = .bot_on }};
 const beats_2 = [_]Beat{
-    // Top lane Aatrox (0) vs Riven (5), 523u apart -> Q1 sweetspot, W tether, step to ~415u -> Q2 sweetspot, E+Q3 -> 200u sweetspot kill.
-    .{ .t = 0.08, .who = 0, .act = .cast, .slot = 3, .target = 5 }, // Aatrox R
-    .{ .t = 0.12, .who = 5, .act = .cast, .slot = 3, .target = 0 }, // Riven R1 (in place)
-    .{ .t = 0.26, .who = 0, .act = .cast, .slot = 0, .target = 5 }, // Aatrox Q1 -> lands ~0.61s @ ~523u (sweetspot 1/3)
-    .{ .t = 0.78, .who = 0, .act = .cast, .slot = 1, .target = 5 }, // Aatrox W tether
-    .{ .t = 0.90, .who = 5, .act = .cast, .slot = 1, .target = 0 }, // Riven W
-    .{ .t = 1.18, .who = 5, .act = .cast, .slot = 3, .target = 0 }, // Riven R2 wind slash
+    .{ .t = 0.08, .who = 0, .act = .cast, .slot = 3, .target = 5 },
+    .{ .t = 0.12, .who = 5, .act = .cast, .slot = 3, .target = 0 },
+    .{ .t = 0.26, .who = 0, .act = .cast, .slot = 0, .target = 5 },
+    .{ .t = 0.78, .who = 0, .act = .cast, .slot = 1, .target = 5 },
+    .{ .t = 0.90, .who = 5, .act = .cast, .slot = 1, .target = 0 },
+    .{ .t = 1.18, .who = 5, .act = .cast, .slot = 3, .target = 0 },
     .{ .t = 1.48, .who = 0, .act = .move, .target = 5, .at = .{ .x = -290, .y = -290 } },
-    .{ .t = 1.72, .who = 0, .act = .cast, .slot = 0, .target = 5 }, // Aatrox Q2 -> lands ~2.07s @ ~415u (sweetspot 2/3)
+    .{ .t = 1.72, .who = 0, .act = .cast, .slot = 0, .target = 5 },
     .{ .t = 2.15, .who = 5, .act = .move, .target = 0, .at = .{ .x = 290, .y = 290 } },
     .{ .t = 2.66, .who = 5, .act = .set_hp, .slot = 18 },
     .{ .t = 2.70, .who = 0, .act = .clear_cd, .slot = 2 },
-    .{ .t = 2.72, .who = 0, .act = .cast, .slot = 0, .target = 5 }, // Aatrox Q3 windup
-    .{ .t = 2.86, .who = 0, .act = .cast, .slot = 2, .target = 5, .at = .{ .x = -142, .y = -142 } }, // E dashes to ~200u -> Q3 sweetspot 3/3 + kill
+    .{ .t = 2.72, .who = 0, .act = .cast, .slot = 0, .target = 5 },
+    .{ .t = 2.86, .who = 0, .act = .cast, .slot = 2, .target = 5, .at = .{ .x = -142, .y = -142 } },
 };
 const beats_3 = [_]Beat{
-    // Mid lane: Lux (2) vs Ahri (7) -> Lux sidesteps Ahri charm -> E+Q root + R Final Spark laser kill.
-    .{ .t = 0.15, .who = 7, .act = .cast, .slot = 1, .target = 2 }, // Ahri W fox-fire
-    .{ .t = 0.25, .who = 7, .act = .cast, .slot = 0, .target = 2 }, // Ahri Q orb
-    .{ .t = 0.35, .who = 2, .act = .cast, .slot = 1, .target = 7 }, // Lux W shield
-    .{ .t = 0.65, .who = 7, .act = .cast, .slot = 3, .target = 2, .at = .{ .x = 260, .y = 60 } }, // Ahri R1 dash
-    .{ .t = 0.80, .who = 2, .act = .move, .at = .{ .x = 6660, .y = 6440 } }, // Lux sidesteps
-    .{ .t = 0.85, .who = 7, .act = .cast, .slot = 2, .target = 2, .at = .{ .x = -160, .y = 160 } }, // Ahri E whizzes past
-    .{ .t = 1.15, .who = 2, .act = .cast, .slot = 2, .target = 7 }, // Lux E zone under Ahri
-    .{ .t = 1.48, .who = 2, .act = .cast, .slot = 0, .target = 7 }, // Lux Q root
-    .{ .t = 1.85, .who = 2, .act = .cast, .slot = 2, .target = 7 }, // Lux E2 detonate
+    .{ .t = 0.15, .who = 7, .act = .cast, .slot = 1, .target = 2 },
+    .{ .t = 0.25, .who = 7, .act = .cast, .slot = 0, .target = 2 },
+    .{ .t = 0.35, .who = 2, .act = .cast, .slot = 1, .target = 7 },
+    .{ .t = 0.65, .who = 7, .act = .cast, .slot = 3, .target = 2, .at = .{ .x = 260, .y = 60 } },
+    .{ .t = 0.80, .who = 2, .act = .move, .at = .{ .x = 6660, .y = 6440 } },
+    .{ .t = 0.85, .who = 7, .act = .cast, .slot = 2, .target = 2, .at = .{ .x = -160, .y = 160 } },
+    .{ .t = 1.15, .who = 2, .act = .cast, .slot = 2, .target = 7 },
+    .{ .t = 1.48, .who = 2, .act = .cast, .slot = 0, .target = 7 },
+    .{ .t = 1.85, .who = 2, .act = .cast, .slot = 2, .target = 7 },
     .{ .t = 1.92, .who = 7, .act = .set_hp, .slot = 22 },
-    .{ .t = 1.98, .who = 2, .act = .cast, .slot = 3, .target = 7 }, // Lux R Final Spark (0.95s delay -> fires ~3.33s in 0.26x)
+    .{ .t = 1.98, .who = 2, .act = .cast, .slot = 3, .target = 7 },
 };
 const beats_4 = [_]Beat{
-    // Bot lane 2v2: Ezreal (3) + Braum (4) vs Ashe (8) + Leona (9).
-    .{ .t = 0.12, .who = 9, .act = .cast, .slot = 3, .target = 4 }, // Leona R Solar Flare onto Braum
-    .{ .t = 0.20, .who = 8, .act = .cast, .slot = 3, .target = 3 }, // Ashe R Crystal Arrow
-    .{ .t = 0.28, .who = 4, .act = .cast, .slot = 1, .target = 3 }, // Braum W onto Ezreal
-    .{ .t = 0.40, .who = 4, .act = .cast, .slot = 2, .target = 8 }, // Braum E Unbreakable blocking Ashe R
-    .{ .t = 0.45, .who = 3, .act = .cast, .slot = 2, .target = 3, .at = .{ .x = -120, .y = 220 } }, // Ezreal E dodges Solar Flare
-    .{ .t = 0.78, .who = 3, .act = .cast, .slot = 3, .target = 8 }, // Ezreal R Trueshot Barrage (fires ~1.78s)
-    .{ .t = 0.82, .who = 9, .act = .cast, .slot = 2, .target = 4 }, // Leona E onto Braum
-    .{ .t = 0.88, .who = 8, .act = .cast, .slot = 1, .target = 3 }, // Ashe W volley
-    .{ .t = 1.15, .who = 9, .act = .cast, .slot = 1, .target = 4 }, // Leona W eclipse
-    .{ .t = 1.25, .who = 4, .act = .cast, .slot = 3, .target = 8 }, // Braum R Glacial Fissure
-    .{ .t = 2.15, .who = 3, .act = .cast, .slot = 1, .target = 8 }, // Ezreal W mark on Ashe
+    .{ .t = 0.12, .who = 9, .act = .cast, .slot = 3, .target = 4 },
+    .{ .t = 0.20, .who = 8, .act = .cast, .slot = 3, .target = 3 },
+    .{ .t = 0.28, .who = 4, .act = .cast, .slot = 1, .target = 3 },
+    .{ .t = 0.40, .who = 4, .act = .cast, .slot = 2, .target = 8 },
+    .{ .t = 0.45, .who = 3, .act = .cast, .slot = 2, .target = 3, .at = .{ .x = -120, .y = 220 } },
+    .{ .t = 0.78, .who = 3, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 0.82, .who = 9, .act = .cast, .slot = 2, .target = 4 },
+    .{ .t = 0.88, .who = 8, .act = .cast, .slot = 1, .target = 3 },
+    .{ .t = 1.15, .who = 9, .act = .cast, .slot = 1, .target = 4 },
+    .{ .t = 1.25, .who = 4, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 2.15, .who = 3, .act = .cast, .slot = 1, .target = 8 },
     .{ .t = 2.65, .who = 8, .act = .set_hp, .slot = 9 },
     .{ .t = 2.68, .who = 3, .act = .clear_cd, .slot = 2 },
-    .{ .t = 2.72, .who = 3, .act = .cast, .slot = 2, .target = 8, .at = .{ .x = -260, .y = 140 } }, // Ezreal E homing bolt detonates W -> kills Ashe
+    .{ .t = 2.72, .who = 3, .act = .cast, .slot = 2, .target = 8, .at = .{ .x = -260, .y = 140 } },
     .{ .t = 2.95, .who = 3, .act = .cast, .slot = 0, .target = 8 },
 };
 const beats_5 = [_]Beat{
-    // Jungle brush ambush: Blue Kayn (1) in (7860, 3420) ambushes Lee Sin (6) walking past (7980, 3480).
     .{ .t = 0.05, .who = 6, .act = .move, .at = .{ .x = 7980, .y = 3480 } },
-    .{ .t = 1.15, .who = 1, .act = .cast, .slot = 1, .target = 6 }, // Blue Kayn W Blade's Reach (0.55s delay)
-    .{ .t = 1.80, .who = 1, .act = .cast, .slot = 0, .target = 6 }, // Kayn Q Reaping Slash dash + spin
-    .{ .t = 2.18, .who = 1, .act = .cast, .slot = 3, .target = 6 }, // Kayn R Umbral Trespass infest
+    .{ .t = 1.15, .who = 1, .act = .cast, .slot = 1, .target = 6 },
+    .{ .t = 1.80, .who = 1, .act = .cast, .slot = 0, .target = 6 },
+    .{ .t = 2.18, .who = 1, .act = .cast, .slot = 3, .target = 6 },
     .{ .t = 2.46, .who = 6, .act = .set_hp, .slot = 8 },
-    .{ .t = 2.86, .who = 1, .act = .cast, .slot = 3, .target = 6 }, // Kayn R2 burst out in 0.22x slow-mo -> instant kill
+    .{ .t = 2.86, .who = 1, .act = .cast, .slot = 3, .target = 6 },
 };
 const beats_6 = [_]Beat{
-    // Baron River 5v5: both sides focus enemy ADC & Support while Top/Jg flank from N/SE & W/S wings.
-    .{ .t = 0.12, .who = 0, .act = .cast, .slot = 3, .target = 8 }, // Aatrox R N-flank -> Ashe
-    .{ .t = 0.15, .who = 7, .act = .cast, .slot = 3, .target = 3 }, // Ahri R -> Ezreal
-    .{ .t = 0.18, .who = 4, .act = .cast, .slot = 1, .target = 3 }, // Braum W onto Ezreal
-    .{ .t = 0.22, .who = 3, .act = .cast, .slot = 3, .target = 8 }, // Ezreal R -> Ashe+Leona
-    .{ .t = 0.25, .who = 8, .act = .cast, .slot = 3, .target = 3 }, // Ashe R -> Ezreal+Braum
-    .{ .t = 0.28, .who = 2, .act = .cast, .slot = 0, .target = 8 }, // Lux Q -> Ashe+Leona
-    .{ .t = 0.36, .who = 4, .act = .cast, .slot = 2, .target = 5 }, // Braum E shield facing Riven/Ashe
-    .{ .t = 0.46, .who = 5, .act = .cast, .slot = 3, .target = 3 }, // Riven R1 W-flank -> Ezreal+Braum
-    .{ .t = 0.50, .who = 6, .act = .cast, .slot = 0, .target = 3 }, // LeeSin Q1 S-flank -> Ezreal+Braum
-    .{ .t = 0.62, .who = 2, .act = .cast, .slot = 2, .target = 8 }, // Lux E -> Ashe+Leona
-    .{ .t = 0.68, .who = 9, .act = .cast, .slot = 2, .target = 4 }, // Leona E -> Braum+Ezreal
-    .{ .t = 0.72, .who = 1, .act = .cast, .slot = 1, .target = 8 }, // Blue Kayn W SE-flank -> Ashe+Leona
-    .{ .t = 0.85, .who = 0, .act = .cast, .slot = 0, .target = 8 }, // Aatrox Q1 -> Ashe+Leona
-    .{ .t = 1.00, .who = 2, .act = .cast, .slot = 3, .target = 8 }, // Lux R Final Spark -> Ashe+Leona (fires ~2.15s)
-    .{ .t = 1.08, .who = 7, .act = .cast, .slot = 2, .target = 3 }, // Ahri E -> Ezreal
-    .{ .t = 1.15, .who = 4, .act = .cast, .slot = 3, .target = 5 }, // Braum R -> Riven/LeeSin
-    .{ .t = 1.22, .who = 6, .act = .cast, .slot = 0, .target = 3 }, // LeeSin Q2 dash onto Ezreal+Braum
-    .{ .t = 1.28, .who = 9, .act = .cast, .slot = 3, .target = 3 }, // Leona R -> Ezreal+Braum
-    .{ .t = 1.38, .who = 1, .act = .cast, .slot = 0, .target = 8 }, // Kayn Q into Ashe+Leona
-    .{ .t = 1.55, .who = 3, .act = .cast, .slot = 2, .target = 2 }, // Ezreal E blink toward Lux -> Ashe
-    .{ .t = 1.65, .who = 5, .act = .cast, .slot = 0, .target = 4 }, // Riven Q1 -> Braum
-    .{ .t = 1.68, .who = 8, .act = .cast, .slot = 1, .target = 3 }, // Ashe W -> Ezreal+Braum
+    .{ .t = 0.12, .who = 0, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 0.15, .who = 7, .act = .cast, .slot = 3, .target = 3 },
+    .{ .t = 0.18, .who = 4, .act = .cast, .slot = 1, .target = 3 },
+    .{ .t = 0.22, .who = 3, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 0.25, .who = 8, .act = .cast, .slot = 3, .target = 3 },
+    .{ .t = 0.28, .who = 2, .act = .cast, .slot = 0, .target = 8 },
+    .{ .t = 0.36, .who = 4, .act = .cast, .slot = 2, .target = 5 },
+    .{ .t = 0.46, .who = 5, .act = .cast, .slot = 3, .target = 3 },
+    .{ .t = 0.50, .who = 6, .act = .cast, .slot = 0, .target = 3 },
+    .{ .t = 0.62, .who = 2, .act = .cast, .slot = 2, .target = 8 },
+    .{ .t = 0.68, .who = 9, .act = .cast, .slot = 2, .target = 4 },
+    .{ .t = 0.72, .who = 1, .act = .cast, .slot = 1, .target = 8 },
+    .{ .t = 0.85, .who = 0, .act = .cast, .slot = 0, .target = 8 },
+    .{ .t = 1.00, .who = 2, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 1.08, .who = 7, .act = .cast, .slot = 2, .target = 3 },
+    .{ .t = 1.15, .who = 4, .act = .cast, .slot = 3, .target = 5 },
+    .{ .t = 1.22, .who = 6, .act = .cast, .slot = 0, .target = 3 },
+    .{ .t = 1.28, .who = 9, .act = .cast, .slot = 3, .target = 3 },
+    .{ .t = 1.38, .who = 1, .act = .cast, .slot = 0, .target = 8 },
+    .{ .t = 1.55, .who = 3, .act = .cast, .slot = 2, .target = 2 },
+    .{ .t = 1.65, .who = 5, .act = .cast, .slot = 0, .target = 4 },
+    .{ .t = 1.68, .who = 8, .act = .cast, .slot = 1, .target = 3 },
     .{ .t = 2.45, .who = 0, .act = .bot_on },
 };
 const beats_7 = [_]Beat{
-    // Baron River climax: LeeSin/Riven kill Braum, then Aatrox R+Q + Lux R + Blue Kayn R2 + Ezreal Q multi-kill Ashe/Leona/Ahri.
-    .{ .t = 0.12, .who = 0, .act = .cast, .slot = 3, .target = 8 }, // Aatrox R
-    .{ .t = 0.15, .who = 6, .act = .cast, .slot = 2, .target = 4 }, // LeeSin E1 on Braum+Ezreal
-    .{ .t = 0.22, .who = 2, .act = .cast, .slot = 2, .target = 8 }, // Lux E -> Ashe+Leona
+    .{ .t = 0.12, .who = 0, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 0.15, .who = 6, .act = .cast, .slot = 2, .target = 4 },
+    .{ .t = 0.22, .who = 2, .act = .cast, .slot = 2, .target = 8 },
     .{ .t = 0.30, .who = 4, .act = .set_hp, .slot = 14 },
-    .{ .t = 0.35, .who = 6, .act = .cast, .slot = 3, .target = 4 }, // LeeSin R Dragon's Rage kicks & kills Braum
-    .{ .t = 0.42, .who = 2, .act = .cast, .slot = 3, .target = 8 }, // Lux R Final Spark across Ashe+Leona+Ahri
-    .{ .t = 0.55, .who = 1, .act = .cast, .slot = 1, .target = 8 }, // Kayn W -> Ashe+Leona
+    .{ .t = 0.35, .who = 6, .act = .cast, .slot = 3, .target = 4 },
+    .{ .t = 0.42, .who = 2, .act = .cast, .slot = 3, .target = 8 },
+    .{ .t = 0.55, .who = 1, .act = .cast, .slot = 1, .target = 8 },
     .{ .t = 0.85, .who = 8, .act = .set_hp, .slot = 16 },
-    .{ .t = 0.90, .who = 0, .act = .cast, .slot = 0, .target = 8 }, // Aatrox Q1 kills Ashe
-    .{ .t = 1.25, .who = 1, .act = .cast, .slot = 0, .target = 9 }, // Kayn Q into Leona+Ahri
+    .{ .t = 0.90, .who = 0, .act = .cast, .slot = 0, .target = 8 },
+    .{ .t = 1.25, .who = 1, .act = .cast, .slot = 0, .target = 9 },
     .{ .t = 1.55, .who = 9, .act = .set_hp, .slot = 16 },
     .{ .t = 1.55, .who = 7, .act = .set_hp, .slot = 16 },
-    .{ .t = 1.62, .who = 3, .act = .cast, .slot = 0, .target = 7 }, // Ezreal Q kills Ahri
-    .{ .t = 1.68, .who = 1, .act = .cast, .slot = 3, .target = 9 }, // Kayn R infests Leona
-    .{ .t = 2.00, .who = 0, .act = .cast, .slot = 0, .target = 7 }, // Aatrox Q2 smash
-    .{ .t = 2.38, .who = 1, .act = .cast, .slot = 3, .target = 9 }, // Kayn R2 erupts in 0.22x slow-mo -> kills Leona
+    .{ .t = 1.62, .who = 3, .act = .cast, .slot = 0, .target = 7 },
+    .{ .t = 1.68, .who = 1, .act = .cast, .slot = 3, .target = 9 },
+    .{ .t = 2.00, .who = 0, .act = .cast, .slot = 0, .target = 7 },
+    .{ .t = 2.38, .who = 1, .act = .cast, .slot = 3, .target = 9 },
     .{ .t = 2.95, .who = 0, .act = .bot_on },
 };
 const beats_8 = [_]Beat{
     .{ .t = 0.10, .who = 5, .act = .set_hp, .slot = 20 },
     .{ .t = 0.10, .who = 6, .act = .set_hp, .slot = 20 },
-    .{ .t = 0.15, .who = 0, .act = .cast, .slot = 0, .target = 5 }, // Aatrox Q1 sweeps defenders
-    .{ .t = 0.25, .who = 2, .act = .cast, .slot = 3, .target = 254 }, // Lux R Final Spark into Red Core
-    .{ .t = 0.30, .who = 3, .act = .cast, .slot = 0, .target = 254 }, // Ezreal Q
-    .{ .t = 0.35, .who = 1, .act = .cast, .slot = 0, .target = 5 }, // Kayn Q
-    .{ .t = 0.45, .who = 4, .act = .cast, .slot = 3, .target = 6 }, // Braum R
+    .{ .t = 0.15, .who = 0, .act = .cast, .slot = 0, .target = 5 },
+    .{ .t = 0.25, .who = 2, .act = .cast, .slot = 3, .target = 254 },
+    .{ .t = 0.30, .who = 3, .act = .cast, .slot = 0, .target = 254 },
+    .{ .t = 0.35, .who = 1, .act = .cast, .slot = 0, .target = 5 },
+    .{ .t = 0.45, .who = 4, .act = .cast, .slot = 3, .target = 6 },
     .{ .t = 0.65, .who = 0, .act = .attack_core },
     .{ .t = 0.65, .who = 1, .act = .attack_core },
     .{ .t = 0.65, .who = 2, .act = .attack_core },
@@ -469,14 +461,14 @@ const imp_7 = [_]f32{ 0.65, 1.35, 2.38 };
 const imp_8 = [_]f32{ 0.60, 2.15 };
 
 const shots = [_]ShotMeta{
-    .{ .id = 1, .act = "01 月境觉醒", .title_zh = "月境觉醒", .subtitle_zh = "窑火初燃 · 峡谷苏醒", .dur = 3.6, .poster_t = 1.8, .cam = &cam_1, .slowmo = &slow_none, .beats = &beats_1, .default_impacts = &imp_1 },
+    .{ .id = 1, .act = "01 月面启幕", .title_zh = "月面启幕", .subtitle_zh = "冷光落境 · 战场苏醒", .dur = 3.6, .poster_t = 1.8, .cam = &cam_1, .slowmo = &slow_none, .beats = &beats_1, .default_impacts = &imp_1 },
     .{ .id = 2, .act = "02 三路交锋", .title_zh = "亚托克斯 · 上路断剑", .subtitle_zh = "大灭跃空 · 三段剑锋绝杀", .dur = 5.2, .poster_t = 3.75, .cam = &cam_2, .slowmo = &slow_2, .beats = &beats_2, .default_impacts = &imp_2 },
     .{ .id = 3, .act = "02 三路交锋", .title_zh = "中路对线 · 终极闪光", .subtitle_zh = "阿狸狐火交锋 · 拉克丝激光斩杀", .dur = 4.4, .poster_t = 3.33, .cam = &cam_3, .slowmo = &slow_3, .beats = &beats_3, .default_impacts = &imp_3, .track_slot = 7 },
     .{ .id = 4, .act = "02 三路交锋", .title_zh = "下路对拼 · 双人协防", .subtitle_zh = "布隆举盾护航 · 精准弹幕反杀", .dur = 4.8, .poster_t = 2.95, .cam = &cam_4, .slowmo = &slow_4, .beats = &beats_4, .default_impacts = &imp_4, .track_slot = 3 },
     .{ .id = 5, .act = "02 三路交锋", .title_zh = "野区伏击 · 暗影秒杀", .subtitle_zh = "凯隐草丛蹲守 · 寄生一击必杀", .dur = 4.6, .poster_t = 2.90, .cam = &cam_5, .slowmo = &slow_5, .beats = &beats_5, .default_impacts = &imp_5, .track_slot = 1 },
     .{ .id = 6, .act = "03 大龙团战", .title_zh = "大龙河道 · 侧翼包抄", .subtitle_zh = "辅助护主中单支援 · 双翼齐切射辅", .dur = 5.6, .poster_t = 2.10, .cam = &cam_6, .slowmo = &slow_6, .beats = &beats_6, .default_impacts = &imp_6 },
     .{ .id = 7, .act = "03 大龙团战", .title_zh = "河道决战 · 溃敌收割", .subtitle_zh = "多核集火 · 暗影猎杀后排", .dur = 5.4, .poster_t = 2.38, .cam = &cam_7, .slowmo = &slow_7, .beats = &beats_7, .default_impacts = &imp_7, .track_slot = 1 },
-    .{ .id = 8, .act = "04 月心破局", .title_zh = "决胜高地 · 月心破局", .subtitle_zh = "五人齐推 · 红方月心碎裂", .dur = 4.6, .poster_t = 2.40, .cam = &cam_8, .slowmo = &slow_none, .beats = &beats_8, .default_impacts = &imp_8 },
+    .{ .id = 8, .act = "04 核心破局", .title_zh = "决胜高地 · 核心破局", .subtitle_zh = "五人齐推 · 红方主核过载坍缩", .dur = 4.6, .poster_t = 2.40, .cam = &cam_8, .slowmo = &slow_none, .beats = &beats_8, .default_impacts = &imp_8 },
 };
 
 fn evalAatroxSweet(g: *game.Game, stage: u8, t: f32) bool {

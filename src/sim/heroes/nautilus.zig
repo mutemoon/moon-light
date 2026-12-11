@@ -1,4 +1,3 @@
-//! Nautilus — The Titan of the Depths (诺提勒斯)
 const std = @import("std");
 const c = @import("common.zig");
 
@@ -278,7 +277,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
     }
     const team = c.teamOf(g, src);
 
-    // Passive: Staggering Blow (bonus physical dmg + knockup, 6s per-target CD)
     if (!hasBuffMarker(g, src, dst, marker_passive_cd)) {
         const bonus_dmg = c.effect.levelLerp(h.level, 14.0, 128.0);
         const knock_dur = c.effect.levelLerp(h.level, 0.75, 1.5);
@@ -288,7 +286,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
         g.fx(c.posOf(g, dst), .{ .kind = .burst, .dur = 0.3, .radius = 85, .color = c.data.hero(.nautilus).color });
     }
 
-    // W: Titan's Wrath AoE DoT while shield is active
     if (findWActive(g, src)) |dot_total| {
         const center = c.posOf(g, dst);
         const hits = c.effect.queryCircle(g, src, team, center, w_radius, .{});
@@ -384,7 +381,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
     emitCastTelegraph(g, e, h, team, origin);
 
-    // W active shield field & Q pull tether maintenance
     var has_q_tether = false;
     var has_w_field = false;
     for (&g.fields.list) |*f| {
@@ -410,7 +406,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     h.kit.dyn.u[u_w_shields] = if (has_w_field) 4 else 0;
     h.kit.dyn.u[u_q_pull] = if (has_q_tether) 1 else 0;
 
-    // W DoT delayed second tick stored on target buffs
     var bq = g.w.query(&.{ .unit, .buffs });
     while (bq.next()) |br| {
         if (!br.get(.unit).alive) continue;
@@ -430,7 +425,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E staggered wave 2 (0.25s) and wave 3 (0.50s)
     if (h.kit.dyn.u[u_e_waves] != 0) {
         const e_center = h.kit.dyn.pt[2];
         const e_dmg = h.kit.dyn.f[3];
@@ -451,7 +445,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q: Dredge Line flight (terrain collision + enemy hit pull/tether)
     if (h.kit.dyn.u[u_q_state] == 1) {
         const q_proj = h.kit.dyn.ent[0];
         const dir = h.kit.dyn.pt[0];
@@ -546,7 +539,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R: Depth Charge homing missile knockup trail & final explosion
     if (h.kit.dyn.u[u_r_state] == 1) {
         const r_proj = h.kit.dyn.ent[1];
         const tgt = h.kit.dyn.ent[2];
@@ -616,7 +608,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Dredge Line — linear iron anchor projectile with tether
             const dir = c.dirTo(origin, ctx.cursor);
             const start = origin.add(dir.mul(u.radius));
             const proj = c.projectile.spawnLinear(g, .{
@@ -651,7 +642,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Titan's Wrath — Max-HP shield + 6s AoE DoT buff on basic attacks
             const max_hp = if (g.w.get(e, .health)) |hp| hp.max else ctx.stats.hp;
             const shield_base = 50.0 + 10.0 * @as(f32, @floatFromInt(r_idx));
             const shield_pct = 0.08 + 0.01 * @as(f32, @floatFromInt(r_idx));
@@ -675,7 +665,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.w.get(e, .attack)) |at| at.cd = 0;
         },
         2 => {
-            // E: Riptide — 3 waves of explosions + 30-50% slow for 1.5s
             const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
             const dmg = ctx.dmg;
             triggerEWave(g, e, team, origin, 0, 175, dmg, slow_amt, 1);
@@ -688,7 +677,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[u_e_waves] = 0b11;
         },
         3 => {
-            // R: Depth Charge — homing depth charge missile knocking up pass-through and primary target
             const tgt = findRTarget(g, e, ctx.cursor, r_range + 200.0);
             if (tgt.isNone()) return;
             const r3 = c.rankIdx(ctx.spell.rank, 3);
@@ -775,13 +763,11 @@ test "nautilus passive staggers with bonus dmg and knockup on 6s CD" {
     c.runSim(g, 1.7);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
 
-    // Second attack before 6s passive CD expires should NOT knock up
     g.command(e, .{ .attack = foe });
     c.runSim(g, 0.6);
     g.command(e, .stop);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
 
-    // Wait past 6s cooldown and attack again -> knockup triggers
     c.runSim(g, 4.2);
     g.command(e, .{ .attack = foe });
     c.runSim(g, 0.6);
@@ -818,7 +804,6 @@ test "nautilus Q hooks enemy with stun and pull; terrain hit refunds 50% CD and 
     try std.testing.expect(c.posOf(g, e).x > 6450);
     try std.testing.expect(c.posOf(g, foe).x < 6950);
 
-    // Wait for Q cooldown then test terrain hook 50% refund
     c.runSim(g, 10.5);
     h.mp = g.w.get(e, .stats).?.mp;
     var stand_p = Vec2.init(6400, 7000);
@@ -857,7 +842,6 @@ test "nautilus Q hooks enemy with stun and pull; terrain hit refunds 50% CD and 
         }
     }
     try std.testing.expect(saw_wall_tether);
-    // 60 mana spent, 30 refunded -> net spent ~30 (plus tiny regen)
     try std.testing.expect(h.mp > mp_before - 45.0);
     try std.testing.expect(h.cd[0] < 6.0);
 }
@@ -881,7 +865,6 @@ test "nautilus W grants shield and AoE DoT; E slows with 3 waves; R knocks up" {
     const h = g.w.get(e, .hero).?;
     h.mp = g.w.get(e, .stats).?.mp;
 
-    // W instant cast (windup == 0) + follow_owner field slot 1
     try std.testing.expectEqual(@as(f32, 0), def.abilities[1].windup);
     const dummy_hp0 = g.w.get(dummy, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
@@ -902,7 +885,6 @@ test "nautilus W grants shield and AoE DoT; E slows with 3 waves; R knocks up" {
     g.command(e, .stop);
     try std.testing.expect(g.w.get(dummy, .health).?.hp < dummy_hp0);
 
-    // E: 3 waves & slow, emitting .area per wave
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
     g.events.clearRetainingCapacity();
@@ -921,7 +903,6 @@ test "nautilus W grants shield and AoE DoT; E slows with 3 waves; R knocks up" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R: Depth Charge homing projectile, knockup & .area detonation
     c.runSim(g, 2.0);
     g.teleport(foe, .{ .x = 7000, .y = 7000 });
     g.tick();

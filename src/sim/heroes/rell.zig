@@ -1,4 +1,3 @@
-//! 芮尔 (Rell) — 镕铁少女：破甲偷抗、破盾眩晕、骑乘坠击双形态、全速冲锋与磁场风暴。
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -12,8 +11,8 @@ const u_w_rank: usize = 1;
 const u_r_pulses: usize = 2;
 const u_r_pulse_cd: usize = 3;
 const u_r_rank: usize = 4;
-const u_emp_flags: usize = 5; // bit 0: w2_emp, bit 1: e_emp
-const u_cast_tele: usize = 6; // slot + 1 while windup telegraph emitted
+const u_emp_flags: usize = 5;
+const u_cast_tele: usize = 6;
 
 const f_w2_emp: usize = 0;
 const f_e_emp: usize = 1;
@@ -221,7 +220,6 @@ fn applyMoldStack(g: *Game, e: Entity, h: *const comp.Hero, dst: Entity) void {
         db.add(debuff);
     }
 
-    // Grant Rell the corresponding stolen Armor & MR
     for (&rb.list) |*x| {
         if (x.kind == .stats and x.src.eql(dst) and x.value == tag_mold_steal and x.time > 0) {
             x.time = 5.0;
@@ -369,7 +367,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats) orelse return;
     const team = c.teamOf(g, e);
 
-    // Emit windup telegraphs for Q (rect) and R (ring)
     if (h.cast.slot == 0) {
         if (h.kit.dyn.u[u_cast_tele] != 1) {
             h.kit.dyn.u[u_cast_tele] = 1;
@@ -401,7 +398,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[u_cast_tele] = 0;
     }
 
-    // Sync empowered attack bitflags and live_vfx gates with buff timers
     var flags: u8 = 0;
     const has_w2 = findMarkerBuff(b, e, tag_w2_emp) != null;
     const has_e_emp = findMarkerBuff(b, e, tag_e_emp) != null;
@@ -414,7 +410,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.f[f_e_ms] = if (e_ms_buff != null) 1.0 else 0.0;
     h.kit.dyn.f[f_r_active] = if (h.kit.dyn.u[u_r_pulses] > 0) 1.0 else 0.0;
 
-    // W1: Crash Down leap tracking + CC interrupt
     if (h.kit.dyn.u[u_w_airborne] == 1) {
         if (c.effect.blocksDash(b)) {
             h.kit.dyn.u[u_w_airborne] = 0;
@@ -426,13 +421,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E: Full Tilt MS refresh (15% vs 30% facing enemies)
     if (e_ms_buff) |eb| {
         const ms_val: f32 = if (facingEnemyHero(g, e, pos.p, pos.face)) 0.30 else 0.15;
         b.add(.{ .kind = .ms, .value = ms_val, .time = eb.time, .dur = 3.0, .src = e });
     }
 
-    // R: Magnet Storm pulses + continuous inward pull
     if (h.kit.dyn.u[u_r_pulses] > 0) {
         if (h.kit.dyn.u[u_r_pulse_cd] > 0) h.kit.dyn.u[u_r_pulse_cd] -= 1;
         if (h.kit.dyn.u[u_r_pulse_cd] % 5 == 0) {
@@ -487,7 +480,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         1 => {
             if (h.spell.form == 0) {
-                // W1: Ferromancy: Crash Down
                 const hp = g.w.get(e, .health) orelse return;
                 const shield_amt = 20.0 + 20.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + hp.max * 0.11;
                 c.effect.shieldUnit(g, e, shield_amt, 12.0);
@@ -515,7 +507,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     crashDownLand(g, e, h, ctx.spell.rank);
                 }
             } else {
-                // W2: Ferromancy: Mount Up
                 b.add(.{ .kind = .ms, .value = 0.30, .time = 3.5, .dur = 3.5, .src = e });
                 setMarkerBuff(b, e, tag_w2_emp, 3.5);
                 h.kit.dyn.u[u_w_rank] = ctx.spell.rank;
@@ -526,7 +517,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Full Tilt
             const ms_val: f32 = if (facingEnemyHero(g, e, pos.p, pos.face)) 0.30 else 0.15;
             setMarkerBuff(b, e, tag_e_ms, 3.0);
             b.add(.{ .kind = .ms, .value = ms_val, .time = 3.0, .dur = 3.0, .src = e });
@@ -545,7 +535,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Magnet Storm
             const targets = c.effect.queryCircle(g, e, team, pos.p, r_ability.radius, .{});
             for (targets.slice()) |dst| {
                 c.effect.displaceUnit(g, dst, pos.p, -180);
@@ -625,7 +614,6 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();
 
-    // Q: Shattering Strike emits windup telegraph_rect, destroys foe shield, stuns, damages, and steals Armor/MR (Passive)
     const base_p_arm = pst.armor;
     const base_f_arm = fst.armor;
     c.effect.shieldUnit(g, foe, 500, 5.0);
@@ -646,7 +634,6 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     try std.testing.expect(pst.armor > base_p_arm);
     try std.testing.expect(fst.armor < base_f_arm);
 
-    // W1: Crash Down leaps in arc with telegraph_ring, grants shield, knocks up/stuns, and swaps to dismounted form (form == 1)
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
@@ -668,7 +655,6 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     try std.testing.expect(pst.armor > mounted_arm);
     try std.testing.expect(pst.range > mounted_range);
 
-    // Wait out 10s W cooldown and test W2: Mount Up back to form == 0 + empowered stun attack
     g.command(p, .{ .stop = {} });
     c.runSim(g, 10.5);
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
@@ -676,7 +662,6 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     try std.testing.expectEqual(@as(u8, 0), ph.spell.form);
     try std.testing.expect(empoweredAttack(ph));
 
-    // E: Full Tilt MS boost + empowered basic attack explosion
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6520, .y = 7000 });
@@ -691,7 +676,6 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     g.command(p, .{ .stop = {} });
     try std.testing.expect(fhp.hp < foe_hp_before_e);
 
-    // R: Magnet Storm emits telegraph_ring, spawns slot 3 follow_owner Field, pulls and pulses damage over 2s
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();

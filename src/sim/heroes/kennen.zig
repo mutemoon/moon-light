@@ -419,7 +419,6 @@ test "kennen mark of the storm stuns at 3 stacks and restores 25 energy" {
     h.mp = 200;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
-    // Q -> 1st mark, W active -> 2nd mark, E -> 3rd mark (stun + 25 energy)
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expectEqual(@as(u8, 1), stormStacks(g, p, foe));
@@ -460,7 +459,6 @@ test "kennen W 5th basic attack, E ghost/AS exit, and R storm aura" {
     h.kit.dyn.u[0] = 4;
     try std.testing.expect(empoweredAttack(h));
 
-    // E grants ghost and exit AS buff after 2s
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     g.tick();
     try std.testing.expect(ghost(h));
@@ -468,7 +466,6 @@ test "kennen W 5th basic attack, E ghost/AS exit, and R storm aura" {
     try std.testing.expect(!ghost(h));
     try std.testing.expect(h.kit.dyn.f[1] > 3.5);
 
-    // R grants Armor/MR and strikes repeatedly with Storm marks
     const base_armor = g.w.get(p, .stats).?.armor;
     const foe_hp_before_r = g.w.get(foe, .health).?.hp;
     g.teleport(foe, .{ .x = 6650, .y = 7000 });

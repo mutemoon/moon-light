@@ -1,4 +1,3 @@
-//! `.zon` per-frame hero effects: live rules on the hero, marked enemies, buffed allies, signatures.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -422,7 +421,6 @@ fn renderLiveRuleOnUnit(
                     .dur = lr.dash_wake_dur,
                     .active_this_frame = true,
                 };
-                // Refresh this unit's wake, else start one.
                 for (kit.dash_wakes.live()) |*dw| {
                     if (dw.owner.eql(unit_e)) {
                         dw.* = wake;
@@ -495,13 +493,11 @@ fn renderLiveRuleOnUnit(
     }
 }
 
-/// The buff of `kind` that `src` put on a unit and that passes the rule's value filter.
 fn srcBuff(bf: *const game.comp.Buffs, kind: game.comp.BuffKind, src: game.Entity, lr: *const zon.LiveRule) ?game.comp.Buff {
     for (bf.list) |bx| if (bx.kind == kind and bx.src.eql(src) and kit.markValOk(lr, bx.value)) return bx;
     return null;
 }
 
-/// Elapsed time and duration of the buff a rule shows: the caller's, else the unit's `when_buff`.
 fn buffClock(g: *Game, unit_e: game.Entity, lr: *const zon.LiveRule, time: f32, dur: f32) [2]f32 {
     if (time > 0.001 or dur > 0.001) return .{ time, dur };
     const wb = lr.when_buff orelse return .{ time, dur };
@@ -534,7 +530,6 @@ pub fn live(v: *Vfx, b: Builder, g: *Game, h: *const game.comp.Hero, e: game.Ent
             .shielded => .shield,
             .allies => lr.when_buff orelse .ms,
         };
-        // Marked enemies also get stack rings, scent trails and pointers back to the hero.
         const col = k3(pal.pick(lr.col, lr.pal), lr.k);
         const tx_opt = if (who == .enemies) zon.resolveTex(s, lr.tex, 0.5, 0, lr.toon, lr.mask, .{ 1.1, 0.3 }, 1.4, lr.distort) else null;
         var q = g.w.query(&.{ .unit, .pos, .buffs });

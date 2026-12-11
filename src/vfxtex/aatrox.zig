@@ -1,4 +1,3 @@
-//! 亚托克斯：暗裔重剑。火舌序列、余烬、束链、焚地纹、恐惧焰环、焦裂。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

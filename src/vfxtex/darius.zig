@@ -1,4 +1,3 @@
-//! 砺：玄铁开坯斧。重斧弧、崩口铁屑、渗裂血纹、旋斧环、拽斧爪痕、断坯竖斩。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

@@ -1,4 +1,3 @@
-//! 隙's kit, one test per mechanic (docs/heroes.md#ash).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
@@ -23,7 +22,7 @@ fn duel() !*Game {
     for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
     g.teleport(g.player, at(47, 53));
     var tq = g.w.query(&.{ .tower, .stats });
-    while (tq.next()) |r| r.get(.stats).range = 0; // towers would shoot the dummies
+    while (tq.next()) |r| r.get(.stats).range = 0;
     g.tick();
     return g;
 }
@@ -48,7 +47,7 @@ test "ash: 落灰 grows on minion and monster kills, adds lethality, halves on d
     const h = g.w.get(g.player, .hero).?;
     for (0..7) |_| ash.onKill(h, .melee);
     for (0..3) |_| ash.onKill(h, .wolf);
-    ash.onKill(h, .hero); // heroes do not count
+    ash.onKill(h, .hero);
     try expect(h.kit.ash.stacks == 10);
     g.tick();
     const base = combat.heroStats(h, g.w.get(g.player, .buffs).?);
@@ -76,13 +75,12 @@ test "ash: Q resets the swing and empowers it; W lands one basic attack on every
     cast(g, 1, me);
     run(g, 0.4);
     const ad = g.w.get(g.player, .stats).?.ad;
-    try expect(h0[0] - hp(g, a) > ad * 0.9); // 开刃 rides on it: more than a bare swing after armour
+    try expect(h0[0] - hp(g, a) > ad * 0.9);
     try expect(h0[1] - hp(g, b) > ad * 0.9);
     try expect(hp(g, far) == h0[2]);
     try expect(!g.w.get(g.player, .buffs).?.has(.whet));
 }
 
-/// A walkable spot with a wall `gap` units due east of it.
 fn nearWall(g: *Game, gap: f32) ?Vec2 {
     var y: f32 = 2000;
     while (y < 12000) : (y += 250) {
@@ -100,7 +98,6 @@ test "ash: E needs a wall, clings to it, then launches inside the cone out of it
     const g = try duel();
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
-    // Open ground: refused, no cooldown spent.
     const me = g.w.get(g.player, .pos).?.p;
     if (ash.wallAhead(g, me, me.add(.{ .x = 0, .y = 600 }), 600) == null) {
         cast(g, 2, me.add(.{ .x = 0, .y = 600 }));
@@ -116,7 +113,6 @@ test "ash: E needs a wall, clings to it, then launches inside the cone out of it
     const perch = g.w.get(g.player, .pos).?.p;
     try expect(perch.x > p.x + 250);
     const n = h.kit.ash.normal;
-    // Aim straight along the wall: the launch is clamped to the cone.
     g.command(g.player, .{ .aim = perch.add(.{ .x = -n.y * 1000, .y = n.x * 1000 }) });
     run(g, data.ash.vault_perch + 0.6);
     try expect(h.kit.ash.phase == .none);
@@ -133,7 +129,7 @@ test "ash: R plants three trunks, flies them in order, the last leg hits hardest
     const pts = [_]Vec2{ p0.add(.{ .x = 500, .y = 0 }), p0.add(.{ .x = 500, .y = 500 }), p0.add(.{ .x = 0, .y = 500 }) };
     const on1 = put(g, 0, p0.add(.{ .x = 250, .y = 0 }));
     const on3 = put(g, 1, p0.add(.{ .x = 250, .y = 500 }));
-    g.w.get(g.player, .attack).?.* = .{ .cd = 1e9 }; // only the run may hurt them
+    g.w.get(g.player, .attack).?.* = .{ .cd = 1e9 };
     const h1 = hp(g, on1);
     const h3 = hp(g, on3);
     cast(g, 3, pts[0]);
@@ -143,7 +139,7 @@ test "ash: R plants three trunks, flies them in order, the last leg hits hardest
     try expect(h.kit.ash.n == 4);
     run(g, 0.1);
     try expect(h.kit.ash.phase == .run and h.kit.ash.seg == 0);
-    try expect(hp(g, on1) == h1); // nothing lands before the first leg is flown
+    try expect(hp(g, on1) == h1);
     run(g, 2.0);
     try expect(h.kit.ash.phase == .none);
     try expect(g.w.get(g.player, .pos).?.p.dist(pts[2]) < 60);
@@ -151,7 +147,6 @@ test "ash: R plants three trunks, flies them in order, the last leg hits hardest
     const d3 = h3 - hp(g, on3);
     try expect(d1 > 0 and d3 > d1 * 1.6);
 
-    // Stunned while crouched on the second trunk: the rest of the run is lost.
     h.cd[3] = 0;
     h.mp = 1000;
     const q0 = g.w.get(g.player, .pos).?.p;
@@ -170,7 +165,6 @@ test "ash: Q grants decaying speed on hit; E perches on structures, releases ear
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
 
-    // Q hit grants decaying movement speed boost.
     const base_ms = g.w.get(g.player, .stats).?.ms;
     const foe = put(g, 0, g.w.get(g.player, .pos).?.p.add(.{ .x = 120, .y = 0 }));
     cast(g, 0, .{});
@@ -184,7 +178,6 @@ test "ash: Q grants decaying speed on hit; E perches on structures, releases ear
     run(g, 1.0);
     try expect(@abs(g.w.get(g.player, .stats).?.ms - base_ms) < 0.5);
 
-    // E perches on a structure and launches immediately on re-pressing E, dealing damage along the path.
     var tower_p: Vec2 = .{};
     var tq = g.w.query(&.{ .tower, .unit, .pos });
     while (tq.next()) |r| if (r.get(.unit).kind == .tower) {
@@ -201,14 +194,12 @@ test "ash: Q grants decaying speed on hit; E perches on structures, releases ear
     const target = put(g, 1, perch.add(h.kit.ash.normal.mul(250)));
     g.w.get(g.player, .attack).?.* = .{ .cd = 1e9 };
     const hp0 = hp(g, target);
-    // Re-pressing E launches immediately instead of waiting out vault_perch.
     cast(g, 2, perch.add(h.kit.ash.normal.mul(500)));
     try expect(h.kit.ash.t < 0);
     run(g, 0.5);
     try expect(h.kit.ash.phase == .none);
     try expect(hp(g, target) < hp0);
 
-    // Right-click (move) while perched also launches immediately.
     h.cd[2] = 0;
     h.mp = 1000;
     g.teleport(g.player, start_p);
@@ -228,9 +219,8 @@ test "ash: empowered Q windup cannot be cancelled by move, stun, or target stepp
     const hp0 = hp(g, foe);
     cast(g, 0, .{});
     g.command(g.player, .{ .attack = foe });
-    g.tick(); // starts windup
+    g.tick();
     try expect(g.w.get(g.player, .attack).?.windup > 0);
-    // Cancel attempt: move away, stun self, and move target out of reach.
     g.command(g.player, .{ .move = p0.add(.{ .x = -400, .y = 0 }) });
     g.w.get(g.player, .buffs).?.add(.{ .kind = .stun, .time = 0.5 });
     g.teleport(foe, p0.add(.{ .x = 400, .y = 0 }));

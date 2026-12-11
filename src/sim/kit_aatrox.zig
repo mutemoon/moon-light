@@ -1,4 +1,3 @@
-//! 亚托克斯 (Aatrox) signature kit: 焦刃被动、Q 裂斩三段甜区、W 缚链拉回、E 掠步吸血与顺滑取消、R 焚躯。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -20,7 +19,7 @@ const dt = types.dt;
 
 pub const State = struct {
     passive_cd: f32 = 0,
-    q_stage: u8 = 0, // 0, 1, 2
+    q_stage: u8 = 0,
     q_win: f32 = 0,
     q_full_cd: f32 = 0,
     q_dir: f32 = 0,
@@ -80,14 +79,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 }
 
 fn inTetherCage(center: Vec2, dir_ang: f32, pos: Vec2) bool {
+    const c = data.aatrox.w_cage;
     const dir = Vec2.fromAngle(dir_ang);
-    const side = Vec2.init(-dir.y, dir.x);
     const rel = pos.sub(center);
     const fwd = rel.dot(dir);
-    if (fwd < -210.0 or fwd > 260.0) return false;
-    const u = (fwd + 210.0) / 470.0;
-    const half_w = 160.0 + 115.0 * u;
-    return @abs(rel.dot(side)) <= half_w;
+    if (fwd < -c.near or fwd > c.far) return false;
+    const u = (fwd + c.near) / (c.near + c.far);
+    const half_w = c.near_hw + (c.far_hw - c.near_hw) * u;
+    return @abs(rel.dot(Vec2.init(-dir.y, dir.x))) <= half_w;
 }
 
 fn tickTether(g: *Game, e: Entity, k: *State) void {
@@ -119,7 +118,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const k = &h.kit.aatrox;
     const b = g.w.get(e, .buffs).?;
     if (slot == 0) {
-        // Capture Q direction before abilities.cast begins windup so E dash doesn't skew Q's blade.
         if (abilities.ready(h, 0) and h.cast_lock <= 0 and g.w.get(e, .mover).?.dash_t <= 0 and !b.has(.stun)) {
             const p = g.w.get(e, .pos).?.p;
             k.q_dir = cursor.sub(p).norm().angle();
@@ -150,10 +148,9 @@ fn castE(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) bool {
     while (dist > 40 and !g.nav.walkable(pos.p.add(dir.mul(dist)))) dist -= 20;
     const speed: f32 = if (h.kit.aatrox.ult_t > 0) data.aatrox.e_ult_speed else data.aatrox.e_speed;
     const end = pos.p.add(dir.mul(dist));
-    // Shift Q target cursor with the dash if E runs during Q windup.
     if (h.cast.slot == 0) h.cast.at = h.cast.at.add(end.sub(pos.p));
     movement.dashTo(m, pos.p, end, speed, 255);
-    g.w.get(e, .attack).?.cd = 0; // Reset AA timer.
+    g.w.get(e, .attack).?.cd = 0;
     u.reveal = 1.2;
     h.recall = 0;
     h.cd[2] = a.cooldown(h.rank[2], st);
@@ -196,7 +193,6 @@ fn activateR(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, rank: u8, is
         k.ult_ms_t = data.aatrox.r_dur;
     }
 
-    // Fear nearby minions & wild monsters and scatter them slightly outward.
     const targets = effect.queryCircle(g, e, u.team, pos.p, a.radius, .{});
     for (targets.slice()) |te| {
         if (g.w.get(te, .unit).?.kind == .hero) continue;

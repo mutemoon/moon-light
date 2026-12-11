@@ -287,7 +287,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Check W boxes: when a tracked trap pops near an enemy, emit fear pop burst and spawn turret summon
     for (0..3) |i| {
         const bit: u8 = @as(u8, 1) << @intCast(i);
         if ((d.u[3] & bit) == 0) continue;
@@ -304,7 +303,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Check R mini-boxes: when any mini-trap pops, trigger all 3 into turrets while keeping triangle tethers alive
     if (d.u[7] == 1) {
         d.f[8] = @max(0.0, d.f[8] - c.dt);
         const n_r = countActiveTraps(g, e, r_trap_tag);
@@ -341,7 +339,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Drive active Jack In The Box turrets (W and R) to shoot rapid magic bolts
     const BoltShot = struct { p: Vec2, tgt: Entity, dmg: f32 };
     var shots: [8]BoltShot = undefined;
     var n_shots: usize = 0;
@@ -382,7 +379,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         });
     }
 
-    // Track R clone; on death/expiry emit detonation burst and spawn 3 mini fear traps + triangle tethers
     if (!d.ent[0].isNone()) {
         if (g.aliveUnit(d.ent[0]) != null) {
             d.pt[3] = c.posOf(g, d.ent[0]);
@@ -629,7 +625,6 @@ test "shaco kit" {
         g.teleport(foe, .{ .x = 6560, .y = 7000 });
         g.tick();
 
-        // Q blinks behind enemy, grants invisible stealth, and guarantees crit on exit
         const hp0 = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
         c.runSim(g, 0.2);
@@ -640,14 +635,12 @@ test "shaco kit" {
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
         try c.std.testing.expectEqual(comp.Stealth.none, g.w.get(p, .unit).?.stealth);
 
-        // E passive slows on basic attack (E off CD), then active E throws homing dagger
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.8);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
 
-        // W places Jack In The Box with telegraph_ring, arms, fears nearby enemy, emits area burst, and shoots magic bolts
         const hp_before_w = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.35);
@@ -660,7 +653,6 @@ test "shaco kit" {
         c.runSim(g, 3.0);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_w);
 
-        // R grants 0.5s untargetable vanish, then spawns clone that explodes into 3 mini fear traps + triangle tethers on death
         g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
         g.tick();
         try c.std.testing.expect(c.kits.untargetable(g, p));

@@ -1,4 +1,3 @@
-//! 甄 (Glint): 鉴瑕方位破绽、Q 点刺返冷却、W 卸势招架反晕、E 连刺减速必暴、R 四鉴回血阵。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -20,15 +19,15 @@ const tune = data.fiora;
 
 pub const State = struct {
     vital_dst: Entity = .none,
-    vital_dir: u8 = 0, // 0..3 compass side on target
+    vital_dir: u8 = 0,
     vital_t: f32 = 0,
     parry_t: f32 = 0,
     parry_dir: f32 = 0,
     parried_cc: bool = false,
-    e_hits: u8 = 0, // 2 -> slow hit, 1 -> crit hit
+    e_hits: u8 = 0,
     e_t: f32 = 0,
     r_dst: Entity = .none,
-    r_mask: u8 = 0, // bits 0..3 remaining
+    r_mask: u8 = 0,
     r_t: f32 = 0,
     r_popped: u8 = 0,
     r_rank: u8 = 1,
@@ -42,8 +41,6 @@ fn sideAngle(idx: u8) f32 {
     return @as(f32, @floatFromInt(idx % 4)) * (std.math.pi * 0.5);
 }
 
-/// Half-angle (radians) of each vital's hittable arc (~48.7°, ~97° cone),
-/// matching the 90° compass quadrant and 0.72 rad visual chevron with slight forgiveness.
 const vital_half_angle: f32 = 0.85;
 
 fn matchingVitalSide(k: *const State, pos: Vec2, face: f32, dst: Entity, dst_pos: Vec2) ?u8 {
@@ -77,7 +74,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const p = g.w.get(e, .pos).?.p;
     const team = g.w.get(e, .unit).?.team;
 
-    // Passive vital management on nearest enemy hero.
     if (k.vital_t > 0) k.vital_t -= dt;
     if (g.aliveUnit(k.vital_dst) == null or g.w.get(k.vital_dst, .pos).?.p.dist(p) > 1200 or k.vital_t <= 0) {
         var best: Entity = .none;
@@ -97,7 +93,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Parry posture finish.
     if (k.parry_t > 0) {
         k.parry_t -= dt;
         if (k.parry_t <= 0) {
@@ -130,7 +125,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Healing field tick.
     if (k.zone_t > 0) {
         k.zone_t -= dt;
         k.zone_tick -= dt;
@@ -229,7 +223,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     k.e_hits = 0;
     k.e_t = 0;
     const st = g.w.get(e, .stats).?.*;
-    // 150% AD crit + 30% AD bonus approximated as crit_mult=1.5 + scaled bonus
     return .{ .bonus = st.ad * 0.20, .force_crit = true, .crit_mult = 1.50, .hit_style = .fiora_e };
 }
 
@@ -238,7 +231,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (h.kind != .fiora) return;
     const tu = g.w.get(target, .unit) orelse return;
     if (tu.kind == .hero) _ = hitVitalCheck(g, e, h, target, g.w.get(e, .pos).?.face);
-    // Apply E first-hit slow right when e_hits transitioned 2 -> 1 (it was decremented in modifyBasicAttack).
     if (h.kit.fiora.e_hits == 1 and !tu.kind.structure()) {
         _ = effect.applyCc(g, e, target, .slow, tune.e_slow_dur, tune.e_slow);
     }
@@ -282,7 +274,6 @@ pub fn onQImpact(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, dmg: f32
     const end = pos.p;
     const k = &h.kit.fiora;
 
-    // Target selection priority: vital hero > low HP / nearest target within 260 of end.
     const candidates = effect.queryCircle(g, e, u.team, end, a.radius, .{ .include_structures = true });
     var best: Entity = .none;
     var best_score: f32 = -1e9;

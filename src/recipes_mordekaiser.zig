@@ -1,4 +1,3 @@
-//! 玄 (Soot): 3D 重杵黑靛丝带、孤立金靛碎裂砸击、凝壳护盾/回血、烟爪三道抓拽、封窑 3D 八柱绝界。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -134,7 +133,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const def = data.hero(h.kind);
     const o_opt = st.out;
 
-    // 3D Iron Mace Ribbon on swings & Q slam.
     if (st.clip) |c| {
         const swing = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q;
         const t = st.clip_t - c.hit;
@@ -145,7 +143,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Dynamic team-colored Q & E telegraphs.
     if (h.cast.slot == 0 or h.cast.slot == 2) {
         const a = &def.abilities[h.cast.slot];
         const f = std.math.clamp(1 - h.cast.t / @max(a.windup, 0.01), 0, 1);
@@ -155,7 +152,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (h.cast.slot == 0) if (o_opt) |o| v.part1(o.head, 0.4 + 0.5 * f, k3(hue, 1.0 * f));
     }
 
-    // Passive stacks (1..2) orbiting smoke motes.
     if (sk_h.stacks > 0) {
         for (0..@min(sk_h.stacks, 2)) |i| {
             const a = v.time * 2.8 + @as(f32, @floatFromInt(i)) * pi;
@@ -164,7 +160,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Darkness Rise aura.
     if (sk_h.aura_t > 0) {
         const ar = mm(data.mordekaiser.aura_r);
         b.ring(p, ar, 0.11, hue, 0.58);
@@ -173,12 +168,10 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.motes(at(p, 0.5), v.rate(14, dt), ar * 0.8, hue, 1.8);
     }
 
-    // W kiln shell active.
     if (sk_h.w_shield_t > 0) {
         b.ring(p, 1.35, 0.10, hue, 0.72);
     }
 
-    // R 3D Obsidian Kiln Realm (8 vertical obsidian energy pillars + connecting indigo wires).
     if (sk_h.realm_t > 0) {
         const cp = wm(sk_h.realm_center);
         const rr = mm(data.mordekaiser.r_r);

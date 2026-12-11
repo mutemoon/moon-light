@@ -1,4 +1,3 @@
-//! 隙's casts for `look cast:ash:*`: R needs three presses, E needs a wall.
 const game = @import("sim/game.zig");
 const App = @import("app.zig").App;
 const Vec2 = @import("math").Vec2;
@@ -13,18 +12,17 @@ fn findWall(g: *game.Game, from: Vec2) ?struct { dir: Vec2, w: ash.Wall } {
     return null;
 }
 
-/// Issue the cast for `slot` aimed at `at`, setting up what the kit needs. The camera follows E to its wall.
 pub fn cast(a: *App, slot: u8, at: Vec2) void {
     const g = a.g;
     var me = g.w.get(g.player, .pos).?.p;
     var target = at;
     switch (slot) {
-        3 => { // a zigzag through the two dummies, the heavy last leg ending on the first
+        3 => {
             const d0 = g.w.get(g.heroes[1][0], .pos).?.p;
             const d1 = g.w.get(g.heroes[1][1], .pos).?.p;
             for ([_]Vec2{ d1.add(.{ .x = 120, .y = -180 }), d0.add(.{ .x = 260, .y = 260 }), d0.add(.{ .x = -60, .y = -40 }) }) |p| g.command(g.player, .{ .cast = .{ .slot = 3, .at = p } });
         },
-        2 => { // walk the ring until a wall is in reach, stand there, vault off it toward the dummies
+        2 => {
             if (findWall(g, me) == null) {
                 const k: f32 = 14000.0 / 106.0;
                 me = .{ .x = 45 * k, .y = 55 * k };

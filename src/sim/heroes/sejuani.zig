@@ -1,4 +1,3 @@
-//! Sejuani — Fury of the North: AP/tank vanguard with Frost Armor, Icebreaker 10% max-HP shatter, wall-crossing charge, two-swing flail, Permafrost 4-stack stun, and Glacial Prison storm.
 const c = @import("common.zig");
 
 const u_frost_armor: usize = 0;
@@ -17,7 +16,7 @@ const cast_fx_e: u8 = 1 << 2;
 const cast_fx_r: u8 = 1 << 3;
 
 const frost_linger_tag: f32 = 801.0;
-const frost_stack_base: f32 = 810.0; // 811..814 = 1..4 stacks
+const frost_stack_base: f32 = 810.0;
 const permafrost_cd_tag: f32 = 820.0;
 const icebreaker_tag: f32 = 830.0;
 const r_icebreaker_tag: f32 = 831.0;
@@ -342,7 +341,6 @@ fn stepQDashHits(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *const c.data.Sta
     return stopped_on_hero;
 }
 
-/// Applies Frost Armor bonus armor and magic resist when active.
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     if (h.kit.dyn.u[u_frost_armor] == 1) {
         s.armor += 10.0 + s.armor * 0.50;
@@ -350,7 +348,6 @@ pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     }
 }
 
-/// Scales Arctic Assault (Q) mana cost across ranks (60/65/70/75/80).
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     if (slot == 0) {
         return 60.0 + 5.0 * @as(f32, @floatFromInt(c.rankIdx(h.rank[0], 5)));
@@ -358,14 +355,12 @@ pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     return c.spellbook.resolveSlot(h, slot).def.mana;
 }
 
-/// Grants slow immunity while Frost Armor is active.
 pub fn onIncomingCc(g: *const c.Game, dst: c.Entity, h: *c.comp.Hero, cc: c.data.Cc) bool {
     _ = g;
     _ = dst;
     return h.kit.dyn.u[u_frost_armor] == 1 and cc == .slow;
 }
 
-/// Triggers Frost Armor's 3-second combat linger upon taking damage.
 pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dtype: c.data.DamageType) void {
     _ = max_hp;
     _ = dtype;
@@ -378,14 +373,12 @@ pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32,
     }
 }
 
-/// Basic attacks shatter frozen targets for 10% max HP or apply 1 Frost stack.
 pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
     if (!shatterIfFrozen(g, e, target)) {
         addFrostStack(g, e, target);
     }
 }
 
-/// Resolves Glacial Prison (R) projectile impact: distance-scaled damage/stun, Icebreaker mark, and storm zone.
 pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
     _ = dealt;
     if (tu.kind.structure()) return;
@@ -424,7 +417,6 @@ pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, 
     } });
 }
 
-/// Restricts Permafrost (E) to targets within 600 range that have 4 Frost stacks.
 pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
     _ = h;
     if (slot == 2) {
@@ -433,7 +425,6 @@ pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor:
     return true;
 }
 
-/// Executes Sejuani Q/W/E/R active abilities.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -548,7 +539,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-/// Updates Frost Armor state, windup telegraphs/tethers, Arctic Assault dash collision, Winter's Wrath second swing, and Glacial Prison storm slows.
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (g.aliveUnit(e) == null) {
         h.kit.dyn.u[u_frost_armor] = 0;
@@ -568,7 +558,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
 
-    // Passive: Frost Armor out-of-combat restore & 3s linger expiration
     if (h.kit.dyn.u[u_frost_linger] == 1) {
         if (b == null or !hasSelfMarker(b.?, frost_linger_tag)) {
             h.kit.dyn.u[u_frost_linger] = 0;
@@ -578,7 +567,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[u_frost_armor] = 1;
     }
 
-    // Windup telegraphs (W1 cone, E freeze tether, R skillshot line) emitted once per cast.
     if (h.cast.slot == 1 and h.cast.t > 0) {
         if ((h.kit.dyn.u[u_cast_fx] & cast_fx_w) == 0) {
             h.kit.dyn.u[u_cast_fx] |= cast_fx_w;
@@ -634,7 +622,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[u_cast_fx] &= ~cast_fx_r;
     }
 
-    // Q dash collision sweep
     if (h.kit.dyn.u[u_q_dashing] == 1) {
         const m = g.w.get(e, .mover);
         if (stepQDashHits(g, e, h, st, pos)) {
@@ -648,7 +635,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W second swing timer & telegraph tracking
     if (h.kit.dyn.u[u_w_pending] == 1) {
         const tele_e = h.kit.dyn.ent[1];
         if (!tele_e.isNone()) {
@@ -663,7 +649,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R glacial zone continuous slow & final shatter burst
     for (g.fields.list) |f| {
         if (f.kind != .ground_zone or f.slot != 3 or f.left <= 0 or !f.owner.eql(e)) continue;
         const targets = c.effect.queryCircle(g, e, my_team, f.p, f.radius, .{});
@@ -684,7 +669,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     }
 }
 
-/// Bot combo: R long-range engage -> E Permafrost stun when 4 stacks ready -> Q gap close -> W double swing.
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const g = ctx.g;
     const e = ctx.e;
@@ -735,12 +719,10 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
     g.w.get(foe, .hero).?.mp = g.w.get(foe, .stats).?.mp;
 
-    // Out-of-combat Frost Armor should be active at start
     const st_armored = g.w.get(p, .stats).?.*;
     try std.testing.expect(st_armored.armor > def.base.armor + def.per.armor * 17.0 + 30.0);
     try std.testing.expect(st_armored.mr > def.base.mr + def.per.mr * 17.0 + 20.0);
 
-    // Static creep dummy without .mover in melee range
     const creep = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6510, .y = 7000 }, .prev = .{ .x = 6510, .y = 7000 } },
         .unit = c.comp.Unit{ .kind = .wolf_big, .team = 2, .radius = 70 },
@@ -750,7 +732,6 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     });
     g.tick();
 
-    // W emits telegraph_cone during windup, telegraph_rect for W2, applies 2 Frost stacks, and slows on W2
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, creep) } });
     c.runSim(g, 0.05);
     var saw_w1_cone = false;
@@ -770,13 +751,11 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.slow) or frostStacks(g.w.get(creep, .buffs).?, p) >= 2);
     try std.testing.expectEqual(@as(u8, 2), frostStacks(g.w.get(creep, .buffs).?, p));
 
-    // Basic attack twice to reach 4 Frost stacks, then stop attacking
     g.command(p, .{ .attack = creep });
     c.runSim(g, 2.2);
     g.command(p, .{ .stop = {} });
     try std.testing.expectEqual(@as(u8, 4), frostStacks(g.w.get(creep, .buffs).?, p));
 
-    // Cast E (Permafrost): spawns slot-2 tether during windup, then stuns for 1s and marks Icebreaker
     const creep_hp_e = g.w.get(creep, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, creep) } });
     c.runSim(g, 0.05);
@@ -789,14 +768,12 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_e);
 
-    // Basic attack shatters Icebreaker for 10% max HP (capped at 300 vs wild)
     const creep_hp_pre_shatter = g.w.get(creep, .health).?.hp;
     g.command(p, .{ .attack = creep });
     c.runSim(g, 0.7);
     g.command(p, .{ .stop = {} });
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_pre_shatter - 250.0);
 
-    // Verify Q dash + knockup and R Glacial Prison on lvl-18 foe (clear of static creep hitbox)
     g.teleport(foe, .{ .x = 5900, .y = 7000 });
     g.tick();
     const foe_hp_r = g.w.get(foe, .health).?.hp;
@@ -817,7 +794,6 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     };
     try std.testing.expect(saw_r_zone);
 
-    // Q into stunned foe knocks up and shatters R's Icebreaker for 10% max HP
     const foe_hp_q = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.65);

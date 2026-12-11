@@ -1,4 +1,3 @@
-//! Signed-distance toolkit for sculpting. `S` carries distance and a material index.
 const std = @import("std");
 pub const V = @import("math").Vec3;
 
@@ -20,7 +19,6 @@ pub fn smooth(a: f32, b: f32, x: f32) f32 {
 pub fn mirrorZ(p: V) V {
     return v(p.x, p.y, @abs(p.z));
 }
-/// Rotate `p` into the frame of something centred at `c` (inverse rotations).
 pub fn rz(p: V, c: V, a: f32) V {
     const q = p.sub(c);
     const s = @sin(-a);
@@ -51,7 +49,6 @@ pub fn ell(p: V, c: V, r: V) f32 {
     if (k1 < 1e-6) return -@min(r.x, @min(r.y, r.z));
     return k0 * (k0 - 1) / k1;
 }
-/// Capsule with linearly varying radius.
 pub fn cap(p: V, a: V, b: V, ra: f32, rb: f32) f32 {
     const pa = p.sub(a);
     const ba = b.sub(a);
@@ -65,7 +62,6 @@ pub fn box(p: V, c: V, h: V, r: f32) f32 {
     const z = @abs(q.z) - h.z + r;
     return len(v(@max(x, 0), @max(y, 0), @max(z, 0))) + @min(@max(x, @max(y, z)), 0) - r;
 }
-/// Y-axis cylinder, optional taper (radius at bottom/top).
 pub fn cyl(p: V, c: V, r0: f32, r1: f32, h: f32, rd: f32) f32 {
     const q = p.sub(c);
     const t = clamp(q.y / (2 * h) + 0.5, 0, 1);
@@ -78,7 +74,6 @@ pub fn torus(p: V, c: V, R: f32, r: f32) f32 {
     const x = @sqrt(q.x * q.x + q.z * q.z) - R;
     return @sqrt(x * x + q.y * q.y) - r;
 }
-/// Faceted crystal: hexagonal prism tapering to a point along +y of the local frame.
 pub fn crystal(p: V, r: f32, h: f32) f32 {
     const a = std.math.atan2(p.z, p.x);
     const sec = std.math.tau / 6.0;
@@ -88,7 +83,6 @@ pub fn crystal(p: V, r: f32, h: f32) f32 {
     const tip = (rr * h * 0.5 / r + p.y - h) * 0.85 * r / @sqrt(r * r + h * h * 0.25);
     return @max(@max(side, tip), -p.y - h * 0.2);
 }
-/// Distance to a closed polygon in 2D.
 pub fn poly(px: f32, py: f32, pts: []const [2]f32) f32 {
     var d: f32 = 1e9;
     var s: f32 = 1;
@@ -111,10 +105,9 @@ pub fn poly(px: f32, py: f32, pts: []const [2]f32) f32 {
     }
     return s * @sqrt(d);
 }
-/// Smooth profile for solids of revolution: the first and last points sit on the axis, everything between is a Catmull-Rom curve.
 pub fn spline(comptime pts: []const [2]f32) [(pts.len - 3) * 6 + 3][2]f32 {
     @setEvalBranchQuota(20000);
-    const n = pts.len - 2; // interior points
+    const n = pts.len - 2;
     var out: [(pts.len - 3) * 6 + 3][2]f32 = undefined;
     out[0] = pts[0];
     var k: usize = 1;
@@ -133,7 +126,6 @@ pub fn spline(comptime pts: []const [2]f32) [(pts.len - 3) * 6 + 3][2]f32 {
     out[k + 1] = pts[pts.len - 1];
     return out;
 }
-/// Extrude a 2D distance to half-thickness `h`, bevelled like a blade: thins toward the outline.
 pub fn bevel(d2: f32, z: f32, h: f32, slope: f32) f32 {
     const thick = @min(h, -d2 * slope);
     return @max(d2, (@abs(z) - thick) / @sqrt(1 + slope * slope));
@@ -156,14 +148,12 @@ pub fn m(d: f32, mat: u8) S {
 }
 
 pub const PlateOpt = struct { off: f32, base: u8, trim: u8, w: f32 = 0.02, raise: f32 = 0.010, inlay: f32 = 0.018 };
-/// Armour fitted over `body`, cut by `region` (<0 inside), with a raised trim and an engraved line.
 pub fn plate(body: f32, region: f32, o: PlateOpt) S {
     const tr = smooth(-o.w - 0.007, -o.w + 0.007, region);
     const line = @max(0, 1 - @abs(region + o.w + o.inlay) / 0.010);
     const off = o.off + o.raise * tr - 0.006 * line;
     return .{ .d = smax(body - off, region, 0.012), .m = if (tr > 0.5) o.trim else o.base };
 }
-/// Layered noise for stone/cloth displacement.
 pub fn hash(x: f32, y: f32, z: f32) f32 {
     const s = @sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.547;
     return s - @floor(s);
@@ -181,7 +171,6 @@ pub fn noise(p: V, f: f32) f32 {
     }
     return r - 0.5;
 }
-/// Flat-faceted chiselled rock displacement.
 pub fn chisel(p: V, f: f32) f32 {
     const q = p.mul(f);
     var best: f32 = 9;
@@ -200,5 +189,5 @@ pub fn chisel(p: V, f: f32) f32 {
             best = d;
         } else second = @min(second, d);
     }
-    return second - best; // 0 on cracks
+    return second - best;
 }

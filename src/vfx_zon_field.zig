@@ -1,4 +1,3 @@
-//! `.zon` persistent fields: ground rings, walls, props, portals, orbiting items.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -36,7 +35,6 @@ fn fieldRiseFrac(elapsed: f32, left: f32, rise_dur: f32, sink_dur: f32) f32 {
     return up_k * dn_k;
 }
 
-/// Skill `slot`'s `part` (`.tether` or `.field`); a slot past the four skills takes the first skill that has one.
 fn skillPart(s: *const zon.Slot, slot: usize, comptime part: []const u8) @FieldType(zon.SkillVfx, part) {
     if (slot < 4) return @field(s.def.skills[slot], part);
     for (&s.def.skills) |*sk| if (@field(sk, part) != null) return @field(sk, part);

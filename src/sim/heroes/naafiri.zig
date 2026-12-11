@@ -583,7 +583,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     c.runSim(g, 2.0);
     try std.testing.expect(c.summon.countOwned(g, p, pack_tag) >= 1);
 
-    // W: Call of the Pack grants 1s untargetability, AD/MS, and bonus packmates
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.25);
     try std.testing.expect(c.kits.untargetable(g, p));
@@ -591,7 +590,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     c.runSim(g, 1.0);
     try std.testing.expect(!c.kits.untargetable(g, p));
 
-    // Q1 + Q2: windup telegraph, bleed, and Q2 consume burst
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.08);
     var saw_q_tele = false;
@@ -609,7 +607,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     const hp2 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp2 < hp1);
 
-    // R: Hounds' Pursuit 0.75s lock-on telegraph, then dash impact & shield
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.channel.active);

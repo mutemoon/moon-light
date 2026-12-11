@@ -1,4 +1,3 @@
-//! 弦 (Cord): 3D 踢腿光刃丝带、双切真伤蓄力环与十字真伤斩、弧扫外圈甜区弧、悬索银丝、3D 六柱月牢结界。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -143,7 +142,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const a1 = &data.hero(.camille).abilities[1];
     const emp_q = ck.q_stage == 2 and ck.q_elapsed >= data.camille.q_true_delay;
 
-    // 3D Kick-Leg Ribbon on attacks, kicks & dives.
     if (st.clip) |c| {
         const kick = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q or c == &clips.q2 or c == &clips.w or c == &clips.e_dive;
         const win = if (c.hit == 0) st.clip_t < 0.26 else (@abs(st.clip_t - c.hit) < 0.16);
@@ -157,7 +155,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 18)], 0.30, 0.20, m3(hue, moon, 0.45), 1.2);
     }
 
-    // Dynamic W inner cone + high-contrast outer sweetspot arc_band telegraph.
     if (h.cast.slot == 1) {
         const f = std.math.clamp(1 - h.cast.t / @max(a1.windup, 0.01), 0, 1);
         const wr = mm(a1.range);
@@ -167,7 +164,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p, wr, wr, m3(hue, moon, 0.55), 0.65 + 0.30 * f, .arc_band, face, a1.radius, 0.066, 1, f, ratio);
     }
 
-    // Q2 true-damage charge timing ring.
     if (ck.q_win > 0) {
         if (ck.q_stage == 2 and !emp_q) {
             const qf = std.math.clamp(ck.q_elapsed / data.camille.q_true_delay, 0, 1);
@@ -180,7 +176,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // E wall-cling grapple line + lance-dive strip telegraph.
     if (ck.e_wall_t > 0) {
         const wp = wm(ck.e_aim);
         const d = wp.sub(p);
@@ -189,7 +184,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.ring(wp, 0.55, 0.08, hue, 0.85);
     }
 
-    // R 3D Hexagonal Moon-Cage.
     if (ck.r_arena_t > 0) {
         const cp = wm(ck.r_center);
         const r = mm(data.camille.r_arena_r);

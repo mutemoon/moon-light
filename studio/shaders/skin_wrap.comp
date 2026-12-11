@@ -1,50 +1,42 @@
 #version 450
 layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
 
-// =============================================================================
-// Moon Studio L5 GPU Compute XPBD Elastic Skin Thin-Shell & Exact Triangle BVH Solver
-// Optimized for high GPU occupancy on Pascal/Turing/Ampere/Ada:
-//   - Lazy triangle normal loads (55% less VRAM bandwidth in BVH leaf loops!)
-//   - Zero-array two-pass TissueGrid evaluation (0 bytes local spill!)
-//   - Compact 20-byte RayHitRec[24] + Shells[12] (4.5x smaller thread stack!)
-// =============================================================================
-
 struct BvhNode {
-    vec4 bmin_left; // xyz = bmin, w = uintBitsToFloat(left_or_first)
-    vec4 bmax_cnt;  // xyz = bmax, w = uintBitsToFloat(count)
+    vec4 bmin_left;
+    vec4 bmax_cnt;
 };
 
 struct BvhTri {
-    vec4 a_tid;   // xyz = a,  w = uintBitsToFloat(tri_id)
-    vec4 b_sid;   // xyz = b,  w = uintBitsToFloat(shell_id)
-    vec4 c_kind;  // xyz = c,  w = uintBitsToFloat(kind: 0=bone, 1=muscle, 2=fat)
-    vec4 nf_pad;  // xyz = nf
-    vec4 na_pad;  // xyz = na
-    vec4 nb_pad;  // xyz = nb
-    vec4 nc_pad;  // xyz = nc
+    vec4 a_tid;
+    vec4 b_sid;
+    vec4 c_kind;
+    vec4 nf_pad;
+    vec4 na_pad;
+    vec4 nb_pad;
+    vec4 nc_pad;
 };
 
 struct SdfSeg {
-    vec4 a_rua;   // xyz = a, w = ru_a
-    vec4 b_rub;   // xyz = b, w = ru_b
-    vec4 u_rva;   // xyz = u_ax, w = rv_a
-    vec4 v_rvb;   // xyz = v_ax, w = rv_b
+    vec4 a_rua;
+    vec4 b_rub;
+    vec4 u_rva;
+    vec4 v_rvb;
 };
 
 struct SdfStrand {
-    vec4 bmin_start; // xyz = bmin, w = uintBitsToFloat(seg_start)
-    vec4 bmax_cnt;   // xyz = bmax, w = uintBitsToFloat(seg_count)
-    uvec4 flags;     // x = part_mask, y = is_bone, z = is_fascia, w = 0
+    vec4 bmin_start;
+    vec4 bmax_cnt;
+    uvec4 flags;
 };
 
 struct VertStatic {
-    vec4 orig_pos_act;  // xyz = orig_pos, w = active (>0.5)
-    vec4 orig_nrm_mask; // xyz = orig_norm, w = uintBitsToFloat(part_mask)
-    vec4 bio0;          // ligament_pin, adipose_w, laxity_w, face_lock
-    vec4 bio1;          // collar_bridge, extremity_w, ankle_taut_w, sole_w
-    vec4 bio2;          // toe_w, is_extremity (>0.5), 0, 0
-    uvec4 topo;         // adj_off, adj_deg, edge_off, edge_cnt
-    uvec4 qtopo;        // quad_off, quad_cnt, 0, 0
+    vec4 orig_pos_act;
+    vec4 orig_nrm_mask;
+    vec4 bio0;
+    vec4 bio1;
+    vec4 bio2;
+    uvec4 topo;
+    uvec4 qtopo;
 };
 
 struct EdgeRef {
@@ -68,16 +60,16 @@ layout(std430, binding = 10) buffer PosBBuf             { vec4 pos_b[]; };
 layout(std430, binding = 11) buffer NormBuf             { vec4 vnorm[]; };
 
 layout(std140, binding = 12) uniform SimUbo {
-    uvec4 bone_roots[3];   // 10 L1 Bone BVH roots
-    uvec4 soft_roots[3];   // 10 L2 Muscle BVH roots
-    uvec4 fat_roots[3];    // 10 optional L3 Fat BVH roots
-    vec4 grid_info;        // x = y_min, y = y_inv, z = num_strands, w = 0
-    vec4 phys0;            // x = tight, y = laxity, z = bend_k, w = fat_excess
-    vec4 phys1;            // x = body_fat_pct, y = stylize_anime, z = bone_min, w = soft_min
+    uvec4 bone_roots[3];
+    uvec4 soft_roots[3];
+    uvec4 fat_roots[3];
+    vec4 grid_info;
+    vec4 phys0;
+    vec4 phys1;
 } sim;
 
 layout(push_constant) uniform PC {
-    uint pass_id;  // 0=normals, 1=external_6a, 2=xpbd_edges_6b, 3=taubin, 4=strict_barrier, 5=collar_tan_7b
+    uint pass_id;
     uint nv;
     uint src_is_b;
     uint flags;
@@ -136,7 +128,6 @@ bool rayAabbHit(vec3 bmin, vec3 bmax, vec3 orig, vec3 inv_dir, float t_min_in, f
     return tmax >= tmin;
 }
 
-// Lazy-load Voronoi closest point: only loads pseudo-normals from VRAM if d2 beats current best!
 vec3 closestPointOnTri(vec3 p, vec3 a, vec3 b, vec3 c, out uint feat) {
     vec3 ab = b - a;
     vec3 ac = c - a;
@@ -202,7 +193,6 @@ struct DualHit {
     TriHit soft;
 };
 
-// Single-tissue exact nearest query: shrinks `prune_r2` directly to `best.abs_dist2` on the very first leaf!
 void queryTreeSingle(uint root_idx, vec3 p, vec3 n_skin, float max_r2, inout TriHit best) {
     if (root_idx == INVALID_IDX) return;
     vec4 rbmin = nodes[root_idx].bmin_left;
@@ -282,12 +272,11 @@ DualHit queryParts(uint part_mask, vec3 p, vec3 n_skin, float max_radius) {
     return dh;
 }
 
-// Compact 20-byte RayHitRec (no vec3 nf wasted!) + lean fixed bounds
 struct RayHitRec {
     float t;
     uint tri_id;
     uint shell_id;
-    uint flags; // bit0: is_exit, bit1: is_bone
+    uint flags;
     float nd;
 };
 
@@ -482,9 +471,6 @@ RayBarrierHit queryOutwardRay(uint part_mask, vec3 p, vec3 n_skin, float t_max) 
     return out_h;
 }
 
-// =============================================================================
-// Zero-Array Two-Pass TissueGrid Evaluation (0 bytes local spill!)
-// =============================================================================
 float evalSegDist(SdfSeg s, vec3 p) {
     vec3 ab = s.b_rub.xyz - s.a_rua.xyz;
     float ab2 = dot(ab, ab);
@@ -511,7 +497,6 @@ float evalTissueGridD(vec3 p, uint part_mask) {
     uint cnt = band_data[32u + ib];
     if (cnt == 0u) return 1e6;
 
-    // Pass 1: find d_hard (0 local array!)
     float d_hard = 1e6;
     for (uint k = 0u; k < cnt; ++k) {
         uint sid = band_data[64u + off + k];
@@ -524,7 +509,6 @@ float evalTissueGridD(vec3 p, uint part_mask) {
     }
     if (d_hard > 1e5) return 1e6;
 
-    // Pass 2: Log-Sum-Exp blend strictly for strands within d_hard + SMOOTH_CUTOFF!
     float cutoff_r = max(d_hard + SMOOTH_CUTOFF, 0.0);
     float cutoff_r2 = cutoff_r * cutoff_r;
     float sum_w = 0.0;
@@ -553,7 +537,6 @@ void main() {
 
     VertStatic vs = vstat[i];
 
-    // PASS 0: Lock-free vertex normal recomputation
     if (pc.pass_id == 0u) {
         uint qoff = vs.qtopo.x;
         uint qcnt = vs.qtopo.y;
@@ -594,7 +577,6 @@ void main() {
     float toe_w     = vs.bio2.x;
     bool is_ext     = (vs.bio2.y > 0.5);
 
-    // PASS 1: Step 6A External Forces + ProjectOntoBarrier (In-Place)
     if (pc.pass_id == 1u) {
         float anneal = pc.p0;
         float tight = sim.phys0.x;
@@ -709,7 +691,6 @@ void main() {
         return;
     }
 
-    // PASS 2: Lock-Free Gather XPBD Membrane Stretch
     if (pc.pass_id == 2u) {
         float tight = sim.phys0.x;
         float laxity = sim.phys0.y;
@@ -750,7 +731,6 @@ void main() {
         return;
     }
 
-    // PASS 3: Volume-Preserving Taubin Smooth
     if (pc.pass_id == 3u) {
         uint deg = vs.topo.y;
         if (deg > 0u && face_lock <= 0.5) {
@@ -767,7 +747,6 @@ void main() {
         return;
     }
 
-    // PASS 4: Strict Per-Part Exact Triangle BVH + Net-Exit Outward Ray Barrier Pass
     if (pc.pass_id == 4u) {
         uint steps = pc.flags & 0xFFFFu;
         bool use_audit = ((pc.flags >> 16u) & 1u) != 0u;
@@ -840,7 +819,6 @@ void main() {
         return;
     }
 
-    // PASS 5: Step 7B Pure-Tangential Collar Relaxation
     if (pc.pass_id == 5u) {
         uint deg = vs.topo.y;
         if (deg > 0u && face_lock <= 0.5) {

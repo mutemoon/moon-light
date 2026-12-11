@@ -9,13 +9,16 @@ const DIVISIONS = 4;
 const DIVISION_POINTS = 50;
 
 const FLOORS: readonly (readonly [Tier, number])[] = [
-  ["moon", 2300],
-  ["kintsugi", 2100],
-  ["crackle", 1900],
-  ["kiln", 1700],
-  ["glaze", 1500],
-  ["biscuit", 1300],
-  ["clay", 0],
+  ["challenger", 2700],
+  ["grandmaster", 2500],
+  ["master", 2300],
+  ["diamond", 2100],
+  ["emerald", 1900],
+  ["platinum", 1700],
+  ["gold", 1500],
+  ["silver", 1300],
+  ["bronze", 1100],
+  ["iron", 0],
 ];
 
 export interface Standing {
@@ -27,10 +30,11 @@ export interface Standing {
 export const newStanding = (): Standing => ({ points: START_POINTS, wins: 0, losses: 0 });
 
 export function rankOf(s: Standing): Rank {
-  const [tier, floor] = FLOORS.find(([, low]) => s.points >= low) ?? ["clay", 0];
-  const base = tier === "clay" ? 1100 : floor;
+  const [tier, floor] = FLOORS.find(([, low]) => s.points >= low) ?? ["iron", 0];
+  const base = tier === "iron" ? 900 : floor;
   const step = Math.min(DIVISIONS - 1, Math.max(0, Math.floor((s.points - base) / DIVISION_POINTS)));
-  const division = tier === "moon" ? 1 : DIVISIONS - step;
+  const apex = tier === "master" || tier === "grandmaster" || tier === "challenger";
+  const division = apex ? 1 : DIVISIONS - step;
   return { tier, division, points: s.points, wins: s.wins, losses: s.losses, placements_left: Math.max(0, PLACEMENTS - s.wins - s.losses) };
 }
 

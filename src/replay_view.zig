@@ -1,6 +1,3 @@
-//! Watching a recorded match (net/replay.zig): a background scan replays the whole tape once, leaving a snapshot every
-//! `every` ticks and the kills and fallen buildings for the timeline, so a drag lands anywhere within a frame or two.
-//! Playback re-runs the simulation from the tape; orders from the screen are sealed off (`Game.sealed`).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const replay = @import("net/replay.zig");
@@ -12,16 +9,13 @@ const Game = game.Game;
 const Ui = ui_mod.Ui;
 const Rect = ui_mod.Rect;
 
-/// Ticks between snapshots: a jump re-simulates at most this many (15 s, about 15 ms).
 pub const every: u32 = 450;
 pub const speeds = [_]f32{ 0.25, 0.5, 1, 2, 4, 8, 16 };
-/// Most ticks one frame may run; beyond it playback slows rather than stalls the screen.
 const frame_budget = 160;
 const max_marks = 4096;
 
 pub const Mark = struct {
     tick: u32,
-    /// Team that lost the unit.
     team: u8,
     building: bool,
 };
@@ -30,33 +24,25 @@ const gpa = std.heap.smp_allocator;
 
 pub const Viewer = struct {
     tape: replay.Tape,
-    /// Full replay path (used to highlight the active match in the switcher list).
     path: []u8,
-    /// File name without folders, for the panel.
     name: []u8,
     cur: replay.Cursor = .{},
     speed: usize = 2,
     paused: bool = false,
-    /// Simulated seconds owed to the next tick.
     acc: f32 = 0,
-    /// Seat whose hero the camera and HUD follow.
     follow: u8 = 0,
     dragging: bool = false,
-    /// Set by the panel when time jumped, so the caller can drop effects that belong to the old moment.
     jumped: bool = false,
 
-    // Written by the scan thread, published through the atomics.
     snaps: [][]u8,
     ready: std.atomic.Value(u32) = .init(0),
     marks: [max_marks]Mark = undefined,
     mark_n: std.atomic.Value(u32) = .init(0),
     scanned: std.atomic.Value(u32) = .init(0),
-    /// First checkpoint whose digest differs (the tape was made by another build), or maxInt.
     diverged: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
     stop: std.atomic.Value(bool) = .init(false),
     thread: ?std.Thread = null,
 
-    /// Takes the recording's bytes (may free them after). `g` must be a fresh game made by `options`.
     pub fn open(bytes: []const u8, path: []const u8) !*Viewer {
         var tape = try replay.Tape.parse(gpa, bytes);
         errdefer tape.deinit(gpa);
@@ -91,7 +77,6 @@ pub const Viewer = struct {
         gpa.destroy(v);
     }
 
-    /// Replays the tape once on its own game, leaving snapshots and timeline marks behind.
     fn scan(v: *Viewer) void {
         const g = v.tape.create(gpa) catch return;
         defer g.destroy();
@@ -136,14 +121,12 @@ pub const Viewer = struct {
         return v.scanned.load(.acquire) >= v.tape.end;
     }
 
-    /// Latest tick a jump can reach without re-simulating from far away.
     fn reach(v: *const Viewer) u32 {
         if (v.done()) return v.tape.end;
         const r = v.ready.load(.acquire);
         return @max(v.cur.tick, if (r == 0) 0 else (r - 1) * every);
     }
 
-    /// Runs the ticks `dt` of real time owes at the current speed; returns the simulated seconds left over.
     pub fn advance(v: *Viewer, g: *Game, dt: f32) f32 {
         v.point(g);
         if (v.paused or v.dragging) {
@@ -167,13 +150,10 @@ pub const Viewer = struct {
         return v.acc;
     }
 
-    /// The camera and HUD look through the followed hero.
     pub fn point(v: *const Viewer, g: *Game) void {
         g.player = g.seatHero(v.follow);
     }
 
-    /// Puts `g` at `tick` (clamped to what the scan has reached): from the nearest snapshot behind it, or from where it
-    /// stands when that is closer.
     pub fn seek(v: *Viewer, g: *Game, tick_in: u32) void {
         const tick = @min(tick_in, v.reach());
         if (tick == v.cur.tick) return;
@@ -209,8 +189,6 @@ pub const Viewer = struct {
         if (!up and v.speed > 0) v.speed -= 1;
     }
 
-    // ------------------------------------------------------------------ panel
-
     const white = ui_mod.rgba(style.ui.text, 1);
     const dim = ui_mod.rgba(style.ui.dim, 1);
     const leaf = ui_mod.rgba(style.ui.sprout, 1);
@@ -219,13 +197,11 @@ pub const Viewer = struct {
     pub const panel_w: f32 = 668;
     pub const panel_h: f32 = 84;
 
-    /// Under the top bar; once the match is over, above the button that leaves, clear of the result.
     pub fn rect(u: *const Ui, over: bool) Rect {
         const y = if (over) u.h - 68 - u.safe_bottom - panel_h else 52 + u.safe_top;
         return .{ .x = u.w / 2 - panel_w / 2, .y = y, .w = panel_w, .h = panel_h };
     }
 
-    /// The transport bar: play, speed, followed hero, and the timeline to drag. `down`: left button held.
     pub fn panel(v: *Viewer, u: *Ui, g: *Game, down: bool, reveal: *bool, drawer_open: *bool) void {
         const r = rect(u, g.winner != null);
         u.panel(r);
@@ -234,7 +210,6 @@ pub const Viewer = struct {
         if (button(u, .{ .x = x0, .y = row - 13, .w = 52, .h = 26 }, if (v.paused) "播放" else "暂停", true)) v.toggle(g);
         u.print(x0 + 62, row, 15, .left, white, "{f} / {f}", .{ clock(v.cur.tick), clock(v.tape.end) });
 
-        // Speed: one cut per setting, the live one lit.
         var sx = r.x + 190;
         for (speeds, 0..) |s, i| {
             var buf: [8]u8 = undefined;
@@ -256,7 +231,6 @@ pub const Viewer = struct {
         const vb: Rect = .{ .x = lb.x - 8 - 98, .y = row - 13, .w = 98, .h = 26 };
         if (button(u, vb, if (reveal.*) "全图视野  V" else "一方视野  V", true)) reveal.* = !reveal.*;
 
-        // Timeline: scanned stretch, played stretch, kills above, buildings taller, the head.
         const track: Rect = .{ .x = x0, .y = r.y + 56, .w = r.w - 28, .h = 8 };
         const end: f32 = @floatFromInt(@max(v.tape.end, 1));
         const fx = struct {
@@ -272,7 +246,7 @@ pub const Viewer = struct {
         const n = v.mark_n.load(.acquire);
         for (v.marks[0..n]) |m| {
             const mx = fx(track, m.tick, end);
-            const col = ui_mod.rgba(view_state.color(m.team ^ 1), 0.95); // the team that scored
+            const col = ui_mod.rgba(view_state.color(m.team ^ 1), 0.95);
             if (m.building) {
                 u.rect(.{ .x = mx - 1.5, .y = track.y - 13, .w = 3, .h = 11 }, col);
             } else u.rect(.{ .x = mx - 1, .y = track.y - 7, .w = 2, .h = 5 }, col);
@@ -327,7 +301,6 @@ fn clock(tick: u32) Clock {
     return .{ .s = @intFromFloat(@as(f32, @floatFromInt(tick)) * game.dt) };
 }
 
-/// Replay files under `replays/` and `python/runs/*/replays/`, newest first.
 pub const Found = struct {
     path: []u8,
     mtime: i96,
@@ -358,7 +331,6 @@ pub fn freeFound(list: *std.ArrayList(Found)) void {
     list.deinit(gpa);
 }
 
-/// Newest replay inside a folder, or null.
 pub fn newestIn(io: std.Io, dir_path: []const u8) ?[]u8 {
     var dir = std.Io.Dir.cwd().openDir(io, dir_path, .{ .iterate = true }) catch return null;
     defer dir.close(io);
@@ -388,7 +360,6 @@ fn nextSep(s: []const u8, start: usize) ?usize {
     return null;
 }
 
-/// Group label for a replay path: `<run_id>` under `python/runs/` or `replays/<group>/`, else root name.
 pub fn groupOf(path: []const u8) []const u8 {
     var s = path;
     if (s.len >= 2 and s[0] == '.' and isSep(s[1])) s = s[2..];
@@ -464,7 +435,6 @@ pub const BrowserAction = union(enum) {
     open: []const u8,
 };
 
-/// Grouped replay catalog driving both the front-menu modal (`R`) and the in-replay switcher drawer (`L`).
 pub const Browser = struct {
     items: std.ArrayList(Found) = .empty,
     groups: std.ArrayList(Group) = .empty,
@@ -527,7 +497,7 @@ pub const Browser = struct {
         for (b.groups.items) |*g| {
             g.start = off;
             off += g.len;
-            g.len = 0; // temporarily used as write cursor
+            g.len = 0;
         }
         if (gpa.alloc(Found, b.items.items.len)) |ordered| {
             defer gpa.free(ordered);
@@ -672,7 +642,6 @@ pub const Browser = struct {
         if (Viewer.button(u, dn, "▼", off.* + vis < total)) applyScroll(off, total, vis, 1);
     }
 
-    /// Left-side in-replay switcher drawer: grouped runs on top, replays below, click any item to play.
     pub fn drawDrawer(b: *Browser, u: *Ui, active_path: []const u8, scroll: f32) BrowserAction {
         const white = ui_mod.rgba(style.ui.text, 1);
         const dim = ui_mod.rgba(style.ui.dim, 1);
@@ -698,7 +667,6 @@ pub const Browser = struct {
         }
         if (b.selected_group >= b.groups.items.len) b.selected_group = 0;
 
-        // Groups box
         const g_vis: usize = 5;
         applyScroll(&b.group_scroll, b.groups.items.len, g_vis, 0);
         u.print(r.x + 12, r.y + 48, 12, .left, sprout, "训练分组 ({d})", .{b.groups.items.len});
@@ -727,7 +695,6 @@ pub const Browser = struct {
             }
         }
 
-        // Replays in selected group
         const grp = b.groups.items[b.selected_group];
         const i_top = g_box.y + g_box.h + 28;
         const i_bot = r.y + r.h - 42;
@@ -753,7 +720,6 @@ pub const Browser = struct {
             if (drawReplayRow(u, row, f, active)) out = .{ .open = f.path };
         }
 
-        // Prev / Next match buttons
         const fw = (r.w - 28) / 2;
         const b_prev: Rect = .{ .x = r.x + 10, .y = r.y + r.h - 34, .w = fw, .h = 24 };
         const b_next: Rect = .{ .x = r.x + 18 + fw, .y = r.y + r.h - 34, .w = fw, .h = 24 };
@@ -762,7 +728,6 @@ pub const Browser = struct {
         return out;
     }
 
-    /// Two-column grouped replay picker for the front menu (`R`).
     pub fn drawModal(b: *Browser, u: *Ui, scroll: f32) BrowserAction {
         const white = ui_mod.rgba(style.ui.text, 1);
         const dim = ui_mod.rgba(style.ui.dim, 1);

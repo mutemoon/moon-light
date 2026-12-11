@@ -1,13 +1,3 @@
-//! Layer 3 (L3): Museum-Grade Anatomical Subcutaneous Adipose Compartments
-//! Dynamically seated onto L1 Sculpted Bone + L2 Sculpted Muscle outer fascia via `TissueSurfaceSnapper`.
-//!
-//! Architecture:
-//!   - Smooth high-resolution primary domes (up to 11 stations x 12 radial segments) paired with delicate
-//!     feathered transitions eliminate lumpy sausage seams while matching Goldfinger & Anatomy-for-Sculptors plates.
-//!   - Non-sinking valley-bridging fairing lets thin superficial compartments (facial malar/nasolabial/buccal,
-//!     Hoffa's infrapatellar, male pectoral margin) drape continuously across narrow inter-muscular clefts
-//!     without fragmenting underneath high-relief muscles or protruding past the L5 skin shell.
-//!   - Pronounced biological sexual dimorphism driven by `gynoid_bias` & `body_fat_pct`.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -43,7 +33,6 @@ inline fn evalQuad(p0: Vec3, pmid: Vec3, p1: Vec3, t: f32) Vec3 {
     return p0.mul(om * om).add(pmid.mul(2.0 * om * t)).add(p1.mul(t * t));
 }
 
-/// Asymmetric bell profile peaking at `t = peak_t` (0.12..0.88), smoothly tapering to `end0`/`end1`.
 fn asymProfile(t: f32, peak_t: f32, exp0: f32, exp1: f32, end0: f32, end1: f32) f32 {
     const pt = std.math.clamp(peak_t, 0.12, 0.88);
     if (t <= pt) {
@@ -64,36 +53,21 @@ const SheetSpec = struct {
     ru: [MAX_ST]f32 = undefined,
     rv: [MAX_ST]f32 = undefined,
     out_hints: [MAX_ST]Vec3 = undefined,
-    /// Extra outward lift along local surface normal in meters (e.g. teardrop breast / gluteal projection)
     extra_lift_m: [MAX_ST]f32 = @splat(0.0),
-    /// Part mask used when snapping to L1+L2 BVH surface
     snap_mask: u16,
-    /// Part mask stamped onto the emitted `AnatStrand` for L5 part-isolated skin contact
     part_mask: u16,
-    /// Fraction of half-thickness `rv` lifted outward at mid-belly
     embed_mid: f32 = 0.48,
-    /// Fraction of half-thickness `rv` lifted outward at feathered ends
     embed_end: f32 = 0.14,
-    /// Scale applied to global `surface_offset_mm`
     offset_scale: f32 = 0.45,
-    /// Number of non-sinking Laplacian fairing passes on snapped stations
     fair_iters: u8 = 2,
-    /// Bridges narrow inter-muscular clefts by lifting recessed interior stations toward outer ridge chord
     bridge_valleys: bool = false,
-    /// Radial cross-section segments (must be even and <= 12)
     radial_segs: u8 = 10,
-    /// SDF smooth-union radius contributing to L5 tissue grid
     skin_blend: f32 = 0.018,
-    /// Weight on measured BVH surface normal vs anatomical hint
     normal_blend: f32 = 0.60,
     snap_to_muscle: bool = true,
     surface_offset_mm: f32 = 2.0,
 };
 
-/// Core anatomical sheet builder:
-/// Snaps every station onto the outer L2 muscle / L1 bone fascia surface, bridges narrow muscle clefts
-/// when requested, applies non-sinking fairing, guarantees twist-free orientation, emits `AnatStrand`,
-/// and records an exact 1:1 `FatTrace`.
 fn emitSurfaceFatSheet(
     scene: *AnatomyScene,
     surface: ?*const ba.TissueSurfaceSnapper,
@@ -149,8 +123,6 @@ fn emitSurfaceFatSheet(
         gap_sum += @abs(lift_mm);
     }
 
-    // Optional valley bridging: prevents thin superficial sheets (e.g. facial SMAS fat compartments over
-    // closely spaced expression muscles) from dipping into narrow inter-muscular clefts and fracturing!
     if (cfg.bridge_valleys) {
         var b_iter: u8 = 0;
         while (b_iter < 2) : (b_iter += 1) {
@@ -163,7 +135,6 @@ fn emitSurfaceFatSheet(
                     tmp_p[i] = final_pts[i].add(surf_nrms[i].mul(lift));
                 }
             }
-            // Gently align end stations if they dropped sharply into a cleft compared to their inner neighbor
             const d0 = final_pts[1].sub(final_pts[0]).dot(surf_nrms[0]);
             if (d0 > 0.0012) tmp_p[0] = final_pts[0].add(surf_nrms[0].mul(@min((d0 - 0.0012) * 0.65, 0.0035)));
             const d1 = final_pts[n - 2].sub(final_pts[n - 1]).dot(surf_nrms[n - 1]);
@@ -173,7 +144,6 @@ fn emitSurfaceFatSheet(
         base_final = final_pts;
     }
 
-    // Non-sinking Laplacian fairing: smooths lateral jitter while strictly prohibiting inward chord collapse!
     var iter: u8 = 0;
     while (iter < cfg.fair_iters) : (iter += 1) {
         var tmp_p = final_pts;
@@ -192,7 +162,6 @@ fn emitSurfaceFatSheet(
         surf_nrms = tmp_n;
     }
 
-    // Twist-free up_hint = weighted outer fascia normal, guaranteed well-orthogonal to start tangent
     var n_acc = Vec3{};
     for (0..n) |i| {
         const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n - 1));
@@ -325,12 +294,9 @@ pub fn build(
     const sp = atlas.sp;
     const fp = sp.fat_params;
     const k = sp.height / 1.629;
-    // Biological adiposity scale: 0.095 lean male -> 0.45x, 0.21 norm female -> 1.0x, 0.36 soft -> 1.71x
     const fat_k = std.math.clamp(sp.body_fat_pct / 0.21, 0.30, 1.85);
-    // Floor scale for structural fat pads (Hoffa, popliteal, Kager, pubic, flank, male pec margin)
     const lean_floor = 0.62 + 0.38 * fat_k;
     const soft = std.math.clamp(fp.pad_softness, 0.50, 1.65);
-    // Gynoid (female) vs Android (male) distribution bias
     const fem = clamp01(fp.gynoid_bias);
     const male_w = 1.0 - fem;
     const snap_on = fp.snap_to_muscle;
@@ -340,17 +306,12 @@ pub fn build(
     const torso_m: u16 = spec.partBit(.torso);
     const hn_m: u16 = spec.partBit(.head_neck);
 
-    // =========================================================================
-    // 0. MIDLINE AXIAL SUPERFICIAL PADS
-    //    (Mental/Submental, Cervicodorsal C7, Suprasternal Notch, Infra-Umbilical Shield & Mons Pubis)
-    // =========================================================================
     if (fp.buccal > 0.02) {
         const g_b = std.math.clamp(fp.buccal, 0.0, 2.0);
         const f_scale = (0.64 + 0.36 * fem) * (0.54 + 0.46 * fat_k) * g_b;
         const chin = anc.chin_menton;
         const hyoid = anc.hyoid;
 
-        // 0A. Mental Fat Pad (#8 in Ref #5): smooth oval cushion seated cleanly atop mentalis!
         const mn0 = chin.add(Vec3.init(-0.015 * k, 0.008 * k, 0.005 * k));
         const mn1 = chin.add(Vec3.init(0.015 * k, 0.008 * k, 0.005 * k));
         const mnm = chin.add(Vec3.init(0.0, 0.006 * k, 0.012 * k));
@@ -373,7 +334,6 @@ pub fn build(
             off_mm,
         );
 
-        // 0B. Submental Fat Pad (#11 in Ref #5): sleek underside cushion bridging chin to hyoid
         const sm0 = chin.add(Vec3.init(0, -0.002 * k, 0.003 * k));
         const sm1 = hyoid.add(Vec3.init(0, 0.005 * k, 0.010 * k));
         const smm = lerpV(sm0, sm1, 0.48).add(Vec3.init(0, -0.004 * k, 0.003 * k));
@@ -402,7 +362,6 @@ pub fn build(
         const xiph = anc.sternum_line[5];
         const sym = anc.pubic_symphysis;
 
-        // 0C. Cervicodorsal Fat Pad (C6-T2 diamond cushion over trapezius aponeurosis, Ref #1 Back)
         const c_top = anc.spinous[5].add(Vec3.init(0, 0.002 * k, -0.007 * k));
         const c_bot = anc.spinous[9].add(Vec3.init(0, -0.002 * k, -0.007 * k));
         const c_mid = anc.spinous[7].add(Vec3.init(0, 0, -0.009 * k));
@@ -425,7 +384,6 @@ pub fn build(
             off_mm,
         );
 
-        // 0D. Suprasternal Notch (Pit of Neck) delicate cushion (Ref #1 Front)
         const jug = anc.sternum_line[0];
         try addQuadSheet(
             scene,
@@ -446,8 +404,6 @@ pub fn build(
             off_mm,
         );
 
-        // 0E. Unified Infra-Umbilical Abdominal Shield Pad (Refs #1 & #2 Goldfinger!)
-        // Seamless rounded oval shield below umbilicus; vanishes on lean males so six-pack rectus stays crisp (Ref #4)!
         const ab_presence = clamp01((fem * 0.85 + (fat_k - 0.55) * 1.10) * g_a);
         if (ab_presence > 0.12) {
             const y_umb = lerp(xiph.y, sym.y, 0.56);
@@ -492,7 +448,6 @@ pub fn build(
             );
         }
 
-        // 0F. Unified Pubic Fat Pad / Mons Pubis (Refs #1, #2 & #4 item #2!)
         const pb0 = sym.add(Vec3.init(0, 0.022 * k, 0.010 * k));
         const pb1 = sym.add(Vec3.init(0, -0.022 * k, 0.002 * k));
         const pbm = sym.add(Vec3.init(0, 0.004 * k, 0.014 * k));
@@ -530,31 +485,22 @@ pub fn build(
         );
     }
 
-    // =========================================================================
-    // BILATERAL ANATOMICAL SUBCUTANEOUS ADIPOSE COMPARTMENTS (Left +X, Right -X)
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const leg_m = ba.legMask(side);
         const foot_m = ba.footMask(side);
         const arm_m = ba.armMask(side);
 
-        // ---------------------------------------------------------------------
-        // 1. HEAD & NECK SUPERFICIAL FAT COMPARTMENTS (Ref #5: 16 Compartments)
-        // Valley-bridging SMAS-level thin sheets riding smoothly over expression muscles without fragmentation!
-        // ---------------------------------------------------------------------
         if (fp.buccal > 0.02) {
             const g_b = std.math.clamp(fp.buccal, 0.0, 2.0);
             const f_scale = (0.62 + 0.38 * fem) * (0.52 + 0.48 * fat_k) * g_b;
-            const zyg0 = anc.zygomatic_arch[si][0]; // anterior malar prominence
+            const zyg0 = anc.zygomatic_arch[si][0];
             const zyg1 = anc.zygomatic_arch[si][1];
             const zyg2 = anc.zygomatic_arch[si][2];
             const gon = anc.gonial_angle[si];
             const mand = anc.mandible_body_lat[si];
             const chin = anc.chin_menton;
 
-            // 1A. Malar / Medial Cheek & Infraorbital Pad (#2 + #3 in Ref #5)
-            // Broad smooth apple-cheek pad strictly below inferior orbital margin, bridging zygomaticus origin!
             const mal0 = Vec3.init(side * 0.024 * k, zyg0.y - 0.008 * k, zyg0.z + 0.020 * k);
             const mal1 = zyg2.add(Vec3.init(side * 0.006 * k, -0.006 * k, 0.008 * k));
             const malm = lerpV(zyg0, zyg1, 0.30).add(Vec3.init(side * 0.004 * k, -0.008 * k, 0.017 * k));
@@ -589,7 +535,6 @@ pub fn build(
                 off_mm,
             );
 
-            // 1B. Nasolabial Fat Compartment (#1 in Ref #5): uninterrupted oblique tear-sheet from alar flank to modiolus!
             const nl0 = Vec3.init(side * 0.018 * k, zyg0.y - 0.013 * k, zyg0.z + 0.027 * k);
             const nl1 = Vec3.init(side * 0.029 * k, lerp(zyg0.y, chin.y, 0.62), lerp(zyg0.z, chin.z, 0.46) + 0.016 * k);
             const nlm = lerpV(nl0, nl1, 0.48).add(Vec3.init(side * 0.004 * k, 0.0, 0.008 * k));
@@ -624,7 +569,6 @@ pub fn build(
                 off_mm,
             );
 
-            // 1C. Buccal / Middle Cheek Pad (#4 in Ref #5): smooth laminar pad draping over buccinator & masseter!
             const bc0 = lerpV(zyg0, zyg1, 0.62).add(Vec3.init(side * 0.006 * k, -0.014 * k, 0.010 * k));
             const bc1 = lerpV(mand, gon, 0.44).add(Vec3.init(side * 0.007 * k, 0.009 * k, 0.010 * k));
             const bcm = lerpV(bc0, bc1, 0.50).add(Vec3.init(side * 0.008 * k, 0.0, 0.009 * k));
@@ -659,7 +603,6 @@ pub fn build(
                 off_mm,
             );
 
-            // 1D. Inferior Jowl Cushion (#6 in Ref #5): sleek lower-cheek sheet blending toward mandibular margin
             const jw0 = lerpV(nl1, bc1, 0.45).add(Vec3.init(side * 0.004 * k, -0.002 * k, 0.008 * k));
             const jw1 = lerpV(mand, chin, 0.48).add(Vec3.init(side * 0.005 * k, 0.004 * k, 0.009 * k));
             const jwm = lerpV(jw0, jw1, 0.50).add(Vec3.init(side * 0.006 * k, -0.001 * k, 0.008 * k));
@@ -695,11 +638,6 @@ pub fn build(
             );
         }
 
-        // ---------------------------------------------------------------------
-        // 2. MAMMARY GLAND & ADIPOSE COMPARTMENT
-        //    Female: Seamless 11x12 Teardrop Dome (clean feathered upper slope!) + Flush Spence Axillary Tail
-        //    Male:   Distinct inferolateral Pectoral Fat Pad (#1 in Ref #4) cleanly riding pec major lower border!
-        // ---------------------------------------------------------------------
         if (fem > 0.12 and fp.mammary > 0.02) {
             const g_m = std.math.clamp(fp.mammary, 0.0, 2.0);
             const b_scale = fem * (0.55 + 0.45 * g_m) * (0.80 + 0.20 * fat_k);
@@ -714,12 +652,11 @@ pub fn build(
             const ax_lat = lerpV(anc.rib_lat[si][1], anc.rib_lat[si][3], 0.48);
 
             const b_cx = side * @max(@abs(r4.x) + 0.017 * k, sp.bust_sep_x * 0.98);
-            const b_top_y = lerp(r2.y, r3.y, 0.62); // cleanly seated below upper clavicular pec ridge -> zero top-cap notch!
+            const b_top_y = lerp(r2.y, r3.y, 0.62);
             const b_inf_y = lerp(r5.y, r6.y, 0.60) - drop * 0.30;
             const b_mid_y = lerp(b_top_y, b_inf_y, 0.57) - drop * 0.38;
             const b_z = lerp(r3.z, r5.z, 0.50) + 0.010 * k;
 
-            // 2A. Primary Seamless Teardrop Mammary Dome (11 stations x 12 radial segments)
             const p0 = Vec3.init(b_cx - side * 0.005 * k, b_top_y, b_z - 0.001 * k);
             const pm = Vec3.init(b_cx + side * 0.004 * k, b_mid_y, b_z + 0.006 * k);
             const p1 = Vec3.init(b_cx + side * 0.006 * k, b_inf_y, b_z - 0.003 * k);
@@ -748,7 +685,6 @@ pub fn build(
             for (0..11) |i| {
                 const t = @as(f32, @floatFromInt(i)) / 10.0;
                 cfg.raw_pts[i] = evalQuad(p0, pm, p1, t);
-                // Seamless teardrop: soft feathered upper slope merging cleanly onto pec major + full rounded lower pole!
                 const w_env = asymProfile(t, 0.58, 0.64, 0.54, 0.24, 0.26);
                 const d_env = asymProfile(t, 0.65, 1.18, 0.56, 0.24, 0.22);
                 const p_env = asymProfile(t, 0.66, 1.42, 0.54, 0.04, 0.0);
@@ -759,7 +695,6 @@ pub fn build(
             }
             try emitSurfaceFatSheet(scene, surface, trace, cfg);
 
-            // 2B. Flush Axillary Tail of Spence (tucked cleanly inside superolateral dome -> smooth feather toward axilla!)
             const ax0 = Vec3.init(b_cx + side * ru_dome * 0.36, lerp(b_top_y, b_mid_y, 0.58), b_z - 0.004 * k);
             const ax1 = lerpV(ax_lat, anc.coracoid[si], 0.38).add(Vec3.init(side * 0.002 * k, -0.024 * k, 0.012 * k));
             const axm = lerpV(ax0, ax1, 0.52).add(Vec3.init(side * 0.004 * k, -0.004 * k, 0.006 * k));
@@ -782,8 +717,6 @@ pub fn build(
                 off_mm,
             );
         } else if (fp.mammary > 0.02 or male_w > 0.4) {
-            // Male Pectoral Fat Pad (Ref #4, item #1): unmistakable sleek crescent along inferolateral pectoralis border!
-            // Anchored along outer-lower pec margin using chest_rx / chest_rz so probe starts cleanly outside deep ribs!
             const g_m = @max(std.math.clamp(fp.mammary, 0.0, 2.0), 0.85 * male_w);
             const p_chest_z = sp.chest_rz * 0.72;
             const pm0 = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.70, sp.y_underbust + 0.014 * k, p_chest_z));
@@ -821,10 +754,6 @@ pub fn build(
             );
         }
 
-        // ---------------------------------------------------------------------
-        // 3. OBLIQUE FLANK / SUPRA-ILIAC CREST FAT PAD (Refs #1, #2 & #4 item #3!)
-        // Runs along the SUPERIOR rim of the iliac crest from posterolateral lumbar hollow forward/down toward ASIS!
-        // ---------------------------------------------------------------------
         if (fp.abdominal > 0.02) {
             const g_a = std.math.clamp(fp.abdominal, 0.0, 2.0);
             const asis = anc.asis[si];
@@ -866,10 +795,6 @@ pub fn build(
             );
         }
 
-        // ---------------------------------------------------------------------
-        // 4. GLUTEAL FAT COMPLEX (Seamless Primary Dome + Broad Lateral Gluteal + Gluteal Fold Extension)
-        // Refs #1, #2 (Goldfinger Back/Side), #4 (Male #4 Lateral Gluteal & #5 Inf Gluteal Extension)
-        // ---------------------------------------------------------------------
         if (fp.gluteal > 0.02) {
             const g_g = std.math.clamp(fp.gluteal, 0.0, 2.0);
             const psis = anc.psis[si];
@@ -881,7 +806,6 @@ pub fn build(
             const g_drop = 0.009 * k * lax;
             const g_y_fold = isch.y - (0.010 + 0.005 * fem) * k - g_drop;
 
-            // 4A. Lateral Gluteal Fat Pad (over Gluteus Medius: tightly bridges Flank Pad -> Posterior Gluteal -> Outer Thigh!)
             if (fem > 0.22) {
                 const lg0 = lerpV(il_post, il_mid, 0.46).add(Vec3.init(side * 0.010 * k, -0.010 * k, -0.012 * k));
                 const lg1 = troch.add(Vec3.init(side * 0.008 * k, 0.006 * k, -0.002 * k));
@@ -915,7 +839,6 @@ pub fn build(
                 );
             }
 
-            // 4B. Posterior Gluteal Dome (Female full continuous hemisphere / Male inferolateral #4 wedge)
             if (fem > 0.22) {
                 const gx_top = side * lerp(@abs(sac_mid.x) + 0.018 * k, @abs(il_post.x) + 0.012 * k, 0.50);
                 const gx_mid = side * lerp(@abs(isch.x) + 0.014 * k, @abs(troch.x) - 0.014 * k, 0.52);
@@ -944,7 +867,7 @@ pub fn build(
                     torso_m | leg_m,
                     .{
                         .peak_t = 0.56,
-                        .exp_w0 = 0.54, // fuller rounded superior-gluteal arc matching Goldfinger back view
+                        .exp_w0 = 0.54,
                         .exp_w1 = 0.58,
                         .exp_d0 = 0.88,
                         .exp_d1 = 0.64,
@@ -963,7 +886,6 @@ pub fn build(
                     off_mm,
                 );
             } else {
-                // Male Lateral-Inferior Gluteal Fat Pad (Ref #4, item #4: oblique lower-outer buttock wedge!)
                 const mg0 = lerpV(il_post, troch, 0.56).add(Vec3.init(side * 0.012 * k, 0.014 * k, -0.022 * k));
                 const mg1 = Vec3.init(side * lerp(@abs(isch.x), @abs(troch.x), 0.38), g_y_fold + 0.004 * k, isch.z - 0.026 * k);
                 const mgm = lerpV(mg0, mg1, 0.50).add(Vec3.init(side * 0.008 * k, -0.008 * k, -0.016 * k));
@@ -987,7 +909,6 @@ pub fn build(
                 );
             }
 
-            // 4C. Inferior Gluteal Fat Extension (Ref #2 & Ref #4 item #5: compact cushion beneath gluteal fold!)
             const ig0 = Vec3.init(side * (@abs(isch.x) + 0.004 * k), g_y_fold - 0.006 * k, isch.z - 0.018 * k);
             const ig1 = Vec3.init(side * lerp(@abs(isch.x), @abs(troch.x), 0.78), g_y_fold + 0.004 * k, troch.z - 0.018 * k);
             const igm = lerpV(ig0, ig1, 0.48).add(Vec3.init(side * 0.002 * k, -0.006 * k, -0.010 * k));
@@ -1011,10 +932,6 @@ pub fn build(
             );
         }
 
-        // ---------------------------------------------------------------------
-        // 5. LOWER LIMB, KNEE & ANKLE FAT PADS + UPPER ARM CUSHION
-        // Refs #1, #2 (Goldfinger), #4 (Male #6 Infrapatellar, #7 Popliteal)
-        // ---------------------------------------------------------------------
         if (fp.limb > 0.02) {
             const g_l = std.math.clamp(fp.limb, 0.0, 2.0);
             const hip = anc.fem_head[si];
@@ -1028,7 +945,6 @@ pub fn build(
             const pes = anc.pes_anserinus[si];
             const calc = anc.calcaneal_tub[si];
 
-            // 5A. Outer Thigh / Trochanteric "Saddlebag" Fat Pad (Ref #1 & #2 Back/Side)
             const ot_vis = (0.20 + 0.80 * fem) * fat_k * g_l;
             if (ot_vis > 0.16) {
                 const ot0 = troch.add(Vec3.init(side * 0.008 * k, 0.012 * k, -0.010 * k));
@@ -1061,7 +977,6 @@ pub fn build(
                     off_mm,
                 );
 
-                // Anterolateral thigh soft transition over mid-vastus lateralis
                 if (fem > 0.32) {
                     const al0 = troch.add(Vec3.init(side * 0.004 * k, -0.052 * k, 0.018 * k));
                     const al1 = lerpV(troch, lat_c, 0.74).add(Vec3.init(side * 0.008 * k, 0, 0.018 * k));
@@ -1087,7 +1002,6 @@ pub fn build(
                 }
             }
 
-            // 5B. Inner Thigh Fat Pad (Ref #1 & #2 Front/Back)
             const it_vis = (0.22 + 0.78 * fem) * fat_k * g_l;
             if (it_vis > 0.16) {
                 const it0 = hip.add(Vec3.init(-side * 0.024 * k, -0.056 * k, -0.003 * k));
@@ -1113,7 +1027,6 @@ pub fn build(
                 );
             }
 
-            // 5C. Lower Anterior Thigh / Suprapatellar Fat Pad (Goldfinger Ref #2 Front & Side!)
             if (fem > 0.25) {
                 const la0 = pat_sup.add(Vec3.init(-side * 0.002 * k, 0.058 * k, 0.012 * k));
                 const la1 = pat_sup.add(Vec3.init(0, 0.006 * k, 0.012 * k));
@@ -1147,8 +1060,6 @@ pub fn build(
                 );
             }
 
-            // 5D. Bilateral Infrapatellar (Hoffa's) Fat Pads flanking Patellar Tendon (Refs #1, #2 & #4 item #6!)
-            // Cleanly seated outside the lateral/medial borders of patellar ligament so BOTH male & female show crisp pillows!
             for ([2]f32{ -1.0, 1.0 }) |hs| {
                 const h_x = side * hs * 0.0185 * k;
                 const hp0 = pat_inf.add(Vec3.init(h_x * 0.95, 0.003 * k, 0.014 * k));
@@ -1187,7 +1098,6 @@ pub fn build(
                 );
             }
 
-            // 5E. Pes Anserinus ("Goosefoot") Medial Knee Fat Pad (Ref #1 Front & Back!)
             const pa0 = med_c.add(Vec3.init(-side * 0.018 * k, 0.016 * k, 0.005 * k));
             const pa1 = pes.add(Vec3.init(-side * 0.014 * k, -0.022 * k, -0.002 * k));
             const pam = lerpV(pa0, pa1, 0.50).add(Vec3.init(-side * 0.014 * k, 0, 0.002 * k));
@@ -1219,7 +1129,6 @@ pub fn build(
                 off_mm,
             );
 
-            // 5F. Popliteal Fat Pad (Refs #1, #2 & #4 item #7: sleek diamond cushion in posterior knee fossa!)
             const pop_c = kn_c.add(Vec3.init(0, -0.006 * k, -0.022 * k));
             try addQuadSheet(
                 scene,
@@ -1240,7 +1149,6 @@ pub fn build(
                 off_mm,
             );
 
-            // 5G. Kager's Pre-Achilles Fat Pad (Ref #1 Back: bilateral retrocalcaneal cushions flanking Achilles tendon!)
             const ach_top = lerpV(kn_c, calc, 0.74).add(Vec3.init(0, 0, -0.018 * k));
             const ach_bot = calc.add(Vec3.init(0, 0.014 * k, 0.006 * k));
             for ([2]f32{ -1.0, 1.0 }) |ks| {
@@ -1269,7 +1177,6 @@ pub fn build(
                 );
             }
 
-            // 5H. Posterior Upper Arm Fat Pad (Ref #1 Back: smooth broad cushion from posterior deltoid down triceps!)
             const sh = anc.hum_head[si];
             const delt = anc.deltoid_tub[si];
             const el = anc.olecranon[si];
@@ -1300,9 +1207,6 @@ pub fn build(
         }
     }
 
-    // =========================================================================
-    // DEEP INVESTING FASCIA & VISCERAL CAVITY CORE (Internal L5 skin support only, `visible = false`)
-    // =========================================================================
     {
         const cerv_fill_x = (0.91 - 0.09 * sp.sex) * (1.0 - sp.stylize_anime) + 0.94 * sp.stylize_anime;
         const cerv_fill_z = (0.89 - 0.08 * sp.sex) * (1.0 - sp.stylize_anime) + 0.92 * sp.stylize_anime;

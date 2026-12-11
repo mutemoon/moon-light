@@ -1,4 +1,3 @@
-//! Build step: prints style.zig as GLSL constants.
 const std = @import("std");
 const style = @import("style.zig");
 
@@ -10,7 +9,6 @@ pub fn main(init: std.process.Init) !void {
     var buf: [8192]u8 = undefined;
     var w = file.writer(init.io, &buf);
     const o = &w.interface;
-    try o.writeAll("// Generated from src/style.zig\n");
     inline for (@typeInfo(style).@"struct".decl_names) |n| {
         const v = @field(style, n);
         if (@TypeOf(v) == [3]f32) try o.print("const vec3 ST_{s} = vec3({d:.4}, {d:.4}, {d:.4});\n", .{ n, v[0], v[1], v[2] });
@@ -24,7 +22,6 @@ pub fn main(init: std.process.Init) !void {
     var ubuf: [4096]u8 = undefined;
     var uw = ui_file.writer(init.io, &ubuf);
     const uo = &uw.interface;
-    try uo.writeAll("// Generated from src/style.zig (style.ui)\n");
     inline for (@typeInfo(style.ui).@"struct".decl_names) |n| {
         const v = @field(style.ui, n);
         if (@TypeOf(v) == [3]f32) try uo.print("const vec3 ST_ui_{s} = vec3({d:.4}, {d:.4}, {d:.4});\n", .{ n, v[0], v[1], v[2] });

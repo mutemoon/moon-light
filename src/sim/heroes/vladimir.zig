@@ -1,4 +1,3 @@
-//! Clean-room implementation of Vladimir (弗拉基米尔) from `docs/wiki/vladimir.md`.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;

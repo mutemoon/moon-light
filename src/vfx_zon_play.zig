@@ -1,4 +1,3 @@
-//! Playback engine for data-driven `.zon` hero VFX + 3D hero afterimage pool.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");

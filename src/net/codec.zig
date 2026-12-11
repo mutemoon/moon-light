@@ -1,12 +1,9 @@
-//! Compile-time binary codec: any plain Zig type is its own wire format. A bare float is a compile error, so
-//! every number on the wire has a chosen range and precision.
 const std = @import("std");
 const bits = @import("bits.zig");
 const Vec2 = @import("math").Vec2;
 
 pub const Error = bits.Error;
 
-/// World position: 1/8 unit over 0..16384, clamped. The map is 14000 units wide.
 const PosInt = u17;
 const pos_scale: f32 = 8;
 
@@ -85,7 +82,6 @@ pub noinline fn decode(r: *bits.Reader, comptime T: type) Error!T {
     }
 }
 
-/// One whole message. Trailing bytes are an error.
 pub fn pack(buf: []u8, v: anytype) Error![]const u8 {
     var w: bits.Writer = .{ .buf = buf };
     try encode(&w, v);
@@ -99,7 +95,6 @@ pub fn unpack(comptime T: type, buf: []const u8) Error!T {
     return v;
 }
 
-/// Structural description of a wire type: field names, order and widths, but not Zig type names.
 pub fn describe(comptime T: type) []const u8 {
     if (T == Vec2) return "pos" ++ std.fmt.comptimePrint("{d}", .{@typeInfo(PosInt).int.bits});
     return switch (@typeInfo(T)) {
@@ -128,7 +123,6 @@ pub fn describe(comptime T: type) []const u8 {
     };
 }
 
-/// Changes whenever the wire layout changes; peers exchange it before anything else.
 pub fn fingerprint(comptime T: type) u64 {
     return comptime blk: {
         @setEvalBranchQuota(500000);

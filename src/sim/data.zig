@@ -1,4 +1,3 @@
-//! Static tuning data: heroes, abilities, items, minions, structures.
 const std = @import("std");
 const style = @import("../style.zig");
 const map = @import("map.zig");
@@ -8,28 +7,27 @@ const hero_reg = @import("heroes/registry.zig");
 
 pub const DamageType = enum { physical, magic, true_damage };
 
-/// Additive stat block. Items, buffs and level growth are all expressed with it.
 pub const Stats = struct {
     hp: f32 = 0,
     mp: f32 = 0,
-    hp_regen: f32 = 0, // per second
+    hp_regen: f32 = 0,
     mp_regen: f32 = 0,
     ad: f32 = 0,
     ap: f32 = 0,
     armor: f32 = 0,
     mr: f32 = 0,
-    attack_speed: f32 = 0, // base attacks/s
-    as_pct: f32 = 0, // bonus attack speed
-    ms: f32 = 0, // units per second
-    range: f32 = 0, // units
+    attack_speed: f32 = 0,
+    as_pct: f32 = 0,
+    ms: f32 = 0,
+    range: f32 = 0,
     crit: f32 = 0,
-    crit_dmg: f32 = 0, // bonus over the base 1.75x
-    lifesteal: f32 = 0, // basic attacks
-    omnivamp: f32 = 0, // abilities
-    haste: f32 = 0, // cooldown = base * 100/(100+haste)
-    armor_pen: f32 = 0, // fraction
-    lethality: f32 = 0, // flat
-    magic_pen: f32 = 0, // fraction
+    crit_dmg: f32 = 0,
+    lifesteal: f32 = 0,
+    omnivamp: f32 = 0,
+    haste: f32 = 0,
+    armor_pen: f32 = 0,
+    lethality: f32 = 0,
+    magic_pen: f32 = 0,
 
     pub fn addScaled(s: *Stats, o: Stats, k: f32) void {
         inline for (comptime std.meta.fieldNames(Stats)) |n| @field(s, n) += @field(o, n) * k;
@@ -39,19 +37,16 @@ pub const Stats = struct {
     }
 };
 
-// ---------------------------------------------------------------- abilities
-
 pub const AbilityKind = enum {
-    bolt, // linear projectile toward the cursor
-    cone, // instant frontal cone
-    nova, // instant circle around the caster
-    zone, // delayed / ticking circle at the cursor
-    dash, // dash toward the cursor, optional impact damage
+    bolt,
+    cone,
+    nova,
+    zone,
+    dash,
     self_buff,
-    special, // code in kits.zig; bots cast it within `radius`
+    special,
 };
 
-/// Purely cosmetic: which effect recipe the presentation layer plays.
 pub const Style = enum {
     cleave, mend, charge, sunder,
     whet, whirl, vault, grove,
@@ -91,19 +86,18 @@ pub const Ability = struct {
     kind: AbilityKind,
     style: Style,
     cd: f32,
-    cd_per: f32 = 0, // cooldown reduction per rank
+    cd_per: f32 = 0,
     mana: f32,
     dmg: f32 = 0,
     dmg_per: f32 = 0,
-    ad: f32 = 0, // ratios
+    ad: f32 = 0,
     ap: f32 = 0,
     dtype: DamageType = .physical,
     range: f32 = 0,
-    radius: f32 = 0, // aoe radius or bolt half-width in units; cone half-angle in radians
+    radius: f32 = 0,
     speed: f32 = 0,
     pierce: bool = false,
-    explode: f32 = 0, // bolt explosion radius
-    /// Seconds from the key press to the hit, and from the hit to regaining control. The clip must match (docs/heroes.md).
+    explode: f32 = 0,
     windup: f32 = 0,
     recover: f32 = 0,
     delay: f32 = 0,
@@ -112,15 +106,14 @@ pub const Ability = struct {
     cc: Cc = .none,
     cc_amt: f32 = 0,
     cc_dur: f32 = 0,
-    push: f32 = 0, // displacement in units: > 0 away from the centre, < 0 toward it
-    // self_buff / dash extras
+    push: f32 = 0,
     shield: f32 = 0,
     shield_per: f32 = 0,
     buff: Stats = .{},
     buff_per: Stats = .{},
     ms_pct: f32 = 0,
     buff_dur: f32 = 0,
-    color: [3]f32 = style.moon, // always the owner's hue, filled in below
+    color: [3]f32 = style.moon,
 
     pub fn damage(a: Ability, rank: u8, s: Stats) f32 {
         return a.dmg + a.dmg_per * @as(f32, @floatFromInt(rank -| 1)) + a.ad * s.ad + a.ap * s.ap;
@@ -134,23 +127,14 @@ pub const core_hero_count: usize = 11;
 
 pub const HeroKind = enum(u8) {
     warden, ash, aatrox, riven, fiora, irelia, camille, darius, mordekaiser, volibear, sett,
-    // Wave 1
     ahri, yasuo, mel, sylas, viego, jayce, elise, nidalee, gnar, hwei, aphelios, zed, orianna, gangplank, braum, samira,
-    // Wave 2
     ashe, caitlyn, corki, draven, ezreal, graves, jhin, jinx, kaisa, kalista, lucian, missfortune, nilah, quinn, sivir, smolder, tristana,
-    // Wave 3
     twitch, varus, vayne, xayah, zeri, akali, akshan, diana, ekko, evelynn, fizz, katarina, khazix, leblanc, naafiri, pyke, qiyana,
-    // Wave 4
     rengar, shaco, talon, yone, anivia, annie, aurora, brand, cassiopeia, heimerdinger, kennen, lissandra, lux, malzahar, neeko, ryze, syndra,
-    // Wave 5
     taliyah, teemo, twisted_fate, veigar, velkoz, vex, viktor, vladimir, xerath, ziggs, zoe, zyra, swain, rumble, fiddlesticks, ivern, bard,
-    // Wave 6
     alistar, blitzcrank, janna, karma, leona, lulu, milio, morgana, nami, nautilus, rakan, rell, renata, senna, seraphine, sona, soraka,
-    // Wave 7
     tahm_kench, taric, thresh, yuumi, zilean, amumu, galio, maokai, nunu, ornn, rammus, sejuani, shen, sion, skarner, zac,
-    // Wave 8
     drmundo, garen, gragas, gwen, illaoi, jarvan, jax, kayle, kled, nasus, olaf, pantheon, renekton, singed, trundle, tryndamere,
-    // Wave 9
     belveth, briar, hecarim, kayn, kindred, leesin, masteryi, nocturne, reksai, shyvana, udyr, urgot, vi, warwick, wukong, yorick,
 };
 
@@ -163,7 +147,6 @@ comptime {
     std.debug.assert(style.hero_model_pals.len == hero_count);
 }
 
-/// Stat and basic-attack overrides active while in alternate form (`spell.form == 1`).
 pub const FormMod = struct {
     range_delta: f32 = 0,
     proj_speed: f32 = 0,
@@ -175,10 +158,10 @@ pub const HeroDef = struct {
     title: []const u8,
     role: []const u8,
     lore: []const u8,
-    passive: [2][]const u8, // name, text
+    passive: [2][]const u8,
     base: Stats,
     per: Stats,
-    projectile_speed: f32, // 0 = melee
+    projectile_speed: f32,
     attack_windup_pct: f32 = 0.22,
     color: [3]f32 = style.moon,
     abilities: [4]Ability,
@@ -188,7 +171,7 @@ pub const HeroDef = struct {
     resource: ResourceKind = .mana,
     ammo_max: u8 = 0,
     reload_time: f32 = 0,
-    skill_order: [3]u8, // bot max order for Q/W/E
+    skill_order: [3]u8,
     build: []const ItemId,
 };
 
@@ -216,8 +199,6 @@ const heroes = blk: {
     break :blk t;
 };
 
-// -------------------------------------------------------------------- items
-
 pub const Tier = item_data.Tier;
 pub const ItemId = item_data.ItemId;
 pub const Passive = item_data.Passive;
@@ -229,8 +210,6 @@ pub fn item(id: ItemId) *const Item {
     return &items[@backingInt(id)];
 }
 
-// ------------------------------------------------------ minions & structures
-
 pub const UnitKind = enum {
     hero,
     melee,
@@ -240,7 +219,6 @@ pub const UnitKind = enum {
     tower,
     core,
     barracks,
-    // jungle (team `neutral`), docs/jungle.md
     blue_buff,
     wolf_big,
     wolf,
@@ -263,14 +241,13 @@ pub const UnitKind = enum {
 
 pub const MinionDef = struct {
     stats: Stats,
-    growth: Stats, // per minute
+    growth: Stats,
     radius: f32,
     projectile_speed: f32,
     gold: f32,
     xp: f32,
 };
 
-/// Values from the LoL asset configs (SRU_Order*). Gold keeps the prototype's economy until its source is read.
 pub fn minion(k: UnitKind) MinionDef {
     return switch (k) {
         .melee => .{ .stats = .{ .hp = 430, .ad = 11, .attack_speed = 1.25, .ms = 350, .range = 110 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 35.7, .projectile_speed = 0, .gold = 21, .xp = 99 },
@@ -280,7 +257,6 @@ pub fn minion(k: UnitKind) MinionDef {
     };
 }
 
-/// Jungle monsters. Growth is per minute of game time at spawn.
 pub fn wild(k: UnitKind) MinionDef {
     return switch (k) {
         .blue_buff, .red_buff => .{ .stats = .{ .hp = 1700, .ad = 34, .armor = 18, .mr = 18, .attack_speed = 0.5, .ms = 260, .range = 150 }, .growth = .{ .hp = 85, .ad = 1.6, .armor = 0.6, .mr = 0.6 }, .radius = 105, .projectile_speed = 0, .gold = 95, .xp = 272 },
@@ -296,14 +272,12 @@ pub fn wild(k: UnitKind) MinionDef {
         else => unreachable,
     };
 }
-/// Seconds before the first camps stand, and between a camp's clearing and its return.
 pub const camp_first: f32 = 90;
 pub const camp_back: f32 = 120;
 pub const buff_back: f32 = 240;
-/// Boons from the two buff monsters, for the killer.
 pub const boon_time: f32 = 90;
-pub const lunar_stats: Stats = .{ .mp_regen = 5, .haste = 15 }; // 月辉
-pub const ember_stats: Stats = .{ .hp_regen = 3 }; // 窑火: plus burn and slow on basic hits
+pub const lunar_stats: Stats = .{ .mp_regen = 5, .haste = 15 };
+pub const ember_stats: Stats = .{ .hp_regen = 3 };
 pub fn emberBurn(level: u8) f32 {
     return 9 + 2 * @as(f32, @floatFromInt(level));
 }
@@ -314,7 +288,6 @@ pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, 
 pub const high_stats: Stats = .{ .hp = 3300, .ad = 180, .armor = 50, .mr = 50, .attack_speed = 0.83, .range = 1050 };
 pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 1050 };
 pub const barracks_stats: Stats = .{ .hp = 2400, .armor = 30, .mr = 30, .hp_regen = 4 };
-/// Broken barracks fire up again after this long, with this share of health.
 pub const relight_time: f32 = 150;
 pub const relight_hp: f32 = 0.6;
 pub fn towerStats(tier: u8) Stats {

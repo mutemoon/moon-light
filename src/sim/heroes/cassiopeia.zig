@@ -1,4 +1,3 @@
-//! Cassiopeia (The Serpent's Embrace) — Poison battle mage with scaling MS, Grounding Miasma, Twin Fang spam, and Petrifying Gaze.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -337,7 +336,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
 
-    // R Petrifying Gaze windup telegraph cone
     if (h.cast.slot == 3 and h.cast.t > def.abilities[3].windup - 1.5 * c.dt) {
         const pos = c.posOf(g, e);
         const dir = c.dirTo(pos, h.cast.at).angle();
@@ -369,7 +367,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Delayed Q Noxious Blast detonation
     if (dyn.u[0] == 1) {
         dyn.f[4] -= c.dt;
         if (dyn.f[4] <= 0) {
@@ -402,7 +399,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Delayed W Miasma landing -> spawn 5-pool curved arc
     if (dyn.u[3] == 1) {
         dyn.f[8] -= c.dt;
         if (dyn.f[8] <= 0) {
@@ -423,7 +419,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Petrifying Gaze stone shatter when petrify stun expires
     const r_def = &data.hero(h.kind).abilities[3];
     var pq = g.w.query(&.{ .unit, .pos, .buffs });
     while (pq.next()) |pr| {
@@ -438,7 +433,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Miasma continuous slow + grounded + single-instance 0.5s DoT across all pools
     var w_active = false;
     var w_slow_amt: f32 = 0.40;
     for (g.fields.list) |f| {
@@ -553,7 +547,6 @@ test "cassiopeia Q emits telegraph_ring, boosts E damage, and grants MS on hero 
     c.runSim(g, 0.4);
     const dmg_unpoisoned = hp_before_raw_e - g.w.get(foe, .health).?.hp;
 
-    // Cast Q -> emits telegraph_ring during 0.4s delay, then poisons enemy hero and grants MS
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.40);
     var saw_q_ring = false;
@@ -583,7 +576,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     g.tick();
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Cast W at foe -> launches 5 arcing projectiles, then spawns 5 slot-1 pools that slow and ground
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.35);
     var arc_count: usize = 0;
@@ -605,7 +597,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     try c.std.testing.expect(fb.has(.slow));
     try c.std.testing.expect(c.effect.blocksDash(fb));
 
-    // Clear foe buffs and test R telegraph_cone during windup, then facing stun
     fb.* = .{};
     g.w.get(foe, .pos).?.face = c.std.math.pi;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
@@ -621,7 +612,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Reset CD & buffs, face foe away (face = 0) -> R should slow instead of stun
     g.w.get(foe, .buffs).?.* = .{};
     g.w.get(p, .hero).?.cd[3] = 0;
     g.w.get(foe, .pos).?.face = 0;

@@ -1,4 +1,3 @@
-//! Ziggs (吉格斯) — artillery demolitionist with Short Fuse bonus magic/structure autos, 2-bounce Q, knockback/self-blast W, 11-mine E, and long-range R.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -262,7 +261,6 @@ fn spawnMinefield(g: *Game, e: Entity, h: *comp.Hero, team: u8, center: Vec2, dm
     g.fields.clearSlot(g, e, 2);
     for (0..11) |idx| {
         const mp = minePos(center, idx);
-        // Pass dmg=0 so field.tickTrap applies slow/removal while ziggs.tick deals AoE damage with .zone_magic style.
         if (g.fields.spawnTrap(e, team, mp, e_mine_radius, e_arm_time, e_duration, 0, .magic, .slow, e_slow_dur, slow_amt, e_mine_tag)) |fidx| {
             g.fields.list[fidx].slot = 2;
         }
@@ -691,7 +689,6 @@ test "ziggs Q bounces to hit distant target" {
     const foe = g.heroes[1][0];
     const h = g.w.get(me, .hero).?;
 
-    // Target at ~1150 units; throw aims at 750 so bounce reaches target.
     g.teleport(foe, .{ .x = 7550, .y = 7000 });
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
@@ -786,8 +783,8 @@ test "ziggs E spawns 11 slowing mines and R deals center vs outer damage" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
     c.runSim(g, 0.5);
-    g.teleport(foe, .{ .x = 8000, .y = 7000 }); // epicenter
-    g.teleport(foe2, .{ .x = 8400, .y = 7000 }); // outer ring (400 units from 8000)
+    g.teleport(foe, .{ .x = 8000, .y = 7000 });
+    g.teleport(foe2, .{ .x = 8400, .y = 7000 });
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
 

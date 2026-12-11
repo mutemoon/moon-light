@@ -1,4 +1,3 @@
-//! Strategic river objectives: 潮汐灵龙 (Dragon, SE river) and 月渊巨像 (Baron, NW river).
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -15,11 +14,11 @@ const dt = types.dt;
 pub const camp_dragon: u8 = 250;
 pub const camp_baron: u8 = 251;
 
-pub const dragon_first: f32 = 180; // 3:00
-pub const dragon_respawn: f32 = 240; // 4:00
-pub const baron_first: f32 = 720; // 12:00
-pub const baron_respawn: f32 = 300; // 5:00
-pub const baron_dur: f32 = 180; // 3:00 siege aura
+pub const dragon_first: f32 = 180;
+pub const dragon_respawn: f32 = 240;
+pub const baron_first: f32 = 720;
+pub const baron_respawn: f32 = 300;
+pub const baron_dur: f32 = 180;
 pub const leash: f32 = 900;
 
 pub const Pit = struct {
@@ -85,7 +84,6 @@ pub const State = struct {
             const hp = g.w.get(pit.entity, .health).?;
             const o = g.w.get(pit.entity, .order).?;
             const w = g.w.get(pit.entity, .wild).?;
-            // Validate or pick target.
             if (!pit.foe.isNone()) {
                 const ok = g.aimable(pit.foe, 2) and g.w.get(pit.foe, .pos).?.p.dist(pit.home) < leash + 250;
                 if (!ok) pit.foe = .none;
@@ -135,7 +133,6 @@ pub const State = struct {
         pit.back = g.time + if (pit.kind == .dragon) dragon_respawn else baron_respawn;
     }
 
-    /// Team-wide stat bonuses from Dragon stacks (permanent) and Baron buff (180s).
     pub fn heroBonus(s: *const State, team: u8, st: *data.Stats) void {
         if (team >= 2) return;
         const dr: f32 = @floatFromInt(s.dragon_stacks[team]);
@@ -157,7 +154,6 @@ pub const State = struct {
         }
     }
 
-    /// Samples team gold difference (team0 - team1) every 60s for the post-match curve.
     pub fn sampleGold(g: *Game) void {
         if (g.time < g.next_gold_sample or g.gold_hist_n >= g.gold_hist.len) return;
         g.next_gold_sample += 60.0;
@@ -169,7 +165,6 @@ pub const State = struct {
         g.gold_hist_n += 1;
     }
 
-    /// True if a minion of `team` at `p` is empowered by a nearby Baron-buffed allied hero.
     pub fn baronMinionBoost(s: *const State, g: *const Game, team: u8, p: Vec2) bool {
         if (team >= 2 or s.baron_t[team] <= 0) return false;
         for (g.heroes[team]) |h| {

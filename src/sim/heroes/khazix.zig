@@ -1,4 +1,3 @@
-//! Clean-room implementation of Kha'Zix (the Voidreaver) for moon-light-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -135,17 +134,6 @@ pub const def: data.HeroDef = .{
     },
 };
 
-// DynState mapping:
-// dyn.u[0]: Unseen Threat ready (1 = armed, 0 = consumed)
-// dyn.u[1]: W self-heal armed for current cast (1 = armed, 0 = consumed)
-// dyn.u[2]: E leap active (1 while airborne, cleared in tick after landing)
-// dyn.u[3]: R evolved state (1 when rank[3] >= 3)
-// dyn.f[0]: R invisibility remaining time
-// dyn.f[1]: W self-heal amount for current cast
-// dyn.f[2]: W projectile active tracking window
-// dyn.f[3]: g.time of last Q hit
-// dyn.ent[3]: target of last Q hit
-
 fn qEvolved(h: *const comp.Hero) bool {
     return h.rank[3] >= 1;
 }
@@ -170,7 +158,6 @@ fn eRange(h: *const comp.Hero) f32 {
     return e_base_range + (if (eEvolved(h)) e_evolve_range else @as(f32, 0));
 }
 
-/// Returns true when `target` has no living non-structure allied unit within `isolation_radius`.
 pub fn isIsolated(g: *Game, target: Entity) bool {
     const tu = g.w.get(target, .unit) orelse return false;
     if (!tu.alive) return false;
@@ -488,7 +475,6 @@ test "khazix isolated Q deals +110% bonus and refunds 45% CD when evolved" {
     g.teleport(enemy, .{ .x = 6650, .y = 7000 });
     g.tick();
 
-    // Verify Q range is evolved (+50 => 375) and attack range is +50.
     try c.std.testing.expectEqual(@as(f32, 50), c.kits.extraRange(g.w.get(p, .hero)));
     try c.std.testing.expect(isIsolated(g, enemy));
 
@@ -498,10 +484,8 @@ test "khazix isolated Q deals +110% bonus and refunds 45% CD when evolved" {
     const dmg_iso = hp_before_iso - g.w.get(enemy, .health).?.hp;
     const cd_iso = g.w.get(p, .hero).?.cd[0];
     try c.std.testing.expect(dmg_iso > 0);
-    // 45% refund on 4.0s CD after 0.5s elapsed -> should be well under 2.2s.
     try c.std.testing.expect(cd_iso < 2.2);
 
-    // Wait for Q CD, spawn an allied minion next to enemy to break isolation.
     c.runSim(g, 3.0);
     _ = g.spawnMinion(.melee, 1, 1, .{ .x = 6800, .y = 7000 }, false);
     g.tick();
@@ -532,13 +516,11 @@ test "khazix R grants stealth, unseen threat empowered attack, and 1 recast" {
     try c.std.testing.expect(c.kits.empoweredAttack(g, p));
     try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.recast.active());
 
-    // Basic attack consumes Unseen Threat and slows enemy.
     g.command(p, .{ .attack = enemy });
     c.runSim(g, 0.6);
     try c.std.testing.expect(!c.kits.empoweredAttack(g, p));
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // Recast R puts R on full CD and re-stealths.
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     g.tick();
     try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
@@ -566,7 +548,6 @@ test "khazix W heals when close and evolved E resets on takedown" {
     try c.std.testing.expect(php.hp > hp_before);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // Evolved E resets on champion takedown.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.3);
     try c.std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);

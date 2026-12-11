@@ -249,7 +249,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const b = g.w.get(e, .buffs).?;
 
-    // Passive Assassin's Mark ring exit & timers
     if (dyn.u[u_ring_active] == 1) {
         dyn.f[f_ring_t] -= c.dt;
         if (dyn.f[f_ring_t] <= 0) {
@@ -274,7 +273,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (dyn.f[f_kama_ms_t] > 0) dyn.f[f_kama_ms_t] = @max(0.0, dyn.f[f_kama_ms_t] - c.dt);
 
-    // W Twilight Shroud stealth, expanding/shrinking smoke ring & expiry
     if (dyn.f[f_shroud_t] > 0) {
         dyn.f[f_shroud_t] = @max(0.0, dyn.f[f_shroud_t] - c.dt);
         for (&g.fields.list) |*f| {
@@ -303,7 +301,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         u.stealth = .none;
     }
 
-    // E1 projectile hit detection via tick damage events
     if (dyn.u[u_e1_waiting] == 1) {
         dyn.f[f_e_proj_t] -= c.dt;
         var idx = g.events.items.len;
@@ -333,7 +330,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E2 mark expiration
     if (!dyn.ent[ent_e_marked].isNone()) {
         dyn.f[f_e_mark_t] -= c.dt;
         if (dyn.f[f_e_mark_t] <= 0 or g.aliveUnit(dyn.ent[ent_e_marked]) == null) {
@@ -346,7 +342,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E2 global homing dash
     if (dyn.u[u_e2_dashing] == 1) {
         const tgt = dyn.ent[ent_e2_target];
         if (g.aliveUnit(tgt) == null or c.effect.blocksDash(b)) {
@@ -374,7 +369,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R1 delayed target-crossing impact flash
     if (dyn.f[f_r1_vfx_t] > 0) {
         dyn.f[f_r1_vfx_t] -= c.dt;
         if (dyn.f[f_r1_vfx_t] <= 0) {
@@ -384,7 +378,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R2 recast window expiration
     if (dyn.recast.tick(c.dt)) |cd| {
         h.cd[3] = cd;
         h.cd_max[3] = cd;
@@ -634,21 +627,18 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     const init_hp = hp_comp.hp;
     const h = g.w.get(g.player, .hero).?;
 
-    // 1. Q Five Point Strike + Passive ring spawn + tip slow
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.3);
     try c.std.testing.expect(hp_comp.hp < init_hp);
     try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[u_ring_active]);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // Exit 500-radius ring to empower attack
     g.teleport(g.player, .{ .x = 6200, .y = 7000 });
     g.tick();
     try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[u_kama_ready]);
     try c.std.testing.expect(empoweredAttack(g, g.player, h));
     try c.std.testing.expectEqual(@as(f32, 125.0), extraRange(h));
 
-    // Empowered attack deals bonus magic dmg and consumes mark
     g.teleport(g.player, .{ .x = 6650, .y = 7000 });
     g.tick();
     const pre_kama_hp = hp_comp.hp;
@@ -657,7 +647,6 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     try c.std.testing.expect(hp_comp.hp < pre_kama_hp);
     try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_kama_ready]);
 
-    // 2. W Twilight Shroud: energy restore, expanded max energy, stealth, expanding smoke field
     h.mp = 50;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, g.player) } });
     g.tick();
@@ -674,7 +663,6 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     }
     try c.std.testing.expect(w_expanded);
 
-    // 3. E1 Shuriken Flip -> E2 global dash
     g.teleport(enemy, .{ .x = 7100, .y = 7000 });
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
@@ -687,7 +675,6 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     try c.std.testing.expect(hp_comp.hp < pre_e2_hp);
     try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_e_marked_active]);
 
-    // 4. R1 Perfect Execution -> 2.5s R2 piercing execute
     g.teleport(enemy, .{ .x = c.posOf(g, g.player).x + 300, .y = c.posOf(g, g.player).y });
     g.tick();
     const pre_r1_hp = hp_comp.hp;

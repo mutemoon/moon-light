@@ -1,15 +1,3 @@
-//! L6 Commercial-Grade Stylized Anime Layered Hair System (`skin/hair.zig`, Round 3 Polish).
-//!
-//! Architecture (Big -> Medium -> Small asymmetric grouping, zero bald back / zero forehead visor / zero eye occlusion):
-//!   0. Spherical-Monotonic Sculpted Hair Base Shell (smooth round anime crown, subtle asymmetric parting,
-//!      continuous hairline elevation phi_min(theta), matte under-layer spec so hero strands carry the angel ring)
-//!   1. Seamless 360-deg Alternating-Tier Occipital Gather Sweeps (crown-back to nape, strictly separated radial tiers
-//!      eliminating ALL shell/lock intersection lines!) + Asymmetric Soft Nape Wisps
-//!   2. Layered Asymmetric Bangs with Clean 3/4 Eye Windows (Big curtains -> Medium staggered locks -> Small air wisps,
-//!      dynamically clearing upper lashes on BOTH `anime` and `female` in 0-deg AND ±38-deg 3/4 views!)
-//!   3. Crown-to-Temple Parietal Over-Curtains + Asymmetric Cheek/Jaw C-Curl Sidelocks + Delicate Ahoge
-//!   4. Gravity-Draped S-Curve High Side-Ponytail (Big cascading waterfalls -> Medium staggered locks -> Small flyaways)
-//!   5. Fitted Crimson & Gold Hair Tie + Sculpted Bow + Graceful 3D S-Wave Flowing Ribbon Tails
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -149,8 +137,6 @@ const HeadFrame = struct {
         return Vec3.init(x, y, z);
     }
 
-    /// Snug sculpted hair base volume: sits tightly beneath the hero lock layers (zero shiny melon poke-through!)
-    /// while guaranteeing 360-deg coverage over skull, temples, occiput & posterior nape hairline.
     fn baseShellOffset(self: HeadFrame, phi: f32, theta: f32, knot_loc: Vec3, p_skull: Vec3) Vec3 {
         const sx = @sin(theta);
         const cz = @cos(theta);
@@ -501,9 +487,6 @@ fn addHairLock(mesh: *QuadMesh, hf: HeadFrame, st: LockSpec) !void {
     }
 }
 
-/// 0. Spherical-Monotonic Sculpted Hair Base Volume (`addSculptedHairBase`):
-///    Matte-soft under-volume (`spec = 0.25..0.42`) hugging the exact skull curve so hero strand layers
-///    own the glossy angel-ring highlight while guaranteeing 0% scalp visibility from every angle.
 fn addSculptedHairBase(mesh: *QuadMesh, hf: HeadFrame, knot_loc: Vec3) !void {
     const NR: usize = 32;
     const n_rings: usize = 10;
@@ -545,7 +528,6 @@ fn addSculptedHairBase(mesh: *QuadMesh, hf: HeadFrame, knot_loc: Vec3) !void {
                 .pos = hf.origin.add(p),
                 .uv = .{ @as(f32, @floatFromInt(k)) / @as(f32, NR) * 2.0, uv_v },
                 .outline_w = if (ri == 0) 0.00025 else 0.00135,
-                // Keep base shell specular gentle so hero hair strands carry the crisp anime angel ring!
                 .spec = lerp(0.24, 0.42, smoothstep(0.15, 0.85, ring_frac)),
             };
             qm.setBone1(&v, .head);
@@ -609,17 +591,10 @@ fn addSculptedHairBase(mesh: *QuadMesh, hf: HeadFrame, knot_loc: Vec3) !void {
     }
 }
 
-/// 1. Clean Non-Intersecting 360-deg Occipital Gather Fan + Asymmetric Soft Nape Wisps:
-///    Every rear band fans seamlessly around the ENTIRE posterior dome (crown-top -> right ear -> nape -> left ear -> crown)
-///    in clean side-by-side alternating elevation tiers (`clearance` cleanly staggered, thinner crisp blade profile)
-///    so ZERO cross-penetration crescent lines (`⌒ ⌒`) appear on the back of the head!
 fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     const s = hf.scale_ref / 0.098;
 
-    // 11 seamless fan bands covering 100% of upper-back, mid-back, lower-occiput, and behind-ear curves into `knot`!
-    // Alternating radial heights (0.0110 vs 0.0148) with slim sculpted thickness (0.0082..0.0096) -> crisp anime bands, ZERO self-clip!
     const back_fan = [_]LockSpec{
-        // 1. Crown-top center-right sweeping cleanly over top-rear vertex into knot (eliminates bare top-back patch!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.18, 0.99, -0.02), hf.pt(-0.10, 1.06, -0.58), hf.pt(0.28, 0.94, -0.92), knot),
             .width = 0.036 * s,
@@ -639,7 +614,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.90,
             .outline_scale = 0.78,
         },
-        // 2. Crown-top left-side sweeping over left-rear crown into knot
         .{
             .curve = Curve5.cubic(hf.pt(0.24, 0.97, -0.06), hf.pt(0.56, 0.96, -0.48), hf.pt(0.70, 0.84, -0.76), knot),
             .width = 0.034 * s,
@@ -659,7 +633,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.88,
             .outline_scale = 0.78,
         },
-        // 3. Upper-right parietal sweeping across upper rear dome into knot
         .{
             .curve = Curve5.cubic(hf.pt(-0.62, 0.76, -0.20), hf.pt(-0.56, 0.82, -0.88), hf.pt(0.06, 0.78, -1.14), knot),
             .width = 0.038 * s,
@@ -679,7 +652,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.86,
             .outline_scale = 0.78,
         },
-        // 4. Mid-upper right sweeping hero ridge across back center-top into knot (upper tier)
         .{
             .curve = Curve5.cubic(hf.pt(-0.84, 0.36, -0.26), hf.pt(-0.74, 0.50, -1.04), hf.pt(-0.02, 0.66, -1.18), knot),
             .width = 0.032 * s,
@@ -699,7 +671,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.92,
             .outline_scale = 0.76,
         },
-        // 5. Right behind-ear mid-height sweeping across middle occiput into knot (base tier)
         .{
             .curve = Curve5.cubic(hf.pt(-0.92, -0.14, -0.38), hf.pt(-0.76, 0.16, -1.10), hf.pt(0.06, 0.50, -1.18), knot),
             .width = 0.040 * s,
@@ -719,7 +690,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.84,
             .outline_scale = 0.78,
         },
-        // 6. Lower-right behind-ear sweeping cleanly up to knot (upper sculpted tier!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.72, -0.62, -0.64), hf.pt(-0.52, -0.14, -1.16), hf.pt(0.14, 0.40, -1.20), knot),
             .width = 0.034 * s,
@@ -739,7 +709,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.88,
             .outline_scale = 0.76,
         },
-        // 7. Center-right nape broad band sweeping straight over central occipital swell (base tier)
         .{
             .curve = Curve5.cubic(hf.pt(-0.34, -0.76, -0.84), hf.pt(-0.18, -0.22, -1.20), hf.pt(0.28, 0.38, -1.18), knot),
             .width = 0.044 * s,
@@ -759,7 +728,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.82,
             .outline_scale = 0.76,
         },
-        // 8. Center-left nape sculpted band (upper sculpted tier!)
         .{
             .curve = Curve5.cubic(hf.pt(0.06, -0.78, -0.88), hf.pt(0.22, -0.20, -1.22), hf.pt(0.46, 0.38, -1.16), knot),
             .width = 0.035 * s,
@@ -779,7 +747,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.88,
             .outline_scale = 0.76,
         },
-        // 9. Lower-left occiput sweeping upward into knot (base tier)
         .{
             .curve = Curve5.cubic(hf.pt(0.46, -0.68, -0.74), hf.pt(0.68, -0.16, -1.06), hf.pt(0.68, 0.40, -1.04), knot),
             .width = 0.040 * s,
@@ -799,7 +766,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.84,
             .outline_scale = 0.76,
         },
-        // 10. Left behind-ear sculpted band rising into knot (upper tier)
         .{
             .curve = Curve5.cubic(hf.pt(0.80, -0.34, -0.48), hf.pt(0.98, 0.14, -0.84), hf.pt(0.84, 0.52, -0.92), knot),
             .width = 0.032 * s,
@@ -819,7 +785,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.88,
             .outline_scale = 0.76,
         },
-        // 11. Left temporal upper sweep bridging behind ear smoothly into knot (base tier)
         .{
             .curve = Curve5.cubic(hf.pt(0.92, 0.24, -0.24), hf.pt(1.06, 0.48, -0.62), hf.pt(0.90, 0.66, -0.82), knot),
             .width = 0.034 * s,
@@ -842,7 +807,6 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     };
     for (back_fan) |bf| try addHairLock(mesh, hf, bf);
 
-    // --- Layer 1B: Asymmetric Soft Nape Wisps (delicate varied tendrils hugging nape cleanly!) ---
     const nape_wisps = [_]LockSpec{
         .{
             .curve = Curve5.cubic(hf.pt(-0.66, -0.50, -0.68), hf.pt(-0.72, -0.82, -0.72), hf.pt(-0.66, -1.10, -0.60), hf.pt(-0.54, -1.30, -0.44)),
@@ -942,22 +906,15 @@ fn buildBackGatherAndNape(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     for (nape_wisps) |nw| try addHairLock(mesh, hf, nw);
 }
 
-/// 2. Big -> Medium -> Small Asymmetric Layered Anime Bangs with Clean 3/4 Eye Windows:
-///    - Inner/mid bangs stop cleanly above the upper lashes (`ny_eye + 0.14..0.24`), preserving sparkling iris visibility
-///      from 0-deg front AND both ±38-deg 3/4 views on `anime` AND `female`!
-///    - Outer framing curtains sweep OUTSIDE the lateral eye canthus (`|nx| >= 0.78`) into the cheekbones!
 fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
     const s = hf.scale_ref / 0.098;
     const part_root = hf.pt(-0.10, 0.99, 0.16);
 
-    // Dynamic vertical targets anchored to exact eye/brow geometry of the active preset!
-    const y_center_tip = lerp(hf.ny_eye + 0.18, hf.ny_eye + 0.10, hf.stylize); // delicate V point between brows!
-    const y_eye_clear = lerp(hf.ny_brow + 0.06, hf.ny_eye + 0.24, hf.stylize); // stays strictly ABOVE upper eyelashes!
-    const y_outer_frame = lerp(hf.ny_eye + 0.04, hf.ny_eye + 0.02, hf.stylize); // sweeps outside outer eye corner!
+    const y_center_tip = lerp(hf.ny_eye + 0.18, hf.ny_eye + 0.10, hf.stylize);
+    const y_eye_clear = lerp(hf.ny_brow + 0.06, hf.ny_eye + 0.24, hf.stylize);
+    const y_outer_frame = lerp(hf.ny_eye + 0.04, hf.ny_eye + 0.02, hf.stylize);
 
-    // --- Group A: BIG Primary Silhouette Bangs (3 sculpted broad asymmetric hero curtains) ---
     const big_bangs = [_]LockSpec{
-        // 1. Center-Sweeping Hero Lock (arches smoothly from right-of-center part down between eyes!)
         .{
             .curve = Curve5.cubic(part_root, hf.pt(-0.04, 0.94, 0.92), hf.pt(0.05, 0.52, 1.16), hf.pt(0.09, y_center_tip, 1.12)),
             .width = 0.0265 * s,
@@ -977,7 +934,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
             .uv_u_off = 0.05,
             .spec_w = 1.00,
         },
-        // 2. Broad Left-Arch Curtain Bang (sweeps gracefully ABOVE left eye to outer corner!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.02, 0.99, 0.14), hf.pt(0.46, 0.88, 0.84), hf.pt(0.76, 0.44, 0.98), hf.pt(0.80, y_outer_frame, 0.86)),
             .width = 0.0345 * s,
@@ -997,7 +953,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
             .uv_u_off = 0.32,
             .spec_w = 0.98,
         },
-        // 3. Broad Right-Arch Curtain Bang (slightly wider & gracefully framing outside right eye!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.14, 0.99, 0.14), hf.pt(-0.52, 0.86, 0.84), hf.pt(-0.80, 0.40, 0.96), hf.pt(-0.82, y_outer_frame - 0.05, 0.84)),
             .width = 0.0365 * s,
@@ -1020,9 +975,7 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
     };
     for (big_bangs) |b| try addHairLock(mesh, hf, b);
 
-    // --- Group B: MEDIUM Layered Bang Locks (staggered airy locks strictly clearing upper lashes!) ---
     const med_bangs = [_]LockSpec{
-        // 1. Right-center brow-skimming lock (stops neatly above right upper lash — 100% clear right eye in 3/4!)
         .{
             .curve = Curve5.cubic(part_root, hf.pt(-0.30, 0.92, 0.92), hf.pt(-0.42, 0.56, 1.12), hf.pt(-0.34, y_eye_clear, 1.10)),
             .width = 0.0235 * s,
@@ -1042,7 +995,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
             .uv_u_off = 0.80,
             .spec_w = 1.00,
         },
-        // 2. Left-center airy lock (stops neatly above left upper lash — 100% clear left eye in 3/4!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.04, 0.99, 0.18), hf.pt(0.26, 0.92, 0.94), hf.pt(0.42, 0.56, 1.14), hf.pt(0.38, y_eye_clear + 0.02, 1.10)),
             .width = 0.0215 * s,
@@ -1061,7 +1013,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
             .uv_u_off = 0.17,
             .spec_w = 1.00,
         },
-        // 3. Left Outer-Canthus Side-Bang (bridges temple smoothly down beside left cheekbone, outside eye!)
         .{
             .curve = Curve5.cubic(hf.pt(0.08, 0.98, 0.08), hf.pt(0.70, 0.80, 0.64), hf.pt(0.96, 0.20, 0.68), hf.pt(0.88, -0.44, 0.60)),
             .width = 0.0245 * s,
@@ -1080,7 +1031,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
             .uv_u_off = 0.45,
             .spec_w = 0.96,
         },
-        // 4. Right Outer-Canthus Side-Bang (bridges temple smoothly down beside right cheekbone, outside eye!)
         .{
             .curve = Curve5.cubic(hf.pt(-0.20, 0.98, 0.08), hf.pt(-0.74, 0.78, 0.62), hf.pt(-0.98, 0.16, 0.66), hf.pt(-0.88, -0.52, 0.58)),
             .width = 0.0255 * s,
@@ -1102,7 +1052,6 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
     };
     for (med_bangs) |mb| try addHairLock(mesh, hf, mb);
 
-    // --- Group C: SMALL Delicate Forehead Wisps (3 airy translucent tips — zero eye obstruction!) ---
     const small_bangs = [_]LockSpec{
         .{
             .curve = Curve5.cubic(part_root, hf.pt(-0.08, 0.90, 0.98), hf.pt(-0.04, 0.48, 1.22), hf.pt(0.03, y_center_tip - 0.05, 1.15)),
@@ -1157,15 +1106,10 @@ fn buildLayeredBangs(mesh: *QuadMesh, hf: HeadFrame) !void {
     for (small_bangs) |sb| try addHairLock(mesh, hf, sb);
 }
 
-/// 3. Crown-to-Temple Parietal Over-Curtains + Asymmetric Face-Framing Sidelocks + Delicate Ahoge:
-///    Adds lush crown-parting parietal drapes covering the upper side dome seamlessly (eliminating smooth bald-cap look
-///    in side/3-4 views!), flowing continuously into cheek-hugging C-curl sidelocks and airy cheek flyaways!
 fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     const s = hf.scale_ref / 0.098;
 
-    // --- Crown-to-Temple Parietal Over-Curtains (sculpted strand flow over upper side skull like ref #2!) ---
     const crown_drapes = [_]LockSpec{
-        // Left upper-front parietal curtain draping from parting cleanly down over left temple into cheek lock
         .{
             .curve = Curve5.cubic(hf.pt(-0.04, 1.00, 0.06), hf.pt(0.58, 0.92, 0.14), hf.pt(1.04, 0.38, 0.16), hf.pt(1.08, -0.34, 0.16)),
             .width = 0.033 * s,
@@ -1185,7 +1129,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.96,
             .outline_scale = 0.78,
         },
-        // Left mid-parietal curtain sweeping smoothly backward from crown into ponytail knot!
         .{
             .curve = Curve5.cubic(hf.pt(0.04, 1.00, -0.04), hf.pt(0.76, 0.88, -0.18), hf.pt(0.96, 0.72, -0.58), knot),
             .width = 0.034 * s,
@@ -1205,7 +1148,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.94,
             .outline_scale = 0.76,
         },
-        // Right upper-front parietal curtain draping from parting seamlessly over right temple into cheek lock!
         .{
             .curve = Curve5.cubic(hf.pt(-0.14, 1.00, 0.06), hf.pt(-0.64, 0.90, 0.12), hf.pt(-1.06, 0.34, 0.14), hf.pt(-1.10, -0.38, 0.14)),
             .width = 0.035 * s,
@@ -1225,7 +1167,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .spec_w = 0.96,
             .outline_scale = 0.78,
         },
-        // Right mid-parietal curtain sweeping diagonally back across right side crown toward occiput/knot!
         .{
             .curve = Curve5.cubic(hf.pt(-0.16, 1.00, -0.06), hf.pt(-0.78, 0.84, -0.22), hf.pt(-0.98, 0.44, -0.58), hf.pt(-0.60, 0.32, -1.04)),
             .width = 0.035 * s,
@@ -1249,7 +1190,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     for (crown_drapes) |cd| try addHairLock(mesh, hf, cd);
 
     const side_locks = [_]LockSpec{
-        // --- LEFT (+X) SIDE (gracefully framing cheek, subtly shorter than right side) ---
         .{
             .curve = Curve5.sCurve(
                 hf.pt(0.16, 0.98, 0.02),
@@ -1340,7 +1280,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .outline_scale = 0.58,
         },
 
-        // --- RIGHT (-X) SIDE (subtly longer & lusher to counterbalance high left-side ponytail!) ---
         .{
             .curve = Curve5.sCurve(
                 hf.pt(-0.22, 0.98, 0.02),
@@ -1449,7 +1388,6 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     };
     for (side_locks) |sl| try addHairLock(mesh, hf, sl);
 
-    // --- Delicate Graceful Crown Ahoge ---
     const ahoge = [_]LockSpec{
         .{
             .curve = Curve5.sCurve(
@@ -1500,13 +1438,10 @@ fn buildSideLocksAndAhoge(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     for (ahoge) |ah| try addHairLock(mesh, hf, ah);
 }
 
-/// 4. Gravity-Draped S-Curve Multi-Layer High Side-Ponytail:
-///    Big cascading waterfalls -> Medium staggered locks -> Small expressive silky flyaways.
 fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     const s = hf.scale_ref / 0.098;
 
     const big_tail = [_]LockSpec{
-        // 1. Primary Hero Outer Waterfall Bundle
         .{
             .curve = Curve5.sCurve(
                 knot,
@@ -1534,7 +1469,6 @@ fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .uv_u_off = 0.06,
             .spec_w = 1.00,
         },
-        // 2. Primary Posterior Main Cascade
         .{
             .curve = Curve5.sCurve(
                 knot,
@@ -1562,7 +1496,6 @@ fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .uv_u_off = 0.31,
             .spec_w = 0.96,
         },
-        // 3. Upper Crest Arching Lock
         .{
             .curve = Curve5.sCurve(
                 knot,
@@ -1590,7 +1523,6 @@ fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .uv_u_off = 0.54,
             .spec_w = 1.00,
         },
-        // 4. Inner-Back Under-Cascade
         .{
             .curve = Curve5.sCurve(
                 knot,
@@ -1616,7 +1548,6 @@ fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .uv_u_off = 0.77,
             .spec_w = 0.82,
         },
-        // 5. Front-Side Facing Cascade
         .{
             .curve = Curve5.sCurve(
                 knot,
@@ -1796,7 +1727,6 @@ fn buildSidePonytail(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     };
     for (med_tail) |mt| try addHairLock(mesh, hf, mt);
 
-    // Graceful silky S-wave flyaway tips (refined smoother arch, no sharp hook!)
     const small_tail = [_]LockSpec{
         .{
             .curve = Curve5.sCurve(
@@ -1938,7 +1868,6 @@ fn addTorusRing(
     }
 }
 
-/// 5. Fitted Crimson & Gold Hair Tie + Sculpted Knot Bow + Graceful 3D S-Wave Flowing Ribbon Tails.
 fn buildHairOrnament(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     const s = hf.scale_ref / 0.098;
     const axis = safeNorm(Vec3.init(0.66, 0.34, -0.62), Vec3.init(1, 0, 0));
@@ -1994,7 +1923,6 @@ fn buildHairOrnament(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
     for (bow_loops) |bl| try addHairLock(mesh, hf, bl);
 
     const ribbon_tails = [_]LockSpec{
-        // Longer flowing posterior ribbon tail with expressive 3D S-wave flutter (never a stiff vertical line in back view!)
         .{
             .curve = Curve5.sCurve(
                 knot.add(hf.pt(0.12, -0.04, -0.24)),
@@ -2018,7 +1946,6 @@ fn buildHairOrnament(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .outline_scale = 0.78,
             .region = .cloth_pri,
         },
-        // Shorter swinging outer-side ribbon tail curving smoothly alongside ponytail
         .{
             .curve = Curve5.sCurve(
                 knot.add(hf.pt(0.24, -0.04, 0.00)),
@@ -2042,7 +1969,6 @@ fn buildHairOrnament(mesh: *QuadMesh, hf: HeadFrame, knot: Vec3) !void {
             .outline_scale = 0.76,
             .region = .cloth_pri,
         },
-        // Delicate gold tassel trim fluttering gently between the ribbons
         .{
             .curve = Curve5.cubic(
                 knot.add(hf.pt(0.16, -0.06, -0.20)),

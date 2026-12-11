@@ -1,4 +1,3 @@
-//! One datagram socket. std.Io everywhere except Windows, where its receive cannot wait with a timeout (Zig 0.17.1).
 const std = @import("std");
 const net = std.Io.net;
 const windows = @import("builtin").os.tag == .windows;
@@ -19,7 +18,6 @@ pub const Udp = if (windows) @import("win/udp.zig").Udp else struct {
     pub fn send(u: *const Self, io: std.Io, to: *const net.IpAddress, bytes: []const u8) !void {
         return u.s.send(io, to, bytes);
     }
-    /// Several datagrams in one system call where there is one. Returns how many could not be sent.
     pub fn sendMany(u: *const Self, io: std.Io, messages: []net.OutgoingMessage) usize {
         var from: usize = 0;
         var failed: usize = 0;
@@ -28,12 +26,11 @@ pub const Udp = if (windows) @import("win/udp.zig").Udp else struct {
             from += done;
             if (err != null) {
                 failed += 1;
-                from += 1; // give up on this one only
+                from += 1;
             }
         }
         return failed;
     }
-    /// Waits up to `ns` for the first datagram, then takes what is there.
     pub fn receive(u: *const Self, io: std.Io, messages: []net.IncomingMessage, data: []u8, ns: i96) struct { ?net.Socket.ReceiveTimeoutError, usize } {
         for (messages) |*m| m.* = .init;
         const err, const n = u.s.receiveManyTimeout(io, messages, data, .{}, .{ .duration = .{ .raw = .fromNanoseconds(ns), .clock = .awake } });

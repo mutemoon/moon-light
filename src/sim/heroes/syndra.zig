@@ -1,4 +1,3 @@
-//! Syndra (辛德拉) — The Dark Sovereign: Splinters of Wrath evolutions, tracked Dark Spheres, Force of Will throws, Scatter the Weak cone+sphere stuns, and Unleashed Power.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -418,7 +417,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!flags.ability or flags.proc or tu.kind != .hero) return;
     const d = c.dyn(h);
 
-    // Passive: 2 ability hits on an enemy hero within 4s grants Splinters of Wrath.
     if (g.w.get(dst, .hero)) |dh| {
         if (dh.slot < 5) {
             const idx: usize = dh.slot;
@@ -438,7 +436,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Evolved R (>=100 Splinters): execute enemy hero below 15% max HP.
     if (d.perm_u >= 100 and d.f[11] > 0 and dst.eql(d.ent[3])) {
         if (g.w.get(dst, .health)) |dhp| {
             if (dhp.hp > 0 and dhp.hp < dhp.max * 0.15) {
@@ -533,7 +530,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
 
-            // Launch any active Dark Spheres inside the frontal cone as linear projectiles.
             for (&g.fields.list) |*f| {
                 if (f.kind != .ground_zone or f.tag != sphere_tag or f.left <= 0 or !f.owner.eql(e)) continue;
                 const rel = f.p.sub(pos);
@@ -636,7 +632,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[11] <= 0) d.ent[3] = .none;
     }
 
-    // E windup cone telegraph
     if (h.cast_lock > 0 and h.cast.slot == 2) {
         if (d.pt[3].y == 0) {
             d.pt[3].y = 1;
@@ -655,7 +650,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.pt[3].y = 0;
     }
 
-    // Q delayed detonation (0.60s)
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
         if (f.tag == q_pending_tag and (f.dur - f.left) >= q_delay) {
@@ -713,7 +707,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W1 carry / W2 throw flight
     if (d.recast.active()) {
         const hover = wHoverPos(g, e);
         d.pt[0] = d.pt[0].lerp(hover, @min(1.0, c.dt * 14.0));
@@ -773,7 +766,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R staggered sphere launches (low nibble = remaining base bolts, high nibble = bolt_idx)
     if ((d.u[7] & 0xF) > 0 or blk: {
         for (g.fields.list) |f| {
             if (f.kind == .ground_zone and f.tag == r_queued_sphere_tag and f.left > 0 and f.owner.eql(e)) break :blk true;
@@ -844,7 +836,6 @@ test "syndra Q delays 0.6s with telegraph and spawns sphere, W grabs with tether
     const h = g.w.get(p, .hero).?;
     try std.testing.expect(c.dyn(h).perm_u >= 80);
 
-    // Q emits telegraph_ring and spawns Dark Sphere after 0.60s formation delay.
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.15);
     var saw_q_telegraph = false;
@@ -857,7 +848,6 @@ test "syndra Q delays 0.6s with telegraph and spawns sphere, W grabs with tether
     c.runSim(g, 0.55);
     try std.testing.expectEqual(@as(u8, 1), countSpheres(g, p));
 
-    // W1 grabs the sphere with a slot-1 tether and opens recast window.
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.30);
@@ -868,7 +858,6 @@ test "syndra Q delays 0.6s with telegraph and spawns sphere, W grabs with tether
     };
     try std.testing.expect(saw_w_tether);
 
-    // W2 throws the sphere in an arc with landing telegraph, dealing damage + slow on impact.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.10);
     var saw_w_telegraph = false;
@@ -881,7 +870,6 @@ test "syndra Q delays 0.6s with telegraph and spawns sphere, W grabs with tether
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Place another sphere in cone and E launches it as a projectile to stun foe at range.
     g.teleport(foe, .{ .x = 7200, .y = 7000 });
     g.tick();
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });

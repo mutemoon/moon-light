@@ -1,4 +1,3 @@
-//! Fizz (潮汐海灵·菲兹): Nimble Fighter, Urchin Strike, Seastone Trident, Playful/Trickster, Chum the Waters.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -228,8 +227,8 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
 
     const pos = c.posOf(g, e);
     d.u[0] = 2;
-    d.u[2] = 0; // no slow on Trickster E2
-    d.u[5] = 0; // dismount trident perch immediately
+    d.u[2] = 0;
+    d.u[5] = 0;
     _ = c.effect.dashUnit(g, e, .{
         .cursor = cursor,
         .range = e2_range,
@@ -385,7 +384,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .arc_h = 1.65,
             });
             const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
-            d.u[5] = if (dash_t > 0) 1 else 2; // 1 = leaping to pole, 2 = perched on vertical trident
+            d.u[5] = if (dash_t > 0) 1 else 2;
             if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .ms, .value = 0.50, .time = e_pole_dur });
         },
         3 => {
@@ -641,7 +640,6 @@ test "Fizz P ghost and flat damage reduction + W kill reset" {
     const taken = my_hp0 - g.w.get(p, .health).?.hp;
     try std.testing.expectApproxEqAbs(@as(f32, 96.0), taken, 1.0);
 
-    // W kill reset & mana refund on low-HP minion
     const m = g.spawnMinion(.melee, 1, 1, c.posOf(g, p).add(.{ .x = 100, .y = 0 }), false);
     g.w.get(m, .health).?.hp = 10;
     const mp_before = h.mp;
@@ -673,14 +671,12 @@ test "Fizz Q dash, E untargetable + slow, and R distance-scaled shark" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[3]);
 
-    // W empower sets hit_style = .buff_haste
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     g.tick();
     const bmod = modifyBasicAttack(g, p, h, foe);
     try std.testing.expectEqual(data.Style.buff_haste, bmod.hit_style.?);
     h.kit.dyn.f[0] = 0;
 
-    // E1 untargetable -> wait 0.75s -> AoE damage + slow
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 200, .y = 0 }));
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
@@ -693,7 +689,6 @@ test "Fizz Q dash, E untargetable + slow, and R distance-scaled shark" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp1);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R long-range proj flight -> slot 3 pool field -> distance-scaled shark eruption
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 950, .y = 0 }));
     const foe_hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });

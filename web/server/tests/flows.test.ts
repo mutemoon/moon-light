@@ -87,7 +87,7 @@ test("friends: request, accept, presence, remove, block", async () => {
 async function roomOfTwo(prefix: string): Promise<[Player, Player]> {
   const [a, b] = [await server.player(`${prefix}a`), await server.player(`${prefix}b`)];
   await Promise.all([a.connect(), b.connect()]);
-  const room = await a.call("createRoom", { name: "窑口", password: "pw", hidden: true });
+  const room = await a.call("createRoom", { name: "前哨", password: "pw", hidden: true });
   await b.call("joinRoom", { code: room.code, password: "pw" });
   return [a, b];
 }
@@ -95,7 +95,7 @@ async function roomOfTwo(prefix: string): Promise<[Player, Player]> {
 test("rooms: password, seats, host rights, kicking, host hand-over", async () => {
   const [a, b, c] = [await server.player("Ra"), await server.player("Rb"), await server.player("Rc")];
   await Promise.all([a.connect(), b.connect(), c.connect()]);
-  const room = await a.call("createRoom", { name: "窑口", password: "pw", hidden: true });
+  const room = await a.call("createRoom", { name: "前哨", password: "pw", hidden: true });
   await assert.rejects(b.call("joinRoom", { code: room.code, password: "no" }), refused("forbidden"));
   await assert.rejects(b.call("joinRoom", { code: "ZZZZZZ", password: null }), refused("not_found"));
   const joined = await b.call("joinRoom", { code: room.code, password: "pw" });
@@ -122,7 +122,7 @@ test("room list: public rooms show up and go away, private ones never; bots are 
   const [a, b, c] = [await server.player("La"), await server.player("Lb"), await server.player("Lc")];
   await Promise.all([a.connect(), b.connect(), c.connect()]);
   const open = await a.call("createRoom", { name: "来人", password: null, hidden: false });
-  const secret = await b.call("createRoom", { name: "私窑", password: null, hidden: true });
+  const secret = await b.call("createRoom", { name: "暗室", password: null, hidden: true });
   const listed = (await c.call("rooms", {})).rooms;
   assert.ok(!listed.some((r) => r.code === secret.code));
   assert.deepEqual(listed.find((r) => r.code === open.code), { code: open.code, name: "来人", host: "La", locked: false, players: 1, bots: 0, seats: 10 });

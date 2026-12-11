@@ -352,7 +352,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Q 2-target cap visual cleanup
     const q_proj = h.kit.dyn.ent[0];
     if (!q_proj.isNone()) {
         if (g.w.get(q_proj, .proj)) |p| {
@@ -365,7 +364,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W boomerang ally shielding (out & back)
     const w_proj = h.kit.dyn.ent[1];
     if (!w_proj.isNone()) {
         if (g.w.get(w_proj, .proj)) |p| {
@@ -401,7 +399,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E active slowing zone and expiry auto-detonation
     if (h.kit.dyn.recast.active()) {
         const center = h.kit.dyn.pt[0];
         const slow_amt = h.kit.dyn.f[2];
@@ -418,7 +415,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R delayed Final Spark detonation
     if (h.kit.dyn.u[3] == 1) {
         if (g.aliveUnit(e) == null) {
             h.kit.dyn.u[3] = 0;
@@ -523,18 +519,15 @@ test "lux P Illumination detonates on basic attack and R reapplies mark" {
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
 
-    // Mark via Q
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6750, .y = 7000 } } });
     c.runSim(g, 0.7);
     const hp_after_q = g.w.get(foe, .health).?.hp;
 
-    // Basic attack should ignite Illumination (> AD alone)
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.6);
     const hp_after_aa = g.w.get(foe, .health).?.hp;
     try c.std.testing.expect(hp_after_q - hp_after_aa > 150.0);
 
-    // Re-mark via Q, then fire R from long range to detonate + reapply mark
     g.w.get(p, .hero).?.cd[0] = 0;
     g.teleport(foe, .{ .x = 8400, .y = 7000 });
     g.tick();
@@ -542,16 +535,12 @@ test "lux P Illumination detonates on basic attack and R reapplies mark" {
 
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 8400, .y = 7000 } } });
-    // Still charging/telegraphing at 0.5s: damage should not land before r_fire_delay
     c.runSim(g, 0.5);
     try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[3]);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp >= hp_before_r);
-    // Detonates after r_fire_delay (0.95s)
     c.runSim(g, 0.65);
     const hp_after_r = g.w.get(foe, .health).?.hp;
-    // R base 500 + Illumination 190 mitigated against lvl 18 MR
     try c.std.testing.expect(hp_before_r - hp_after_r > 400.0);
-    // R should have reapplied Illumination mark
     try c.std.testing.expect(consumeIllumination(g, p, foe));
 }
 

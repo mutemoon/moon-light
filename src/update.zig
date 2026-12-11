@@ -1,5 +1,3 @@
-//! Mandatory updates. A signed list names every file of the newest build; only files that differ are fetched, checked,
-//! and swapped in together, then the game restarts. Nothing is trusted that the release key has not signed.
 const std = @import("std");
 const builtin = @import("builtin");
 const Ed25519 = std.crypto.sign.Ed25519;
@@ -18,7 +16,6 @@ pub const Problem = enum(u8) { none, read_only, translocated, damaged, network }
 
 pub const Options = struct { url: []const u8, key: [32]u8, build: u32, root: []const u8, platform: []const u8 = platform };
 
-/// Relative, inside the game, and meaning the same on every system.
 pub fn safePath(p: []const u8) bool {
     if (p.len == 0 or p.len > 200 or p[0] == '/') return false;
     var it = std.mem.splitScalar(u8, p, '/');
@@ -47,7 +44,6 @@ pub const Updater = struct {
     total: std.atomic.Value(u64) = .init(0),
     stop: std.atomic.Value(bool) = .init(false),
     again: std.atomic.Value(bool) = .init(false),
-    /// A match is on: no new checks until it ends.
     hold: std.atomic.Value(bool) = .init(false),
 
     pub fn start(gpa: std.mem.Allocator, io: std.Io, o: Options) !*Updater {
@@ -61,7 +57,6 @@ pub const Updater = struct {
         if (u.thread) |t| t.join();
         u.gpa.destroy(u);
     }
-    /// The server just told us that our version is not its own.
     pub fn recheck(u: *Updater) void {
         u.again.store(true, .release);
     }
@@ -73,7 +68,6 @@ pub const Updater = struct {
                 .ready, .failed => return,
                 else => {},
             }
-            // Look again every five minutes, or after a minute when the server was away.
             const rest: u32 = if (u.state.load(.acquire) == .current) 3000 else 600;
             var waited: u32 = 0;
             while (waited < rest or u.hold.load(.acquire)) : (waited += 1) {
@@ -89,7 +83,6 @@ pub const Updater = struct {
             std.debug.print("update stopped: {s}\n", .{@errorName(e)});
             switch (e) {
                 error.Offline => {
-                    // Once an update has begun there is no going back to an old game.
                     if (u.state.load(.acquire) == .fetching) u.fail(.network) else u.state.store(.unreachable_, .release);
                 },
                 error.Forged, error.Damaged => u.fail(.damaged),
@@ -137,7 +130,6 @@ pub const Updater = struct {
         try root.createDirPath(u.io, stage);
         for (wanted.items) |f| {
             const at = try std.fmt.allocPrint(arena, stage ++ "/{s}", .{f.sha256});
-            // A file fetched before an interruption is still good.
             if (try u.same(root, at, f)) {
                 _ = u.done.fetchAdd(f.size, .acq_rel);
                 continue;
@@ -150,7 +142,6 @@ pub const Updater = struct {
         u.state.store(.ready, .release);
     }
 
-    /// The log is all we get from a machine that cannot reach us.
     fn offline(e: anyerror) error{Offline} {
         std.debug.print("update: {s}\n", .{@errorName(e)});
         return error.Offline;
@@ -216,7 +207,6 @@ pub const Updater = struct {
         if (size != f.size or !std.mem.eql(u8, &std.fmt.bytesToHex(h.finalResult(), .lower), f.sha256)) return error.Damaged;
     }
 
-    /// Windows lets a running program be renamed, but not through the access std asks for.
     fn move(u: *Updater, arena: std.mem.Allocator, root: Dir, from: []const u8, to: []const u8) !void {
         if (builtin.os.tag != .windows) return root.rename(from, root, to, u.io);
         const a = try std.unicode.wtf8ToWtf16LeAllocZ(arena, try std.fs.path.join(arena, &.{ u.o.root, from }));
@@ -224,7 +214,7 @@ pub const Updater = struct {
         for ([_][:0]u16{ a, b }) |p| for (p) |*c| if (c.* == '/') {
             c.* = '\\';
         };
-        if (MoveFileExW(a, b, 1) != 0) return; // replace what is there
+        if (MoveFileExW(a, b, 1) != 0) return;
         return switch (GetLastError()) {
             2, 3 => error.FileNotFound,
             else => |code| {
@@ -236,7 +226,6 @@ pub const Updater = struct {
     extern "kernel32" fn MoveFileExW([*:0]const u16, [*:0]const u16, u32) callconv(.winapi) i32;
     extern "kernel32" fn GetLastError() callconv(.winapi) u32;
 
-    /// Swap every file by renaming, which also works on a running program; undo everything if one cannot be swapped.
     fn install(u: *Updater, arena: std.mem.Allocator, root: Dir, files: []const File) !void {
         var n: usize = 0;
         errdefer for (files[0..n]) |f| u.restore(arena, root, f);
@@ -250,7 +239,6 @@ pub const Updater = struct {
                 else => return e,
             };
             n += 1;
-            // Two paths may share one content, so copy rather than move.
             try root.copyFile(from, root, f.path, u.io, .{});
             if (Dir.Permissions.has_executable_bit) try root.setFilePermissions(u.io, f.path, .fromMode(0o755), .{});
         }
@@ -263,7 +251,6 @@ pub const Updater = struct {
     }
 };
 
-/// Folder the files of a package live in, or null when this is not a package (a build tree).
 pub fn packageRoot(gpa: std.mem.Allocator, io: std.Io) !?[]u8 {
     const dir = try std.process.executableDirPathAlloc(io, gpa);
     if (builtin.os.tag == .windows) return dir;
@@ -273,7 +260,6 @@ pub fn packageRoot(gpa: std.mem.Allocator, io: std.Io) !?[]u8 {
     return try gpa.dupe(u8, dir[0 .. dir.len - "/Contents/MacOS".len]);
 }
 
-/// Start the new build; the caller then exits.
 pub fn relaunch(gpa: std.mem.Allocator, io: std.Io, root: []const u8) !void {
     if (builtin.os.tag == .windows) {
         const exe = try std.fs.path.join(gpa, &.{ root, "moba.exe" });

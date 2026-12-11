@@ -1,4 +1,3 @@
-//! 魁 key poses: 巨型陶金双拳套，重拳出击、蓄力轰劲真伤与双臂夹撞抱摔。
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -35,7 +34,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.60, .e = .io, .p = stance },
 } };
 
-/// Q 连拳 (hit 0): crisp stepping 1-2 knuckle flurry start.
 pub const q: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.10, .e = .snap, .p = .{ .hip = .{ 0.08, -0.08, 0 }, .chest = .{ -0.06, 0, 0.36 }, .hand_r = .{ 0.64, 0.04, -0.04 }, .weapon = .{ -1.55, 0, 0 }, .hand_l = .{ 0.24, -0.04, -0.22 }, .shield = .{ -1.2, 0, 0 }, .foot_l = .{ 0.28, 0.10, -0.18 } } },
@@ -43,7 +41,6 @@ pub const q: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.
     .{ .t = 0.44, .e = .io, .p = stance },
 } };
 
-/// W 轰劲 (hit 0.25): braced torso twist loading right gauntlet, then explosive center haymaker.
 pub const w: Clip = .{ .hit = 0.25, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ -0.04, -0.14, 0 }, .hip_r = .{ 0, 0, -0.34 }, .spine = .{ -0.10, 0, -0.32 }, .chest = .{ -0.08, 0, -0.46 }, .hand_r = .{ -0.14, -0.10, 0.38 }, .weapon = .{ -1.55, 0, -0.4 }, .hand_l = .{ 0.48, 0.0, -0.04 }, .shield = .{ -1.55, 0, 0 }, .fx = .{ 1.2, 0, 0 } } },
@@ -53,7 +50,6 @@ pub const w: Clip = .{ .hit = 0.25, .blend_out = 0.22, .keys = &.{
     .{ .t = 0.72, .e = .io, .p = stance },
 } };
 
-/// E 夹撞 (hit 0.22): arms fling wide forward then slam together violently at center.
 pub const e: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.12, .e = .out, .p = .{ .chest = .{ 0.04, 0, 0 }, .hand_r = .{ 0.32, 0.04, 0.42 }, .weapon = .{ -1.4, 0, -0.6 }, .hand_l = .{ 0.32, 0.04, -0.42 }, .shield = .{ -1.4, 0, 0.6 } } },
@@ -62,7 +58,6 @@ pub const e: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.58, .e = .io, .p = stance },
 } };
 
-/// R 抱砸 (hit 0.15): soaring suplex leap crashing fists into the arena floor.
 pub const r: Clip = .{ .hit = 0.15, .blend_in = 0.03, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.09, .e = .out, .p = .{ .hip = .{ 0.04, 0.44, 0 }, .spine = .{ 0.24, 0, 0 }, .chest = .{ 0.26, 0, 0 }, .hand_r = .{ 0.30, 0.38, 0.20 }, .weapon = .{ -0.5, 0, 0 }, .hand_l = .{ 0.30, 0.38, -0.20 }, .shield = .{ -0.5, 0, 0 }, .foot_r = .{ -0.18, 0.48, 0.20 }, .foot_l = .{ 0.18, 0.48, -0.20 }, .fx = .{ 1.4, 0, 0 } } },
@@ -80,7 +75,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 2.00, .e = .io, .p = stance },
 } };
 
-/// Looping recall: championship stance flexing both gauntlets with rhythmic fiery grit pulse.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.08, 0 },
     .spine = .{ 0.02, 0, 0 },

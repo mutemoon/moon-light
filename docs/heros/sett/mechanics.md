@@ -1,6 +1,6 @@
 # 魁 · 细节机制与常见问题
 
-← 返回 [魁 · 陶拳豪](README.md) ｜ [技能详情](skills.md) ｜ [连招技巧](combos.md)
+← 返回 [瑟提 · 腕豪](README.md) ｜ [技能详情](skills.md) ｜ [连招技巧](combos.md)
 
 ## 细节机制
 

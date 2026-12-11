@@ -1,4 +1,3 @@
-//! Uploads the procedural effect textures (src/vfxtex) as one mipmapped 2D array: set 0, binding 6 everywhere.
 const std = @import("std");
 const c = @import("c");
 const vk = @import("vk.zig");
@@ -21,7 +20,6 @@ pub const Gpu = struct {
     dyn_offsets: [vt.mips]usize,
     dyn_slot_bytes: usize,
 
-    /// Paints every static texture and prepares staging buffers for static + dynamic 16-slot hero uploads.
     pub fn init(gpa: std.mem.Allocator, dev: c.VkDevice, mp: c.VkPhysicalDeviceMemoryProperties) !Gpu {
         var at = try vt.atlas.build(gpa, 0);
         defer at.deinit(gpa);
@@ -77,7 +75,6 @@ pub const Gpu = struct {
         c.vkCmdPipelineBarrier2(cmd, &d);
     }
 
-    /// Copies static layers, clears dynamic slots, and leaves the whole array shader-readable.
     pub fn record(g: *const Gpu, cmd: c.VkCommandBuffer) void {
         const st = g.staging orelse return;
         layoutRange(cmd, g.img, 0, g.layers, c.VK_IMAGE_LAYOUT_UNDEFINED, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, c.VK_PIPELINE_STAGE_2_TRANSFER_BIT, 0, c.VK_ACCESS_2_TRANSFER_WRITE_BIT);
@@ -96,7 +93,6 @@ pub const Gpu = struct {
         c.vkCmdClearColorImage(cmd, g.img, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &dyn_rng);
         layoutRange(cmd, g.img, 0, g.layers, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_PIPELINE_STAGE_2_TRANSFER_BIT, c.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT, c.VK_ACCESS_2_TRANSFER_WRITE_BIT, c.VK_ACCESS_2_SHADER_READ_BIT);
     }
-    /// Uploads one 16-layer hero slot (all mips) into `[dyn_base + slot*16 .. +16]`.
     pub fn recordSlotUpload(g: *const Gpu, cmd: c.VkCommandBuffer, slot_idx: u32, mips_bytes: []const u8) void {
         const base = g.static_layers + slot_idx * rt.max_per_hero;
         const slot_off = @as(usize, slot_idx) * g.dyn_slot_bytes;
@@ -114,7 +110,6 @@ pub const Gpu = struct {
         c.vkCmdCopyBufferToImage(cmd, g.dyn_staging.buf, g.img, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, regs.len, &regs);
         layoutRange(cmd, g.img, base, rt.max_per_hero, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_PIPELINE_STAGE_2_TRANSFER_BIT, c.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT, c.VK_ACCESS_2_TRANSFER_WRITE_BIT, c.VK_ACCESS_2_SHADER_READ_BIT);
     }
-    /// After the upload has finished on the GPU.
     pub fn dropStaging(g: *Gpu, dev: c.VkDevice) void {
         if (g.staging) |st| vk.destroyBuffer(dev, st);
         g.staging = null;
@@ -130,7 +125,6 @@ pub const Gpu = struct {
     pub fn info(g: *const Gpu) c.VkDescriptorImageInfo {
         return .{ .sampler = g.sampler, .imageView = g.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     }
-    /// A write for binding 6 of `set`, pointing at `ii` (must outlive the update call).
     pub fn write(set: c.VkDescriptorSet, ii: *const c.VkDescriptorImageInfo) c.VkWriteDescriptorSet {
         return .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = set, .dstBinding = binding, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = ii };
     }

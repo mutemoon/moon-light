@@ -1,4 +1,3 @@
-//! Non-blocking Winsock datagrams with the interface of udp.zig.
 const std = @import("std");
 const net = std.Io.net;
 const IpAddress = net.IpAddress;
@@ -19,11 +18,10 @@ extern "ws2_32" fn WSAPoll(*PollFd, c_ulong, c_int) callconv(.winapi) c_int;
 
 const winBind = @extern(*const fn (SOCKET, *const Sockaddr, c_int) callconv(.winapi) c_int, .{ .name = "bind", .library_name = "ws2_32" });
 
-/// Big enough for both families; ports and flow labels in network order.
 const Sockaddr = extern struct {
     family: u16 = 0,
     port: [2]u8 = @splat(0),
-    body: [24]u8 = @splat(0), // v4: address; v6: flow, address, scope
+    body: [24]u8 = @splat(0),
 
     fn from(a: *const IpAddress) Sockaddr {
         var s: Sockaddr = .{};
@@ -62,8 +60,7 @@ pub const Udp = struct {
         if (s == invalid) return error.NetworkDown;
         errdefer _ = closesocket(s);
         var on: c_ulong = 1;
-        if (ioctlsocket(s, @bitCast(@as(u32, 0x8004667E)), &on) != 0) return error.NetworkDown; // non-blocking
-        // Answers to packets a vanished peer refused must not surface as receive errors.
+        if (ioctlsocket(s, @bitCast(@as(u32, 0x8004667E)), &on) != 0) return error.NetworkDown;
         var off: u32 = 0;
         var got: u32 = 0;
         _ = WSAIoctl(s, 0x9800000C, &off, 4, null, 0, &got, null, null);
@@ -74,7 +71,7 @@ pub const Udp = struct {
         const u = try bind(io, addr);
         errdefer u.close(io);
         var on: c_int = 1;
-        if (setsockopt(u.s, 0xffff, 0x0020, @ptrCast(&on), 4) != 0) return error.NetworkDown; // SOL_SOCKET, SO_BROADCAST
+        if (setsockopt(u.s, 0xffff, 0x0020, @ptrCast(&on), 4) != 0) return error.NetworkDown;
         return u;
     }
     pub fn close(u: *const Udp, _: std.Io) void {
@@ -94,8 +91,7 @@ pub const Udp = struct {
     pub fn receive(u: *const Udp, _: std.Io, messages: []net.IncomingMessage, data: []u8, ns: i96) struct { ?net.Socket.ReceiveTimeoutError, usize } {
         const each = data.len / messages.len;
         if (ns > 0) {
-            var p: PollFd = .{ .fd = u.s, .events = 0x0100 }; // readable
-            // Rounded up, so a short wait never turns into spinning.
+            var p: PollFd = .{ .fd = u.s, .events = 0x0100 };
             _ = WSAPoll(&p, 1, @intCast(@min(@divTrunc(ns + std.time.ns_per_ms - 1, std.time.ns_per_ms), 1000)));
         }
         for (messages, 0..) |*m, i| {

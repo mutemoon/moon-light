@@ -1,5 +1,3 @@
-//! The one source of terrain: src/sim/navgrid.dat (295x296 grid from moon-lol, 0.5 m/cell) -> smooth fields on a 0.25 m lattice. Metres.
-//! Navigation, ground, wall meshes, vegetation and the minimap all sample these fields; nothing is placed by hand.
 const std = @import("std");
 const Vec2 = @import("math").Vec2;
 
@@ -7,7 +5,6 @@ pub const size: f32 = 148;
 pub const n = 296;
 pub const cell_m: f32 = size / @as(f32, n);
 const nav_data = @embedFile("navgrid.dat");
-/// FNV64 of the map: peers and replays on another map must not match.
 pub const fingerprint: u64 = blk: {
     @setEvalBranchQuota(200000);
     var h: u64 = 0xcbf29ce484222325;
@@ -44,18 +41,17 @@ fn cellFlags(x: usize, y: usize) u8 {
     return nav_data[flags_off + y * gx + x];
 }
 
-// ------------------------------------------------------------------ fields
 const res = 592;
 const pitch: f32 = size / @as(f32, res);
 const total = res * res;
 pub const Field = [total]f32;
 
-var f_wall: Field = undefined; // metres to wall, negative inside
+var f_wall: Field = undefined;
 var f_water: Field = undefined;
 var f_brush: Field = undefined;
-var f_ground: Field = undefined; // elevation of the floor
-var f_rise: Field = undefined; // wall top above the floor
-var f_built: Field = undefined; // 0 wild rock, 1 kiln masonry
+var f_ground: Field = undefined;
+var f_rise: Field = undefined;
+var f_built: Field = undefined;
 var f_lane: Field = undefined;
 var f_pave: Field = undefined;
 var f_ash: Field = undefined;
@@ -68,7 +64,6 @@ fn hash(x: f32, y: f32) f32 {
     const s = @sin(x * 127.1 + y * 311.7 + seed * 17.3) * 43758.547;
     return s - @floor(s);
 }
-/// Value noise in -0.5..0.5.
 pub fn noise(x: f32, y: f32) f32 {
     const ix = @floor(x);
     const iy = @floor(y);
@@ -89,7 +84,6 @@ fn center(i: usize) f32 {
     return (@as(f32, @floatFromInt(i)) + 0.5) * pitch;
 }
 
-/// Bilinear sample of a per-cell value, cell centres at half integers.
 fn cellSample(v: *const [n * n]f32, x: f32, y: f32) f32 {
     const cx = std.math.clamp(x / cell_m - 0.5, 0, n - 1.001);
     const cy = std.math.clamp(y / cell_m - 0.5, 0, n - 1.001);
@@ -103,7 +97,6 @@ fn cellSample(v: *const [n * n]f32, x: f32, y: f32) f32 {
     return a + (b - a) * fy;
 }
 
-/// Three box blurs: a Gaussian of about `r` texels.
 fn blur(f: *Field, r: usize) void {
     const k = 1 / @as(f32, @floatFromInt(2 * r + 1));
     for (0..2) |_| {
@@ -125,7 +118,6 @@ fn blur(f: *Field, r: usize) void {
 }
 
 const big: f32 = 1e8;
-/// Squared distance to the zero set (Felzenszwalb), in place.
 fn edt(f: *Field) void {
     const S = struct {
         var v: [res]usize = undefined;
@@ -169,7 +161,6 @@ fn edt(f: *Field) void {
     }
 }
 
-/// Coverage (inside where > 0.5) -> signed distance in metres, negative inside. Destroys `c_`.
 fn signed(c_: *Field, out: *Field) void {
     for (c_, out) |c, *o| o.* = if (c > 0.5) 0 else big;
     for (c_) |*c| c.* = if (c.* > 0.5) big else 0;
@@ -210,7 +201,6 @@ fn sampleHeight(x_m: f32, y_m: f32) f32 {
     return (a + (b - a) * fy) / 1000.0;
 }
 
-/// Builds every field. Call once before sharing between threads.
 pub fn ensure() void {
     if (ready) return;
     @setRuntimeSafety(false);
@@ -269,7 +259,6 @@ pub fn ensure() void {
     ready = true;
 }
 
-/// Numbers each connected brush patch (0 = none) and each connected wall component (0 = open ground).
 fn flood() void {
     @memset(&brush_id, 0);
     @memset(&wall_id, 0);
@@ -339,7 +328,6 @@ fn outside(p: Vec2) f32 {
     return @max(0, @max(@max(-p.x, p.x - size), @max(-p.y, p.y - size)));
 }
 
-/// Distance to the nearest wall, negative inside. Everything beyond the map is wall.
 pub fn wall(p: Vec2) f32 {
     return sample(&f_wall, p) - outside(p);
 }
@@ -353,12 +341,10 @@ pub fn brushAt(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     return brush_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
 }
-/// Connected wall island ID (0 = open ground), used for perimeter-wrapping fields.
 pub fn wallIdAt(p: Vec2) u16 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     return wall_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
 }
-/// Returns `wallIdAt(p)` if inside a wall, else walks along `-grad(wall(p))` up to `max_dist_m`.
 pub fn nearestWallId(p: Vec2, max_dist_m: f32) u16 {
     const id0 = wallIdAt(p);
     if (id0 != 0) return id0;
@@ -377,7 +363,6 @@ pub fn nearestWallId(p: Vec2, max_dist_m: f32) u16 {
     }
     return 0;
 }
-/// Team (+1) whose high ground `p` stands on, 0 = none. Open cells in Base/Spawn.
 pub fn plateau(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     const x: usize = @intFromFloat(p.x / cell_m);
@@ -389,7 +374,6 @@ pub fn plateau(p: Vec2) u8 {
 pub fn ground(p: Vec2) f32 {
     return sample(&f_ground, p);
 }
-/// Floor height anywhere, flat outside the map (the hero-select stage stands there).
 pub fn floor(p: Vec2) f32 {
     const o = outside(p);
     return if (o <= 0) ground(p) else ground(p) * @max(0, 1 - o / 3);

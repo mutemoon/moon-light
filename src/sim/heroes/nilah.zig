@@ -1,4 +1,3 @@
-//! Nilah, The Joy Unending — skirmishing whip fighter with heal/shield amplification, dodge veil, 2-charge dash, and pulling whirlpool ultimate.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -11,25 +10,25 @@ const std = c.std;
 const effect = c.effect;
 const spellbook = c.spellbook;
 
-const f_q_buff: usize = 0; // remaining Q empowered-attack duration (4.0s)
-const f_w_buff: usize = 1; // remaining W Jubilant Veil duration (2.25s)
-const f_r_t: usize = 2; // remaining R Apotheosis spin duration (1.0s)
-const f_r_tick: usize = 3; // accumulator for R 0.25s ticks
-const f_r_dmg: usize = 4; // damage dealt to champions during R for final heal scaling
-const f_e_dashing: usize = 5; // >0 while E Slipstream dash is active
-const f_e_dmg: usize = 6; // stored E dash damage applied as Nilah sweeps enemies
+const f_q_buff: usize = 0;
+const f_w_buff: usize = 1;
+const f_r_t: usize = 2;
+const f_r_tick: usize = 3;
+const f_r_dmg: usize = 4;
+const f_e_dashing: usize = 5;
+const f_e_dmg: usize = 6;
 
-const pt_e_start: usize = 0; // E dash start position
-const pt_e_prev: usize = 1; // E dash previous tick position
+const pt_e_start: usize = 0;
+const pt_e_prev: usize = 1;
 
-const u_e_init: usize = 0; // 1 once E charge bank is initialized
-const u_e_rank: usize = 1; // last E rank applied to charge recharge
-const u_q_rank: usize = 2; // rank of Q when active buff started
-const u_w_rank: usize = 3; // rank of W when active veil started
-const u_r_rank: usize = 4; // rank of R when cast
-const u_r_ticks: usize = 5; // ticks completed in current R (0..4)
-const u_w_allies: usize = 6; // bitmask of allied hero slots already touched during W
-const u_cast_tele: usize = 7; // windup telegraph state (1=Q, 2=R)
+const u_e_init: usize = 0;
+const u_e_rank: usize = 1;
+const u_q_rank: usize = 2;
+const u_w_rank: usize = 3;
+const u_r_rank: usize = 4;
+const u_r_ticks: usize = 5;
+const u_w_allies: usize = 6;
+const u_cast_tele: usize = 7;
 
 const q_buff_dur: f32 = 4.0;
 const q_extra_range: f32 = 125.0;
@@ -191,33 +190,27 @@ fn nearestAlliedHero(g: *Game, self: Entity, team: u8, center: Vec2, range: f32)
     return best;
 }
 
-/// Passive Joy Unending: amplifies incoming healing by 15%.
 pub fn healAmp(h: *const comp.Hero) f32 {
     _ = h;
     return 1.15;
 }
 
-/// Q active grants +125 attack range for 4s.
 pub fn extraRange(h: *const comp.Hero) f32 {
     return if (h.kit.dyn.f[f_q_buff] > 0) q_extra_range else 0;
 }
 
-/// W Jubilant Veil grants ghosting while active.
 pub fn ghost(h: *const comp.Hero) bool {
     return h.kit.dyn.f[f_w_buff] > 0;
 }
 
-/// Nilah can weave Q during her E dash.
 pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return slot == 0 and h.rank[0] > 0;
 }
 
-/// Marks Q-empowered basic attacks as unstoppable windups.
 pub fn empoweredAttack(_: *const Game, _: Entity, h: *const comp.Hero) bool {
     return h.kit.dyn.f[f_q_buff] > 0;
 }
 
-/// Applies Q passive crit-scaling armor penetration, Q active attack speed, and W active move speed.
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     const d = c.dynConst(h);
     if (h.rank[0] > 0) {
@@ -234,7 +227,6 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     }
 }
 
-/// W Jubilant Veil dodges incoming basic attacks from non-structure enemies.
 pub fn blocksDamage(g: *const Game, dst: Entity, h: *const comp.Hero, src: Entity) bool {
     if (h.kit.dyn.f[f_w_buff] <= 0 or src.isNone()) return false;
     const su = g.w.get(src, .unit) orelse return false;
@@ -261,13 +253,11 @@ pub fn blocksDamage(g: *const Game, dst: Entity, h: *const comp.Hero, src: Entit
     return false;
 }
 
-/// W Jubilant Veil reduces incoming magic damage by 25%.
 pub fn damageMult(_: *const Game, _: Entity, h: *const comp.Hero, dtype: data.DamageType) f32 {
     if (h.kit.dyn.f[f_w_buff] > 0 and dtype == .magic) return 0.75;
     return 1.0;
 }
 
-/// Q active splashes basic attacks in a cone toward the target.
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.kit.dyn.f[f_q_buff] <= 0) return;
@@ -292,7 +282,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = reach, .a = &data.hero(h.kind).abilities[0], .src = e, .variant = 1 } });
 }
 
-/// Q passive heals from damage dealt (scaling with crit) and converts overhealing into a shield; R tracks champion damage dealt.
 pub fn onDamageDealt(g: *Game, src: Entity, _: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     if (dealt <= 0) return;
     if (h.kit.dyn.f[f_r_t] > 0 and flags.ability and tu.kind == .hero) {
@@ -320,7 +309,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, _: Entity, h: *comp.Hero, tu: *const
     }
 }
 
-/// Passive Joy Unending: grants bonus XP to Nilah and the nearest allied hero when slaying lane minions.
 pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_kind: data.UnitKind) void {
     _ = kh;
     if (victim_kind != .melee and victim_kind != .ranged and victim_kind != .siege) return;
@@ -334,14 +322,12 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
     g.giveXp(ally, bonus_xp);
 }
 
-/// Advances E charges, windup telegraphs, E dash end splash, W ally-touch sharing, and R Apotheosis spinning ticks/pull/heal.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     ensureECharges(g, e, h);
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Emit Q rect / R ring telegraph once during cast windup.
     if (h.cast.slot == 0) {
         if (d.u[u_cast_tele] != 1) {
             d.u[u_cast_tele] = 1;
@@ -439,7 +425,6 @@ fn sweepEDash(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, team: u8) void {
             }
         }
         if (!stored) {
-            // Fallback deduplication when >4 targets are swept: skip if already within prev radius.
             const tu = g.w.get(dst, .unit);
             const r_lim = e_def.radius + (if (tu) |u| u.radius else 0);
             if (c.posOf(g, dst).dist(prev) <= r_lim) continue;
@@ -519,7 +504,6 @@ fn stepApotheosis(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-/// Resolves Nilah's Q whip thrust, W veil activation, E dash through unit, and R whirlpool start.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -611,10 +595,8 @@ test "nilah Q range+cone, W dodge+magic reduction, E 2 charges, and R pull+heal"
     g.teleport(p, spot);
     g.teleport(foe, foe_spot);
 
-    // E has 2 charges initialized.
     try std.testing.expectEqual(@as(u8, 2), g.w.get(p, .hero).?.spell.charges[2].charges);
 
-    // Q emits telegraph_rect during windup, increases range by +125, and deals thrust damage.
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_spot } });
     c.runSim(g, 0.05);
@@ -628,7 +610,6 @@ test "nilah Q range+cone, W dodge+magic reduction, E 2 charges, and R pull+heal"
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expectEqual(@as(f32, 125.0), extraRange(g.w.get(p, .hero).?));
 
-    // W blocks basic attacks and reduces magic damage by 25%.
     g.command(p, .{ .cast = .{ .slot = 1, .at = spot } });
     c.runSim(g, 0.1);
     const p_hp0 = g.w.get(p, .health).?.hp;
@@ -637,13 +618,11 @@ test "nilah Q range+cone, W dodge+magic reduction, E 2 charges, and R pull+heal"
     try std.testing.expectEqual(p_hp0, g.w.get(p, .health).?.hp);
     try std.testing.expectEqual(@as(f32, 0.75), damageMult(g, p, g.w.get(p, .hero).?, .magic));
 
-    // E consumes 1 charge and dashes cleanly.
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_spot } });
     c.runSim(g, 0.5);
     try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.spell.charges[2].charges);
     try std.testing.expectEqual(@as(f32, 0.0), g.w.get(p, .hero).?.kit.dyn.f[f_e_dashing]);
 
-    // R emits telegraph_ring during windup, pulls enemy inward, and heals Nilah.
     g.w.get(p, .health).?.hp = 400;
     g.teleport(p, spot);
     g.teleport(foe, .{ .x = 6750, .y = 7000 });

@@ -1,4 +1,3 @@
-//! Evelynn, Agony's Embrace — camouflaged AP assassin with Allure charm and Last Caress execute.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -279,13 +278,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats).?.*;
     const p = c.posOf(g, e);
 
-    // Initialize out-of-combat timer once on spawn.
     if (d.u[7] == 0) {
         d.u[7] = 1;
         d.f[4] = shade_delay;
     }
 
-    // Emit windup telegraphs on the first active windup tick for Q, E, and R.
     if (h.cast.slot < 4 and h.cast.t > 0) {
         if (d.u[4] != h.cast.slot + 1) {
             d.u[4] = h.cast.slot + 1;
@@ -342,11 +339,9 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[4] = 0;
     }
 
-    // Decay R shadow windup and post-R untargetable tail.
     if (d.f[6] > 0) d.f[6] = @max(0.0, d.f[6] - c.dt);
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
 
-    // Resolve E Whiplash impact on dash arrival.
     if (d.u[5] > 0) {
         d.f[5] -= c.dt;
         const mv = g.w.get(e, .mover).?;
@@ -355,7 +350,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick Q recast window and mark timer.
     _ = d.recast.tick(c.dt);
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
@@ -374,7 +368,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick W Allure curse timer.
     if (d.u[2] > 0) {
         if (g.aliveUnit(d.ent[2]) == null) {
             syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, 0, 0, 0);
@@ -400,7 +393,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Last Caress execute indicator (<30% HP enemy heroes while R is learned and ready).
     if (h.rank[3] > 0 and h.cd[3] <= 0) {
         var eq = g.w.query(&.{ .unit, .pos, .health, .buffs });
         while (eq.next()) |row| {
@@ -412,13 +404,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Demon Shade passive: 4s out of combat -> rapid regen below threshold + camouflage at lvl 6+.
     if (d.f[4] > 0) {
         d.f[4] = @max(0.0, d.f[4] - c.dt);
         if (u.stealth == .camouflage) u.stealth = .none;
     } else {
         if (d.u[3] == 0) {
-            d.u[3] = 1; // Empowered Whiplash armed upon entering Demon Shade
+            d.u[3] = 1;
             h.cd[2] = 0;
         }
         if (h.level >= 6 and u.reveal <= 0) {
@@ -487,7 +478,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 
     const st = g.w.get(src, .stats).?.*;
 
-    // Detonate W Allure curse on any basic attack or ability hit.
     if (d.u[2] > 0 and d.ent[2].eql(dst)) {
         const cooked = d.f[2] >= w_cook_time;
         const w_rank = d.u[2];
@@ -515,7 +505,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Q Hate Spike mark proc or initial dart marking.
     if (d.u[0] > 0 and d.ent[0].eql(dst) and d.f[0] > 0) {
         d.u[0] -= 1;
         syncMarkerBuff(g, src, dst, q_mark_val_min, q_mark_val_max, @floatFromInt(d.u[0]), d.f[0], 0);
@@ -655,7 +644,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
             }
 
-            // Blink backward 400 units away from cast direction.
             const dest = computeBackBlinkDest(g, e, p, dir);
             const pos = g.w.get(e, .pos).?;
             pos.p = dest;
@@ -684,7 +672,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
         g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
         return true;
     }
-    // Hold burst slightly if Allure is still cooking nearby unless target is very low.
     if (d.u[2] > 0 and d.f[2] < w_cook_time and ehp.hp > ehp.max * 0.30 and slot != 1) {
         return false;
     }
@@ -711,7 +698,6 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     g.teleport(foe, spot.add(.{ .x = 400, .y = 0 }));
     g.tick();
 
-    // Test P Demon Shade: 4s out of combat -> camouflage + regen below threshold.
     const php = g.w.get(p, .health).?;
     php.hp = 200;
     c.dyn(g.w.get(p, .hero).?).f[4] = 0.05;
@@ -719,7 +705,6 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     try c.std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(p, .unit).?.stealth);
     try c.std.testing.expect(php.hp > 200);
 
-    // Test W Allure: cook >= 2.5s then hit with Q dart + 3 spikes -> charm + MR shred + telegraphs!
     const foe_hp = g.w.get(foe, .health).?;
     const foe_mr0 = g.w.get(foe, .stats).?.mr;
     const hp0 = foe_hp.hp;
@@ -750,7 +735,6 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     c.runSim(g, 0.4);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.charm));
     try c.std.testing.expect(g.w.get(foe, .stats).?.mr < foe_mr0);
-    // Fire 3 free Q recasts and verify piercing spikes consume mark stacks.
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
@@ -758,7 +742,6 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     try c.std.testing.expect(foe_hp.hp < hp0);
     try c.std.testing.expectEqual(@as(u8, 0), c.dyn(g.w.get(p, .hero).?).u[0]);
 
-    // Test E Whiplash dash strike + MS burst.
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 180, .y = 0 }));
     g.tick();
     const hp_before_e = foe_hp.hp;
@@ -767,7 +750,6 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     try c.std.testing.expect(foe_hp.hp < hp_before_e);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // Test R Last Caress telegraph_cone + execute (<30% HP -> 2.4x damage) + backward 400 blink.
     foe_hp.hp = foe_hp.max * 0.25;
     const r_start = c.posOf(g, p);
     const foe_pos = r_start.add(.{ .x = 250, .y = 0 });

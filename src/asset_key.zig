@@ -1,4 +1,3 @@
-//! Names the meshes of a build: `asset_key OUT (-d DIR | FILE)...` writes a digest of paths. Packages ship this instead of them.
 const std = @import("std");
 
 const Entry = struct {

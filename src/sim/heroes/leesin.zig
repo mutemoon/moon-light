@@ -1,4 +1,3 @@
-//! Lee Sin (李青) — The Blind Monk: Melee Fighter / Assassin / Jungler. Spec: docs/wiki/leesin.md.
 const std = @import("std");
 const c = @import("common.zig");
 
@@ -9,29 +8,6 @@ const Hero = c.comp.Hero;
 const Stats = c.data.Stats;
 const Ability = c.data.Ability;
 const dt = c.dt;
-
-// DynState layout:
-// - stacks: Flurry passive charges (0..2, 3.0s timer)
-// - ent[0]: active Q1 Sonic Wave projectile
-// - ent[1]: Q1 marked target
-// - ent[2]: R kicked target in flight (for bowling collision detection)
-// - f[0]: Q2 recast window remaining
-// - f[1]: Q1 saved remaining CD
-// - f[2]: Q2 window elapsed
-// - f[3]: W2 recast window remaining
-// - f[4]: W1 saved remaining CD
-// - f[5]: W2 window elapsed
-// - f[6]: E2 recast window remaining
-// - f[7]: E1 saved remaining CD
-// - f[8]: E2 window elapsed
-// - f[9]: E1 cast timestamp
-// - f[10]: Q2 dash safety timer
-// - f[11]: W2 Iron Will active buff VFX timer
-// - u[0]: Q2 dash in-flight flag (1 = dashing to ent[1])
-// - u[1]: Q rank
-// - u[2]: W rank
-// - u[3]: E rank
-// - u[4]: R rank
 
 const mark_q_sonic: f32 = 101.0;
 const mark_e_tempest: f32 = 203.0;
@@ -428,11 +404,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            if (d.f[0] <= 0) { // Q1: Sonic Wave
+            if (d.f[0] <= 0) {
                 const q1_dmg = 55.0 + 20.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.40 * ctx.stats.ad;
                 d.u[1] = ctx.spell.rank;
                 d.ent[0] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, q1_dmg, q_speed, q_range, q_width, false);
-            } else { // Q2: Resonating Strike
+            } else {
                 const target = d.ent[1];
                 d.f[0] = 0;
                 d.f[1] = 0;
@@ -452,7 +428,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            if (d.f[3] <= 0) { // W1: Safeguard
+            if (d.f[3] <= 0) {
                 const wt = findWTarget(ctx.g, ctx.e, pos, ctx.cursor);
                 if (wt.dash) {
                     _ = c.effect.dashUnit(ctx.g, ctx.e, .{
@@ -472,7 +448,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.f[3] = recast_win;
                 d.u[2] = ctx.spell.rank;
                 ctx.h.cd[1] = 0;
-            } else { // W2: Iron Will
+            } else {
                 d.f[3] = 0;
                 d.f[4] = 0;
                 d.f[5] = 0;
@@ -488,7 +464,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            if (d.f[6] <= 0) { // E1: Tempest
+            if (d.f[6] <= 0) {
                 const e_dmg = 70.0 + 45.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 1.0 * ctx.stats.ad;
                 const hits = c.effect.queryCircle(ctx.g, ctx.e, team, pos, e_radius, .{});
                 for (hits.slice()) |dst| {
@@ -509,7 +485,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     d.u[3] = ctx.spell.rank;
                     ctx.h.cd[2] = 0;
                 }
-            } else { // E2: Cripple
+            } else {
                 const e1_time = d.f[9];
                 d.f[6] = 0;
                 d.f[7] = 0;
@@ -527,7 +503,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
         },
-        3 => { // R: Dragon's Rage
+        3 => {
             const tgt = findRTarget(ctx.g, ctx.e, ctx.cursor);
             if (tgt.isNone()) return;
             const tpos = c.posOf(ctx.g, tgt);
@@ -559,12 +535,10 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
 
     if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) d.ent[0] = .none;
 
-    // R knockback collision detection in flight
     if (!d.ent[2].isNone()) {
         resolveRKickCollisions(g, e, d);
     }
 
-    // Q2 arrival dash resolution
     if (d.u[0] == 1) {
         d.f[10] -= dt;
         const m = g.w.get(e, .mover).?;
@@ -575,7 +549,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // Q2 recast window expiry
     if (d.f[0] > 0 and h.cast.slot != 0) {
         d.f[0] -= dt;
         d.f[2] += dt;
@@ -589,7 +562,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // W2 recast window expiry
     if (d.f[3] > 0 and h.cast.slot != 1) {
         d.f[3] -= dt;
         d.f[5] += dt;
@@ -601,7 +573,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         }
     }
 
-    // E2 recast window expiry
     if (d.f[6] > 0 and h.cast.slot != 2) {
         d.f[6] -= dt;
         d.f[8] += dt;

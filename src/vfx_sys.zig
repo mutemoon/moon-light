@@ -1,5 +1,3 @@
-//! Effect systems as data: a table of timed beats, each one vfx word placed on a body point, scaled by the body,
-//! turned with the facing, coloured from a four-slot palette. One-shot, looping, or held while a state lasts.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -9,17 +7,13 @@ const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Vfx = vfx.Vfx;
 
-/// Where a beat sits: the floor under the anchor, or a point of the anchor's pose (falls back to the floor + height).
 pub const Pt = enum { ground, chest, head, grip, off_head, foot_r, foot_l, shield };
-/// Palette slot, filled when the system is played (`a` hero hue, `b` second, `c` moon, `d` ink by convention).
 pub const Col = enum { a, b, c, d };
 
 pub const What = union(enum) {
     sprite: struct { tex: vfx.Tex, s0: f32, s1: f32, dur: f32, a: f32 = 1, spin: f32 = 0 },
     stamp: struct { tex: vfx.Tex, r: f32, ry: f32 = 0, dur: f32, a: f32 = 1, spin: f32 = 0, rot: f32 = 0, ramp: *const vfx.Ramp = &vfx.ramp.mark },
-    /// Template: `c`, `col`, `col2`, `dir` (relative) are set from the beat; `r`, `h` scale with the body.
     shell: vfx.Shell,
-    /// Template: `p`, `col` set from the beat; `dir` is turned with the facing; sizes, speeds scale with the body.
     emit: vfx.Emit,
     flash: struct { r: f32, dur: f32 },
     light: struct { r: f32, dur: f32, k: f32 = 2.5 },
@@ -29,16 +23,12 @@ pub const What = union(enum) {
 
 pub const Off = struct { fwd: f32 = 0, up: f32 = 0, right: f32 = 0 };
 pub const Beat = struct {
-    /// Seconds after the start (of each loop).
     at: f32 = 0,
-    /// Fire again every `every` seconds until `until` (0 = once). Repeats follow a moving body point.
     every: f32 = 0,
     until: f32 = 0,
     pt: Pt = .ground,
-    /// Offset in metres before body scaling: forward, up, right of the facing.
     off: Off = .{},
     col: Col = .a,
-    /// Brightness along the hue; `col2` = what the ramp cools toward (default `vfx.cool`).
     k: f32 = 1,
     col2: ?Col = null,
     what: What,
@@ -47,16 +37,13 @@ pub const Beat = struct {
 pub const System = struct {
     beats: []const Beat,
     dur: f32,
-    /// Restarts every `dur` until stopped (or until its holder stops refreshing it).
     loop: bool = false,
 };
 
-/// What a system is played on: a fixed spot, or a unit whose pose it follows.
 pub const Anchor = struct {
     p: Vec2,
     face: f32 = 0,
     e: game.Entity = .none,
-    /// Body scale (1 = the reference body); `of` fills it from the hero's size.
     scale: f32 = 1,
     pal: [4][3]f32,
 };
@@ -65,13 +52,11 @@ pub const Inst = struct {
     sys: *const System,
     an: Anchor,
     t: f32 = 0,
-    /// Held instances die the frame after their holder stops calling `hold`.
     held: bool = false,
     ping: bool = true,
     fresh: bool = true,
 };
 
-/// Anchor on a unit: its pose, facing and body size.
 pub fn of(g: *game.Game, e: game.Entity, p: Vec2, face: f32, pal: [4][3]f32) Anchor {
     const s = if (g.w.get(e, .hero)) |h| anim.heroScale(h.kind) / anim.heroScale(.warden) else 1;
     return .{ .p = p, .face = face, .e = e, .scale = s, .pal = pal };
@@ -123,7 +108,6 @@ fn fire(v: *Vfx, an: *const Anchor, b: *const Beat) void {
             e.p = w;
             e.col = col;
             if (e.col2 == null and b.col2 != null) e.col2 = col2;
-            // Template dir: x forward, z right of the facing.
             const fwd = Vec2.fromAngle(an.face);
             const d = fwd.mul(x.dir.x).add(Vec2.init(fwd.y, -fwd.x).mul(x.dir.z));
             e.dir = .init(d.x, x.dir.y, -d.y);
@@ -140,7 +124,6 @@ fn fire(v: *Vfx, an: *const Anchor, b: *const Beat) void {
     }
 }
 
-/// Fires every beat whose time falls in (t0, t1]; returns false once a one-shot has run out.
 fn advance(v: *Vfx, it: *Inst, dt: f32) bool {
     const sys = it.sys;
     const t0 = if (it.fresh) -1e-4 else it.t;
@@ -153,7 +136,6 @@ fn advance(v: *Vfx, it: *Inst, dt: f32) bool {
         }
         const end = if (b.until > 0) b.until else sys.dur;
         if (t1 < b.at or t0 >= end) continue;
-        // Fire on each multiple of `every` after `at` that this step crosses.
         const k0 = @floor((@max(t0, b.at - 1e-4) - b.at) / b.every) + 1;
         const k1 = @floor((@min(t1, end) - b.at) / b.every);
         var k = @max(k0, 0);
@@ -168,7 +150,6 @@ fn advance(v: *Vfx, it: *Inst, dt: f32) bool {
     return true;
 }
 
-/// Steps every instance; drops finished one-shots and held instances nobody refreshed.
 pub fn step(v: *Vfx, list: []Inst, n: usize, dt: f32) usize {
     var m = n;
     var i: usize = 0;
@@ -186,13 +167,11 @@ pub fn step(v: *Vfx, list: []Inst, n: usize, dt: f32) usize {
     return m;
 }
 
-/// Starts a system (`vfx.Vfx.play`).
 pub fn start(list: []Inst, n: *usize, sys: *const System, an: Anchor, held: bool) void {
     if (n.* == list.len) return;
     list[n.*] = .{ .sys = sys, .an = an, .held = held };
     n.* += 1;
 }
-/// Keeps a held system alive for this frame, moving its anchor; starts it if it is not running.
 pub fn hold(list: []Inst, n: *usize, sys: *const System, an: Anchor) void {
     for (list[0..n.*]) |*it| if (it.held and it.sys == sys and it.an.e.eql(an.e) and (!an.e.isNone() or it.an.p.dist(an.p) < 0.5)) {
         it.an = an;

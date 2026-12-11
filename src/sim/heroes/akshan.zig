@@ -1,4 +1,3 @@
-//! Akshan — The Rogue Sentinel (clean-room implementation).
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -674,7 +673,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     scanSlainAllies(g, e, h);
 
-    // Passive 2nd rapid shot (unless canceled by move order -> grants MS).
     if (h.kit.dyn.u[0] == 1) {
         if (o.kind == .move) {
             h.kit.dyn.u[0] = 0;
@@ -711,7 +709,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q Avengerang range extension per enemy hit & turnaround apex pulse.
     if (!h.kit.dyn.ent[1].isNone()) {
         if (g.w.get(h.kit.dyn.ent[1], .proj)) |pr| {
             if (pr.mode == .boomerang_out and pr.src.eql(e) and pr.nhits > h.kit.dyn.u[1]) {
@@ -732,7 +729,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Going Rogue active camouflage & Scoundrel mana regen.
     if (h.kit.dyn.f[3] > 0) {
         if (u.reveal > 0 or u.stealth != .camouflage) {
             h.kit.dyn.f[3] = 0;
@@ -753,7 +749,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Heroic Swing grapple hook flight -> latch -> circular swing & rapid fire.
     if (h.kit.dyn.u[2] == 2) {
         const b = g.w.get(e, .buffs).?;
         if (c.effect.blocksDash(b)) {
@@ -847,7 +842,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Comeuppance channel charge count & bullet volley.
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
         const ch = h.kit.dyn.channel;
         if (!m.moving and g.aliveUnit(ch.target) != null) {
@@ -888,7 +882,6 @@ test "akshan Q extends range on hit and passive 3-stack procs magic damage + shi
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // Trigger 3rd stack with basic attacks -> grants shield on champion proc.
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.0);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0 or g.w.get(p, .hero).?.kit.dyn.f[1] > 0);
@@ -906,13 +899,11 @@ test "akshan E swing deals damage and resets on takedown; W marks scoundrel and 
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Foe slays ally -> becomes Scoundrel.
     g.w.get(ally, .health).?.hp = 1;
     g.hit(.{ .src = foe, .dst = ally, .amount = 500, .dtype = .true_damage });
     g.tick();
     try std.testing.expect(!g.w.get(ally, .unit).?.alive);
 
-    // Cast E near foe -> creates tether in slot 2 while swinging.
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);
@@ -925,7 +916,6 @@ test "akshan E swing deals damage and resets on takedown; W marks scoundrel and 
     }
     try std.testing.expect(has_swing_tether);
 
-    // Akshan slays the Scoundrel -> E resets and ally revives.
     g.events.clearRetainingCapacity();
     g.w.get(foe, .health).?.hp = 1;
     g.hit(.{ .src = p, .dst = foe, .amount = 500, .dtype = .true_damage });

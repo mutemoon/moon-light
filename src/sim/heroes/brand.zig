@@ -1,4 +1,3 @@
-//! Brand — The Burning Vengeance.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -376,7 +375,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats).?.*;
     const u = g.w.get(e, .unit).?;
 
-    // Clear Q projectile tracking when expired
     if (d.u[0] == 1) {
         if (d.ent[0].isNone() or g.w.get(d.ent[0], .proj) == null) {
             d.u[0] = 0;
@@ -384,13 +382,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick W delayed Pillar of Flame
     if (d.u[4] == 1) {
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) detonateW(g, e, h);
     }
 
-    // Tick R Pyroclasm bouncing fireball
     if (d.u[3] == 1) {
         if (d.f[1] > 0) {
             d.f[1] -= c.dt;
@@ -458,7 +454,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick Blaze DoT, 2s detonation rings, and 4s cooldowns
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
         switch (f.tag) {
@@ -591,7 +586,6 @@ test "brand passive 3-stack blaze burns, detonates ring, and refunds mana on kil
     try c.std.testing.expect(fhp.hp < hp_before_ring - 150);
     try c.std.testing.expect(fhp.hp < hp0 - 500);
 
-    // Mana refund on Blaze kill
     c.runSim(g, 3.5);
     const bh = g.w.get(p, .hero).?;
     bh.mp = 200;
@@ -630,7 +624,6 @@ test "brand Q stuns ablaze target, E spreads doubled radius, and R bounces off B
     });
     g.tick();
 
-    // Prime Ablaze with Q (no stun on first hit), then E spreads 600 radius to far_minion, then R bounces
     g.command(p, .{ .cast = .{ .slot = 0, .at = tp } });
     c.runSim(g, 0.55);
     try c.std.testing.expect(isAblaze(g, p, foe));
@@ -640,7 +633,6 @@ test "brand Q stuns ablaze target, E spreads doubled radius, and R bounces off B
     c.runSim(g, 0.35);
     try c.std.testing.expect(g.w.get(far_minion, .health).?.hp < far_hp0);
 
-    // Wait for Q and E CDs, then cast E -> Q on Ablaze foe to verify 1.5s stun
     c.runSim(g, 9.5);
     g.command(p, .{ .cast = .{ .slot = 2, .at = tp } });
     c.runSim(g, 0.35);
@@ -648,7 +640,6 @@ test "brand Q stuns ablaze target, E spreads doubled radius, and R bounces off B
     c.runSim(g, 0.55);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Cast R and verify bounces (multiple hits) + slow + visual projectile cleanup
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = tp } });
     c.runSim(g, 0.35);

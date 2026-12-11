@@ -573,7 +573,6 @@ test "yasuo kit" {
     const enemy = g.heroes[1][0];
     g.teleport(enemy, pos.add(.{ .x = 260, .y = 0 }));
 
-    // W Wind Wall spawns on field slot 1
     g.command(p, .{ .cast = .{ .slot = 1, .at = pos.add(.{ .x = 260, .y = 0 }) } });
     c.runSim(g, 0.2);
     var saw_wall_slot1 = false;
@@ -582,7 +581,6 @@ test "yasuo kit" {
     }
     try std.testing.expect(saw_wall_slot1);
 
-    // E dashes through enemy, applies target-cooldown marker buff, then E-Q emits telegraph_ring
     g.command(p, .{ .cast = .{ .slot = 2, .at = pos.add(.{ .x = 260, .y = 0 }) } });
     c.runSim(g, 0.05);
     var saw_e_mark = false;
@@ -606,7 +604,6 @@ test "yasuo kit" {
     const h = g.w.get(p, .hero).?;
     try std.testing.expect(c.dynConst(h).stacks.count >= 1);
 
-    // Q2 emits telegraph_rect and reaches 2 Gathering Storm stacks
     h.cd[0] = 0;
     const ep = c.posOf(g, enemy);
     g.command(p, .{ .cast = .{ .slot = 0, .at = ep } });
@@ -621,7 +618,6 @@ test "yasuo kit" {
     try std.testing.expectEqual(@as(u16, 2), c.dynConst(h).stacks.count);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[4]);
 
-    // Q3 fires tornado and knocks up enemy, enabling R mid-air suspension + slam detonation
     h.cd[0] = 0;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);

@@ -1,4 +1,3 @@
-//! Master Yi (易大师) — melee physical skirmisher/assassin with Double Strike, Alpha Strike, Meditate, Wuju Style, and Highlander.
 const c = @import("common.zig");
 
 const Vec2 = c.Vec2;
@@ -29,25 +28,6 @@ const r_extend_dur: f32 = 7.0;
 
 const p_double_ratio: f32 = 0.50;
 const p_stack_decay: f32 = 4.0;
-
-// DynState layout:
-// f[0] = Q untargetable vanish timer
-// f[1] = W meditate remaining duration
-// f[2] = W heal tick accumulator
-// f[3] = E wuju style active duration
-// f[4] = R highlander active duration
-// f[5] = P double strike stack decay timer
-// f[6] = Q next bounce slash countdown
-// f[7] = Q snapshotted damage
-// u[0] = P attack counter (0..3; 3 = next attack is Double Strike)
-// u[1] = W rank snapshot
-// u[2] = E rank snapshot
-// u[3] = Q unique target count (1..4)
-// u[4] = Q completed visual bounce step (1..4)
-// ent[0..3] = Q bounce targets (ent[0] = primary)
-// pt[0] = Q last known primary target pos
-// pt[1] = Q cast origin pos
-// pt[2] = Q last bounce endpoint pos
 
 pub const def: c.data.HeroDef = .{
     .name = "易大师",
@@ -452,7 +432,6 @@ fn castAlphaStrike(ctx: c.kit_api.CastCtx) void {
 
     if (d.channel.active and d.channel.slot == 1) cancelMeditate(g, e, h);
 
-    // Pick primary target within Q range closest to cursor.
     var primary: Entity = .none;
     var best_cursor_d: f32 = 1e9;
     var q = g.w.query(&.{ .unit, .pos, .health });
@@ -513,8 +492,6 @@ fn castAlphaStrike(ctx: c.kit_api.CastCtx) void {
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
 }
 
-// ========================================================================= Tests
-
 fn prepDuel(g: *Game) struct { p: Entity, foe: Entity } {
     const p = g.player;
     const foe = g.heroes[1][0];
@@ -535,7 +512,6 @@ test "masteryi: passive double strike triggers on 4th basic attack" {
     foe_hp.hp = foe_hp.max;
     const ph = g.w.get(d.p, .hero).?;
 
-    // Perform 3 basic attacks.
     g.command(d.p, .{ .attack = d.foe });
     while (ph.kit.dyn.u[0] < 3) {
         g.tick();
@@ -545,7 +521,6 @@ test "masteryi: passive double strike triggers on 4th basic attack" {
     try c.std.testing.expectEqual(@as(u8, 3), ph.kit.dyn.u[0]);
     try c.std.testing.expect(c.kits.empoweredAttack(g, d.p));
 
-    // Refill foe HP and measure single normal vs 4th double-strike hit.
     foe_hp.hp = foe_hp.max;
     const hp_before_double = foe_hp.hp;
     g.command(d.p, .{ .attack = d.foe });
@@ -557,7 +532,6 @@ test "masteryi: passive double strike triggers on 4th basic attack" {
     const dmg_double = hp_before_double - foe_hp.hp;
     try c.std.testing.expectEqual(@as(u8, 0), ph.kit.dyn.u[0]);
 
-    // Compare with a single non-empowered attack (1st stack).
     foe_hp.hp = foe_hp.max;
     const hp_before_single = foe_hp.hp;
     g.command(d.p, .{ .attack = d.foe });
@@ -587,7 +561,6 @@ test "masteryi: Q alpha strike hits multiple targets, grants untargetable, and r
     const ph = g.w.get(d.p, .hero).?;
 
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6600, .y = 7000 } } });
-    // Advance past Q windup (0.08s) + vanish check.
     c.runSim(g, 0.14);
 
     try c.std.testing.expect(c.kits.untargetable(g, d.p));
@@ -597,12 +570,10 @@ test "masteryi: Q alpha strike hits multiple targets, grants untargetable, and r
     }
     try c.std.testing.expect(saw_q_streak);
 
-    // After vanish duration ends (0.72s), Yi reappears, deals damage, resets Q on kill, and becomes targetable.
     c.runSim(g, 0.72);
     try c.std.testing.expect(!c.kits.untargetable(g, d.p));
     try c.std.testing.expect(g.w.get(d.foe, .health).?.hp < foe_hp0);
     try c.std.testing.expect(g.aliveUnit(low_minion) == null);
-    // Kill reset refreshes Q cooldown to 0.
     try c.std.testing.expectEqual(@as(f32, 0), ph.cd[0]);
 }
 
@@ -626,16 +597,13 @@ test "masteryi: W meditate heals and halves incoming damage" {
     }
     try c.std.testing.expect(saw_w_field);
 
-    // Incoming damage is halved while meditating.
     const hp_before_hit = my_hp.hp;
     g.hit(.{ .src = d.foe, .dst = d.p, .amount = 200, .dtype = .magic, .flags = .{ .ability = true } });
     c.runSim(g, 0.5);
     const expected_unmitigated = c.combat.mitigate(200, .magic, g.w.get(d.foe, .stats).?.*, g.w.get(d.p, .stats).?.*);
-    // Healed over 0.5s AND took at most 50% of mitigated damage.
     try c.std.testing.expect(my_hp.hp > hp_before_hit - expected_unmitigated * 0.6);
     try c.std.testing.expect(my_hp.hp > hp_start - expected_unmitigated * 0.55);
 
-    // Move order cancels meditation and clears slot 1 field.
     g.command(d.p, .{ .move = .{ .x = 6500, .y = 7000 } });
     try c.std.testing.expect(!ph.kit.dyn.channel.active);
     var has_w_field_after = false;
@@ -650,7 +618,6 @@ test "masteryi: E wuju style adds bonus true damage on attacks for 5s" {
     defer g.destroy();
     const d = prepDuel(g);
 
-    // Give foe very high armor so physical AA does minimal damage while true damage shines.
     const armored = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6500, .y = 7000 }, .prev = .{ .x = 6500, .y = 7000 } },
         .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 40 },
@@ -662,13 +629,11 @@ test "masteryi: E wuju style adds bonus true damage on attacks for 5s" {
     const ahp = g.w.get(armored, .health).?;
     const ph = g.w.get(d.p, .hero).?;
 
-    // Baseline 1st hit without E.
     g.command(d.p, .{ .attack = armored });
     while (ph.kit.dyn.u[0] != 1) g.tick();
     g.command(d.p, .stop);
     const base_dmg = 5000 - ahp.hp;
 
-    // Wait out attack cooldown, activate E, and strike again.
     c.runSim(g, 1.5);
     ahp.hp = 5000;
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6500, .y = 7000 } } });
@@ -683,10 +648,8 @@ test "masteryi: E wuju style adds bonus true damage on attacks for 5s" {
     g.command(d.p, .stop);
     const wuju_dmg = 5000 - ahp.hp;
 
-    // E true damage bypasses 900 armor cleanly.
     try c.std.testing.expect(wuju_dmg > base_dmg + 35.0);
 
-    // Expires after 5s.
     c.runSim(g, 5.1);
     try c.std.testing.expectEqual(@as(f32, 0), ph.kit.dyn.f[3]);
 }
@@ -709,12 +672,10 @@ test "masteryi: R highlander boosts AS and MS, ignores slows, and extends on tak
     }
     try c.std.testing.expect(saw_r_field);
 
-    // Slows are rejected while Highlander is active.
     const slow_applied = c.effect.applyCc(g, d.foe, d.p, .slow, 2.0, 0.5);
     try c.std.testing.expect(!slow_applied);
     try c.std.testing.expect(!g.w.get(d.p, .buffs).?.has(.slow));
 
-    // Takedown extends R duration by 7s.
     const ph = g.w.get(d.p, .hero).?;
     const r_left_before = ph.kit.dyn.f[4];
     const foe_hp = g.w.get(d.foe, .health).?;

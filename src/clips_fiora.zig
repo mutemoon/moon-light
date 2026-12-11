@@ -1,5 +1,3 @@
-//! 甄 key poses: 鎏金细剑点刺决斗步法、精准招架反刺与四鉴优雅剑礼。
-//! Weapon space: rz=0 up, rz=-pi/2 forward, rz=+pi/2 back, rz=pi down. Keep stance & gait.weapon negative to avoid slerp flips.
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -35,15 +33,13 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.16, .keys = &.{
     .{ .t = 0.58, .e = .io, .p = stance },
 } };
 
-/// Q 点刺 (hit 0.10): explosive fencer lunge thrust.
 pub const q: Clip = .{ .hit = 0.10, .blend_in = 0.03, .blend_out = 0.15, .keys = &.{
     .{ .t = 0, .p = stance },
-    .{ .t = 0.10, .e = .in, .p = .{ .hip = .{ 0.14, -0.16, 0 }, .spine = .{ -0.18, 0, 0.16 }, .chest = .{ -0.14, 0, 0.26 }, .head = .{ 0.16, 0, -0.26 }, .hand_r = .{ 0.66, -0.04, -0.04 }, .weapon = .{ -1.57, 0, 0 }, .hand_l = .{ -0.28, -0.02, -0.34 }, .foot_r = .{ -0.28, 0.10, 0.16 }, .foot_l = .{ 0.34, 0.10, -0.14 } } },
-    .{ .t = 0.19, .e = .out, .p = .{ .hip = .{ 0.12, -0.14, 0 }, .spine = .{ -0.14, 0, 0.14 }, .chest = .{ -0.10, 0, 0.22 }, .hand_r = .{ 0.62, -0.04, -0.04 }, .weapon = .{ -1.57, 0, 0 }, .foot_l = .{ 0.32, 0.10, -0.14 } } },
+    .{ .t = 0.10, .e = .in, .p = .{ .hip = .{ 0.14, -0.16, 0 }, .spine = .{ -0.16, 0, 0.08 }, .chest = .{ -0.12, 0, 0.12 }, .head = .{ 0.14, 0, -0.14 }, .hand_r = .{ 0.68, -0.04, 0.04 }, .weapon = .{ -1.57, 0, -0.30 }, .hand_l = .{ -0.28, -0.02, -0.34 }, .foot_r = .{ -0.28, 0.10, 0.16 }, .foot_l = .{ 0.34, 0.10, -0.14 } } },
+    .{ .t = 0.19, .e = .out, .p = .{ .hip = .{ 0.12, -0.14, 0 }, .spine = .{ -0.12, 0, 0.06 }, .chest = .{ -0.08, 0, 0.10 }, .hand_r = .{ 0.64, -0.04, 0.04 }, .weapon = .{ -1.57, 0, -0.26 }, .foot_l = .{ 0.32, 0.10, -0.14 } } },
     .{ .t = 0.44, .e = .io, .p = stance },
 } };
 
-/// W 卸势 (hit 0): crisp horizontal guard brace held across the parry window.
 pub const w: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.08, .e = .out, .p = .{ .hip = .{ -0.04, -0.12, 0 }, .chest = .{ 0.04, 0, -0.12 }, .hand_r = .{ 0.36, 0.14, -0.12 }, .weapon = .{ 0.0, 0.0, 1.50 }, .hand_l = .{ 0.28, -0.06, 0.02 }, .fx = .{ 1, 0, 0 } } },
@@ -51,7 +47,6 @@ pub const w: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.
     .{ .t = 0.86, .e = .io, .p = stance },
 } };
 
-/// W 反刺 (parry release): explosive forward counter-lunge thrust.
 pub const w_rip: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = w.sample(0.60) },
     .{ .t = 0.08, .e = .snap, .p = .{ .hip = .{ 0.14, -0.16, 0 }, .spine = .{ -0.20, 0, 0.20 }, .chest = .{ -0.16, 0, 0.32 }, .head = .{ 0.18, 0, -0.28 }, .hand_r = .{ 0.68, -0.02, -0.04 }, .weapon = .{ -1.57, 0, 0 }, .hand_l = .{ -0.30, -0.04, -0.36 }, .foot_l = .{ 0.34, 0.10, -0.14 }, .foot_r = .{ -0.26, 0.10, 0.16 }, .fx = .{ 1.5, 0, 0 } } },
@@ -59,14 +54,12 @@ pub const w_rip: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys 
     .{ .t = 0.50, .e = .io, .p = stance },
 } };
 
-/// E 连刺 (hit 0): instant balanced readiness step.
 pub const e: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.14, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.10, .e = .out, .p = .{ .hip = .{ 0.08, -0.10, 0 }, .chest = .{ -0.06, 0, -0.36 }, .hand_r = .{ 0.56, 0.02, 0.08 }, .weapon = .{ -1.57, 0, 0.1 } } },
     .{ .t = 0.34, .e = .io, .p = stance },
 } };
 
-/// R 四鉴 (hit 0.12): formal vertical rapier salute then sweeping vital flourish.
 pub const r: Clip = .{ .hit = 0.12, .blend_in = 0.03, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.07, .e = .io, .p = .{ .chest = .{ 0.08, 0, 0 }, .hand_r = .{ 0.38, 0.20, 0.04 }, .weapon = .{ 0.0, 0, 0 }, .hand_l = .{ -0.16, -0.04, -0.30 }, .fx = .{ 1, 0, 0 } } },
@@ -75,7 +68,7 @@ pub const r: Clip = .{ .hit = 0.12, .blend_in = 0.03, .blend_out = 0.20, .keys =
     .{ .t = 0.60, .e = .io, .p = stance },
 } };
 
-pub const dash: rig.Pose = .{ .hip = .{ 0.12, -0.14, 0 }, .spine = .{ -0.26, 0, 0.12 }, .chest = .{ -0.20, 0, 0.20 }, .head = .{ 0.32, 0, -0.20 }, .hand_r = .{ 0.64, -0.04, -0.06 }, .weapon = .{ -1.57, 0, 0 }, .hand_l = .{ -0.26, -0.04, -0.32 }, .foot_r = .{ -0.34, 0.22, 0.12 }, .foot_l = .{ 0.28, 0.14, -0.12 } };
+pub const dash: rig.Pose = .{ .hip = .{ 0.12, -0.14, 0 }, .spine = .{ -0.26, 0, 0.12 }, .chest = .{ -0.20, 0, 0.20 }, .head = .{ 0.32, 0, -0.20 }, .hand_r = .{ 0.64, -0.04, -0.06 }, .weapon = .{ -1.57, 0, -0.30 }, .hand_l = .{ -0.26, -0.04, -0.32 }, .foot_r = .{ -0.34, 0.22, 0.12 }, .foot_l = .{ 0.28, 0.14, -0.12 } };
 
 pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys = &.{
     .{ .t = 0, .p = stance },
@@ -84,7 +77,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 1.80, .e = .io, .p = stance },
 } };
 
-/// Looping recall: formal upright duelist salute, rapier held vertical before visor, dignified breath.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.08, 0 },
     .hip_r = .{ 0, 0, 0.22 },

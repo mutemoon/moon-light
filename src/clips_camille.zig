@@ -1,4 +1,3 @@
-//! 弦 key poses: 悬丝脚刃凌厉鞭腿、二段旋踵劈与飞矛壁踢，附带壁挂悬索 `perch` 姿态。
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -33,7 +32,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.16, .keys = &.{
     .{ .t = 0.58, .e = .io, .p = stance },
 } };
 
-/// Q1 双切一段 (hit 0): fast forward whip-kick sweep.
 pub const q: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.11, .e = .snap, .p = .{ .hip = .{ 0.08, -0.06, 0 }, .hip_r = .{ -0.26, 0, 0.50 }, .spine = .{ 0.14, 0, 0.20 }, .chest = .{ 0.12, 0, -0.26 }, .foot_l = .{ 0.70, 0.74, -0.05 }, .hand_r = .{ -0.16, -0.20, 0.28 }, .fx = .{ 1, 0, 0 } } },
@@ -41,7 +39,6 @@ pub const q: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.
     .{ .t = 0.44, .e = .io, .p = stance },
 } };
 
-/// Q2 双切二段 (kit .camille_q seg>=2): soaring spinning heel-axe kick.
 pub const q2: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.06, .e = .out, .p = .{ .hip = .{ 0.06, 0.30, 0 }, .hip_r = .{ 0.12, 0, 0.30 }, .spine = .{ 0.16, 0, -0.22 }, .foot_r = .{ -0.18, 0.48, 0.20 }, .foot_l = .{ 0.10, 0.36, -0.16 } } },
@@ -50,7 +47,6 @@ pub const q2: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &
     .{ .t = 0.50, .e = .io, .p = stance },
 } };
 
-/// W 弧扫 (hit 0.25): low coiled crouch then wide scything outer leg arc.
 pub const w: Clip = .{ .hit = 0.25, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.15, .e = .out, .p = .{ .hip = .{ 0, -0.24, 0 }, .hip_r = .{ 0, 0, -0.42 }, .spine = .{ -0.22, 0, -0.34 }, .chest = .{ -0.20, 0, -0.42 }, .foot_r = .{ -0.12, 0.20, 0.34 } } },
@@ -60,14 +56,12 @@ pub const w: Clip = .{ .hit = 0.25, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.66, .e = .io, .p = stance },
 } };
 
-/// E 悬索 (hit 0.08): firing grapple cable toward wall.
 pub const e: Clip = .{ .hit = 0.08, .blend_in = 0.03, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.08, .e = .in, .p = .{ .chest = .{ -0.06, 0, 0.24 }, .hand_r = .{ 0.56, 0.20, -0.04 }, .weapon = .{ -1.2, 0, 0 }, .hand_l = .{ 0.10, -0.30, -0.24 } } },
     .{ .t = 0.40, .e = .io, .p = stance },
 } };
 
-/// E2 飞矛俯冲 (kit .camille_hook seg==1): stretched horizontal lance-kick torpedo.
 pub const e_dive: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = perch },
     .{ .t = 0.08, .e = .snap, .p = .{ .hip = .{ 0.16, 0.06, 0 }, .hip_r = .{ -0.36, 0, 0 }, .spine = .{ -0.38, 0, 0 }, .chest = .{ -0.32, 0, 0 }, .head = .{ 0.68, 0, 0 }, .foot_r = .{ 0.62, 0.40, 0.10 }, .foot_l = .{ -0.38, 0.32, -0.12 }, .hand_r = .{ -0.24, -0.24, 0.28 }, .hand_l = .{ -0.24, -0.24, -0.28 }, .fx = .{ 1.4, 0, 0 } } },
@@ -75,7 +69,6 @@ pub const e_dive: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys
     .{ .t = 0.45, .e = .io, .p = stance },
 } };
 
-/// R 月牢 (hit 0): soaring airborne vault then crushing moon-cage drop.
 pub const r: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ 0.06, 0.42, 0 }, .hip_r = .{ -0.24, 0, 0.28 }, .spine = .{ -0.18, 0, 0 }, .hand_r = .{ 0.24, 0.32, 0.36 }, .hand_l = .{ 0.24, 0.32, -0.36 }, .foot_r = .{ 0.24, 0.56, 0.18 }, .foot_l = .{ -0.14, 0.44, -0.18 }, .fx = .{ 1.3, 0, 0 } } },
@@ -93,7 +86,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 1.80, .e = .io, .p = stance },
 } };
 
-/// Looping recall: poised one-leg balance with right blade-leg cocked in guard.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.06, 0 },
     .hip_r = .{ 0, 0, 0.22 },

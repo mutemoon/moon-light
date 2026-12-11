@@ -1,4 +1,3 @@
-//! Olaf (奥拉夫) — The Berserker: missing-HP AS/lifesteal, Q axe throw + pickup CD refund + armor shred, W shield + AS + AA reset, E true damage + HP refund on kill, R CC cleanse/immunity + bonus AD/MS.
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -18,7 +17,7 @@ const f_r_ext_used: usize = 7;
 const f_r_ms_t: usize = 8;
 const f_w_timer: usize = 9;
 
-const u_axe_state: usize = 0; // 0=none, 1=flying, 2=on_ground
+const u_axe_state: usize = 0;
 const u_axe_rank: usize = 1;
 const u_r_ms_active: usize = 2;
 
@@ -148,19 +147,16 @@ pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
 
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     const d = c.dynConst(h);
-    // Passive: Berserker Rage (max at 70% missing HP)
     const ratio = std.math.clamp(d.f[f_miss_frac] / 0.70, 0.0, 1.0);
     s.as_pct += c.effect.levelLerp(h.level, 0.50, 1.0784) * ratio;
     s.lifesteal += c.effect.levelLerp(h.level, 0.08, 0.2767) * ratio;
 
-    // R passive: bonus Armor and MR
     if (h.rank[3] > 0) {
         const r_idx = c.rankIdx(h.rank[3], 3);
         const resist = ([3]f32{ 10, 15, 20 })[r_idx];
         s.armor += resist;
         s.mr += resist;
 
-        // R active: bonus AD and chase MS
         if (d.f[f_r_timer] > 0) {
             const flat_ad = ([3]f32{ 10, 20, 30 })[r_idx];
             s.ad += flat_ad + s.ad * 0.25;
@@ -275,7 +271,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Undertow
             const dir = c.dirTo(pos, ctx.cursor);
             const raw_dist = ctx.cursor.sub(pos).len();
             const throw_dist = std.math.clamp(raw_dist, 200.0, 1000.0);
@@ -310,7 +305,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W - Tough It Out
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const as_bonus = 0.40 + 0.10 * @as(f32, @floatFromInt(r_idx));
             const base_shield = 10.0 + 30.0 * @as(f32, @floatFromInt(r_idx));
@@ -329,7 +323,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E - Reckless Swing
             const target = findETarget(ctx.g, ctx.e, pos, ctx.cursor);
             if (target.isNone()) return;
             const tp = c.posOf(ctx.g, target);
@@ -360,7 +353,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Ragnarok
             activateR(ctx.g, ctx.e, ctx.h);
         },
         else => {},
@@ -374,19 +366,16 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
     const q_rank = if (d.u[u_axe_rank] > 0) d.u[u_axe_rank] else @max(1, h.rank[0]);
     const r_idx = c.rankIdx(q_rank, 5);
 
-    // Bonus damage to jungle monsters
     if (tu.kind.wild()) {
         const monster_bonus = 20.0 + 15.0 * @as(f32, @floatFromInt(r_idx));
         g.hit(.{ .src = src, .dst = dst, .amount = monster_bonus, .dtype = .physical, .flags = .{ .ability = true, .proc = true } });
     }
 
-    // Distance-scaled slow (1–3s)
     const fly_dist = c.posOf(g, dst).dist(d.pt[pt_axe_origin]);
     const slow_dur = 1.0 + 2.0 * std.math.clamp(fly_dist / 1000.0, 0.0, 1.0);
     const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
     _ = c.effect.applyCc(g, src, dst, .slow, slow_dur, slow_amt);
 
-    // 20% Armor reduction for 4s on enemy heroes
     if (tu.kind == .hero) {
         if (g.w.get(dst, .buffs)) |db| {
             var found = false;
@@ -428,18 +417,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     updateMissingHp(g, e, h);
     const d = c.dyn(h);
 
-    // Decay E kill heal window at end of tick
     if (d.f[f_e_win] > 0) {
         d.f[f_e_win] = @max(0.0, d.f[f_e_win] - c.dt);
         if (d.f[f_e_win] <= 0) d.ent[ent_e_target] = .none;
     }
 
-    // W attack speed timer
     if (d.f[f_w_timer] > 0) {
         d.f[f_w_timer] = @max(0.0, d.f[f_w_timer] - c.dt);
     }
 
-    // Q axe flight & pickup
     if (d.u[u_axe_state] == 1) {
         d.f[f_axe_fly] -= c.dt;
         if (d.f[f_axe_fly] <= 0) {
@@ -467,7 +453,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R active duration & directional chase MS
     if (d.f[f_r_timer] > 0) {
         d.f[f_r_timer] = @max(0.0, d.f[f_r_timer] - c.dt);
         if (d.f[f_r_ms_t] > 0) {
@@ -527,8 +512,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 fn setupDummy(g: *Game, foe: Entity, p: Vec2) void {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.teleport(foe, p);
@@ -551,7 +534,6 @@ test "olaf passive grants AS and lifesteal scaling up to 70% missing HP" {
     const full_st = g.w.get(p, .stats).?.*;
     const hp = g.w.get(p, .health).?;
 
-    // Drop to 30% HP (70% missing) -> hits passive cap
     hp.hp = hp.max * 0.30;
     c.runSim(g, 0.05);
     const low_st = g.w.get(p, .stats).?.*;
@@ -576,7 +558,6 @@ test "olaf Q throws axe, slows, shreds 20% armor, and pickup reduces CD to <= 2s
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.75);
 
-    // Enemy took damage, is slowed, and lost 20% armor; pickup field spawned on ground
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(g.w.get(foe, .stats).?.armor < foe_armor0 * 0.85);
@@ -587,7 +568,6 @@ test "olaf Q throws axe, slows, shreds 20% armor, and pickup reduces CD to <= 2s
     }
     try std.testing.expect(saw_q_field);
 
-    // Walk to axe landing spot and pick it up -> clears pickup field
     g.command(p, .{ .move = .{ .x = 6850, .y = 7000 } });
     c.runSim(g, 1.5);
     g.command(p, .stop);
@@ -634,7 +614,6 @@ test "olaf E deals true damage, refunds HP on kill, and basic attacks reduce E C
     const h = g.w.get(p, .hero).?;
     h.mp = g.w.get(p, .stats).?.mp;
 
-    // Spawn a low-HP melee minion to test E kill refund
     const creep = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6400, .y = 6820 }, .prev = .{ .x = 6400, .y = 6820 } },
         .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35.7 },
@@ -651,7 +630,6 @@ test "olaf E deals true damage, refunds HP on kill, and basic attacks reduce E C
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 6820 } } });
     c.runSim(g, 0.35);
 
-    // Sky lightning bolt fired on E detonation
     var saw_e_bolt = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |r| if (r.get(.fx).kind == .sky_bolt) {
@@ -659,12 +637,10 @@ test "olaf E deals true damage, refunds HP on kill, and basic attacks reduce E C
     };
     try std.testing.expect(saw_e_bolt);
 
-    // Creep died and HP was refunded (net HP stays around hp_before)
     try std.testing.expect(g.aliveUnit(creep) == null);
     try std.testing.expect(my_hp.hp >= hp_before - 5.0);
     try std.testing.expect(h.cd[2] > 2.0);
 
-    // Basic attack on foe reduces E cooldown by 1s
     const cd_before = h.cd[2];
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.0);
@@ -685,12 +661,10 @@ test "olaf R cleanses stun, grants CC immunity + bonus AD/MS, and extends on her
     const ad_before = g.w.get(p, .stats).?.ad;
     const ms_before = g.w.get(p, .stats).?.ms;
 
-    // Stun Olaf, then cast R to cleanse
     _ = c.effect.applyCc(g, foe, p, .stun, 2.0, 1.0);
     try std.testing.expect(g.w.get(p, .buffs).?.has(.stun));
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6560, .y = 7000 } } });
-    // Face foe for MS bonus
     g.w.get(p, .pos).?.face = 0.0;
     c.runSim(g, 0.05);
 
@@ -699,10 +673,8 @@ test "olaf R cleanses stun, grants CC immunity + bonus AD/MS, and extends on her
     try std.testing.expect(g.w.get(p, .stats).?.ad > ad_before + 30.0);
     try std.testing.expect(g.w.get(p, .stats).?.ms > ms_before * 1.40);
 
-    // Incoming CC while R is active is rejected
     try std.testing.expect(!c.effect.applyCc(g, foe, p, .slow, 2.0, 0.50));
 
-    // Attacking foe extends R beyond base 3.0s
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.3);
     g.command(p, .stop);

@@ -1,4 +1,3 @@
-//! 霆 key poses: 双持雷爪野兽压低重心奔袭与裂爪重扑（weapon/shield 严格顺从前臂击发朝向）。
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -34,14 +33,12 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.62, .e = .io, .p = stance },
 } };
 
-/// Q 奔雷 (hit 0): low wild beast drop into bounding predator sprint.
 pub const q: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ 0.12, -0.28, 0 }, .spine = .{ -0.40, 0, 0 }, .chest = .{ -0.34, 0, 0 }, .head = .{ 0.56, 0, 0 }, .hand_r = .{ 0.50, -0.44, 0.22 }, .weapon = .{ -1.6, 0, 0 }, .hand_l = .{ 0.50, -0.44, -0.22 }, .shield = .{ -1.6, 0, 0 }, .fx = .{ 1.5, 0, 0 } } },
     .{ .t = 0.52, .e = .io, .p = stance },
 } };
 
-/// W 重啮 (hit 0.14): double-clawed X-rend tear forward.
 pub const w: Clip = .{ .hit = 0.14, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.08, .e = .out, .p = .{ .chest = .{ 0.06, 0, 0 }, .hand_r = .{ 0.20, 0.18, 0.36 }, .weapon = .{ -0.6, 0, -0.4 }, .hand_l = .{ 0.20, 0.18, -0.36 }, .shield = .{ -0.6, 0, 0.4 } } },
@@ -51,7 +48,6 @@ pub const w: Clip = .{ .hit = 0.14, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.56, .e = .io, .p = stance },
 } };
 
-/// W2 狂噬 (kit .volibear_w seg==1): ferocious lunging maul bite on marked prey.
 pub const w_bite: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = w.sample(0.10) },
     .{ .t = 0.08, .e = .snap, .p = .{ .hip = .{ 0.16, -0.20, 0 }, .spine = .{ -0.30, 0, 0 }, .chest = .{ -0.28, 0, 0 }, .head = .{ -0.22, 0, 0 }, .hand_r = .{ 0.60, -0.14, -0.10 }, .weapon = .{ -1.85, 0, 0.6 }, .hand_l = .{ 0.60, -0.14, 0.10 }, .shield = .{ -1.85, 0, -0.6 }, .fx = .{ 1.8, 0, 0 } } },
@@ -59,7 +55,6 @@ pub const w_bite: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys
     .{ .t = 0.48, .e = .io, .p = stance },
 } };
 
-/// E 落霆 (hit 0.12): skyward thunder roar summon.
 pub const e: Clip = .{ .hit = 0.12, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.12, .e = .in, .p = .{ .spine = .{ 0.24, 0, 0 }, .chest = .{ 0.28, 0, 0 }, .head = .{ -0.36, 0, 0 }, .hand_r = .{ 0.18, 0.38, 0.34 }, .weapon = .{ 0.0, 0, -0.3 }, .hand_l = .{ 0.18, 0.38, -0.34 }, .shield = .{ 0.0, 0, 0.3 }, .fx = .{ 1.5, 0, 0 } } },
@@ -67,7 +62,6 @@ pub const e: Clip = .{ .hit = 0.12, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.54, .e = .io, .p = stance },
 } };
 
-/// R 天倾 (hit 0.15): colossal leap then cataclysmic two-claw ground slam.
 pub const r: Clip = .{ .hit = 0.15, .blend_in = 0.03, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.10, .e = .out, .p = .{ .hip = .{ 0, 0.42, 0 }, .spine = .{ 0.22, 0, 0 }, .chest = .{ 0.24, 0, 0 }, .hand_r = .{ 0.22, 0.46, 0.26 }, .weapon = .{ -0.2, 0, 0 }, .hand_l = .{ 0.22, 0.46, -0.26 }, .shield = .{ -0.2, 0, 0 }, .foot_r = .{ -0.18, 0.44, 0.20 }, .foot_l = .{ 0.18, 0.46, -0.20 }, .fx = .{ 1.4, 0, 0 } } },
@@ -85,7 +79,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 2.00, .e = .io, .p = stance },
 } };
 
-/// Looping recall: crouched thunder-channeling beast stance, claws crackling skyward.
 const recall_base: rig.Pose = .{
     .hip = .{ 0.04, -0.20, 0 },
     .spine = .{ -0.08, 0, 0 },

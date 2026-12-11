@@ -1,4 +1,3 @@
-//! Per-hero static definitions & kit tuning constants, split from data.zig to stay within the line budget.
 const std = @import("std");
 const data = @import("data.zig");
 const HeroDef = data.HeroDef;
@@ -165,6 +164,7 @@ pub const raw_heroes = [_]HeroDef{
         .base = .{ .hp = 645, .mp = 0, .hp_regen = 1.8, .mp_regen = 0, .ad = 61, .armor = 37, .mr = 32, .attack_speed = 0.62, .ms = 335, .range = 175 },
         .per = .{ .hp = 108, .mp = 0, .hp_regen = 0.16, .mp_regen = 0, .ad = 3.7, .armor = 4.2, .mr = 2.0, .as_pct = 0.02 },
         .projectile_speed = 0,
+        .resource = .none,
         .color = undefined,
         .abilities = .{
             .{ .style = .mordekaiser_q, .windup = 0.45, .recover = 0.15, .name = "破灭之锤", .desc = "挥舞夜陨猛砸前方矩形造成魔法伤害，仅命中孤立单个目标时显著增伤", .kind = .special, .cd = 8, .cd_per = 1, .mana = 0, .dmg = 45, .dmg_per = 35, .ad = 1.20, .ap = 0.70, .dtype = .magic, .range = 625, .radius = 160 },
@@ -249,7 +249,7 @@ pub const aatrox = struct {
     pub const q_knockup: f32 = 0.25;
     pub const q_wild_bonus: f32 = 25.0;
     pub const w_tether_t: f32 = 1.0;
-    pub const w_tether_r: f32 = 260.0;
+    pub const w_cage: struct { near: f32, far: f32, near_hw: f32, far_hw: f32 } = .{ .near = 280.0, .far = 350.0, .near_hw = 160.0, .far_hw = 275.0 };
     pub const e_speed: f32 = 1600.0;
     pub const e_ult_speed: f32 = 2680.0;
     pub const e_vamp_base: f32 = 0.16;
@@ -271,6 +271,8 @@ pub const riven = struct {
     pub const q_window: f32 = 4.0;
     pub const q_recast_lock: f32 = 0.3125;
     pub const q_knockback: f32 = 75.0;
+    pub const q3_windup: f32 = 0.295;
+    pub const q3_arc_h: f32 = 2.25;
     pub const r_dur: f32 = 15.0;
     pub const r_ad_pct: f32 = 0.25;
     pub const r_range_bonus: f32 = 75.0;
@@ -304,6 +306,7 @@ pub const irelia = struct {
     pub const w_min_hold: f32 = 0.15;
     pub const w_reduce = [5]f32{ 0.30, 0.35, 0.40, 0.45, 0.50 };
     pub const e_win: f32 = 4.0;
+    pub const e_snap_delay: f32 = 0.25;
     pub const e_stun = [5]f32{ 0.75, 1.0, 1.25, 1.5, 1.75 };
     pub const cage_r: f32 = 320.0;
     pub const cage_dur = [3]f32{ 2.5, 3.0, 3.5 };
@@ -357,9 +360,14 @@ pub const mordekaiser = struct {
     pub const aura_r: f32 = 375.0;
     pub const aura_ms: f32 = 0.03;
     pub const pool_pct: f32 = 0.075;
+    pub const pool_dealt_pct: f32 = 0.45;
+    pub const pool_non_hero_scale: f32 = 0.25;
     pub const pool_min_pct: f32 = 0.05;
     pub const pool_max_pct: f32 = 0.30;
+    pub const pool_decay_delay: f32 = 1.0;
+    pub const pool_decay_rate: f32 = 0.005;
     pub const w_shield_dur: f32 = 5.0;
+    pub const w_shield_decay_rate: f32 = 0.005;
     pub const w_heal = [5]f32{ 0.325, 0.35, 0.375, 0.40, 0.425 };
     pub const e_pen = [5]f32{ 0.025, 0.05, 0.075, 0.10, 0.125 };
     pub const e_pull: f32 = 250.0;

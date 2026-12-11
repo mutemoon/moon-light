@@ -1,4 +1,3 @@
-//! 魁 (Brawl): 双持 3D 拳套火焰丝带、蓄劲斗气蒸腾、轰劲白金真伤中轴、夹撞双侧金震、抱砸裂坑。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -117,7 +116,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const cap = @max(max_hp * data.sett.grit_cap_pct, 1.0);
     const frac = std.math.clamp(bk.grit / cap, 0, 1);
 
-    // Dual 3D Gauntlet Ribbons.
     if (st.clip) |c| {
         const right_on = c == &clips.attack_b or c == &clips.q or c == &clips.w or c == &clips.e or c == &clips.r;
         const left_on = c == &clips.attack_a or c == &clips.q or c == &clips.e or c == &clips.r;
@@ -133,7 +131,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Dynamic team-colored W & E telegraphs.
     if (h.cast.slot == 1) {
         const a1 = &def.abilities[1];
         const f = std.math.clamp(1 - h.cast.t / @max(a1.windup, 0.01), 0, 1);
@@ -151,7 +148,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p.sub(dir.mul(reach * 0.5)), reach * 0.5, mm(a2.radius), tc, 0.22 + 0.24 * f, .strip, face + pi, 0, 0.05, 0, f, 0);
     }
 
-    // Passive 蓄劲 grit charge & Q armed gauntlets.
     if (frac > 0.20) {
         b.ring(p, 0.95 + frac * 0.35, 0.08, hue, 0.35 + frac * 0.45);
         v.motes(at(p, 0.9), v.rate(6 + frac * 14, dt), 0.7, m3(hue, gold, frac * 0.5), 1.8);
@@ -162,7 +158,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.part1(o.off_head, 0.24 + 0.14 * frac, k3(gc, 1.3));
     };
 
-    // R airborne landing ring indicator.
     if (bk.r_t > 0) {
         b.ring(wm(bk.r_land), mm(def.abilities[3].radius), 0.10, tc, 0.70);
     }

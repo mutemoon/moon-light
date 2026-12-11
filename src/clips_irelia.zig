@@ -1,5 +1,3 @@
-//! 翎 key poses: 瓷羽双刃舞姿，含背悬六片瓷羽（shell0..5）伴叠层舒展的灵动节拍。
-//! Keep stance.weapon / stance.shield on same positive rz side as gait to avoid walk slerp flips.
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -33,7 +31,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.16, .keys = &.{
     .{ .t = 0.58, .e = .io, .p = stance },
 } };
 
-/// Q 掠瓷 (hit 0.10): swift dancing lunge with scissor twin feather-daggers sweeping outward.
 pub const q: Clip = .{ .hit = 0.10, .blend_in = 0.03, .blend_out = 0.14, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.10, .e = .in, .p = .{ .hip = .{ 0.12, -0.14, 0 }, .spine = .{ -0.22, 0, 0.16 }, .chest = .{ -0.16, 0, 0.26 }, .hand_r = .{ 0.50, -0.10, 0.28 }, .weapon = .{ -1.48, 0.1, -0.45 }, .hand_l = .{ 0.42, -0.10, -0.30 }, .shield = .{ -1.48, -0.1, 0.45 }, .foot_l = .{ 0.30, 0.10, -0.16 }, .foot_r = .{ -0.24, 0.10, 0.16 } } },
@@ -41,7 +38,6 @@ pub const q: Clip = .{ .hit = 0.10, .blend_in = 0.03, .blend_out = 0.14, .keys =
     .{ .t = 0.46, .e = .io, .p = stance },
 } };
 
-/// W 敛屏 (hit 0): arms cross defensively over chest while charging, plumes flaring.
 pub const w: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ 0, -0.10, 0 }, .chest = .{ -0.06, 0, 0 }, .hand_r = .{ 0.34, 0.02, -0.12 }, .weapon = .{ 0.1, 0, 0.4 }, .hand_l = .{ 0.34, 0.02, 0.12 }, .shield = .{ 0.1, 0, -0.4 }, .fx = .{ 1, 0, 0.85 } } },
@@ -49,7 +45,6 @@ pub const w: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.20, .keys = &.
     .{ .t = 2.05, .e = .io, .p = stance },
 } };
 
-/// W 释放横扫 (kit .irelia_w): explosive outward twin-arm porcelain blast.
 pub const w_rel: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = w.sample(0.3) },
     .{ .t = 0.09, .e = .snap, .p = .{ .hip = .{ 0.10, -0.12, 0 }, .chest = .{ 0.08, 0, 0 }, .hand_r = .{ 0.44, 0.04, 0.44 }, .weapon = .{ -1.50, 0, -0.80 }, .hand_l = .{ 0.44, 0.04, -0.44 }, .shield = .{ -1.50, 0, 0.80 }, .fx = .{ 1.5, 0, 1.0 } } },
@@ -57,21 +52,18 @@ pub const w_rel: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys 
     .{ .t = 0.45, .e = .io, .p = stance },
 } };
 
-/// E1 双引投放 (hit 0.08): graceful outward fling.
 pub const e: Clip = .{ .hit = 0.08, .blend_in = 0.03, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.08, .e = .in, .p = .{ .chest = .{ 0.08, 0, 0 }, .hand_r = .{ 0.34, 0.02, 0.42 }, .weapon = .{ -1.4, 0, -0.5 }, .hand_l = .{ 0.34, 0.02, -0.42 }, .shield = .{ -1.4, 0, 0.5 } } },
     .{ .t = 0.44, .e = .io, .p = stance },
 } };
 
-/// E2 双引拉丝 (kit .irelia_e seg==1): sharp inward scissor snap.
 pub const e2: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.16, .keys = &.{
     .{ .t = 0, .p = e.sample(0.08) },
     .{ .t = 0.09, .e = .snap, .p = .{ .hip = .{ 0.04, -0.12, 0 }, .chest = .{ -0.06, 0, 0 }, .hand_r = .{ 0.40, 0.02, -0.14 }, .weapon = .{ -1.45, 0, 0.6 }, .hand_l = .{ 0.40, 0.02, 0.14 }, .shield = .{ -1.45, 0, -0.6 }, .fx = .{ 1.2, 0, 0.9 } } },
     .{ .t = 0.42, .e = .io, .p = stance },
 } };
 
-/// R 千片阵 (hit 0.22): airborne dancer leap unfolding the porcelain storm.
 pub const r: Clip = .{ .hit = 0.22, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ 0.04, 0.24, 0 }, .spine = .{ 0.14, 0, -0.14 }, .chest = .{ 0.18, 0, -0.20 }, .hand_r = .{ 0.24, 0.28, 0.26 }, .weapon = .{ -0.4, 0, 0 }, .hand_l = .{ 0.24, 0.28, -0.26 }, .shield = .{ -0.4, 0, 0 }, .foot_r = .{ -0.18, 0.32, 0.16 }, .foot_l = .{ 0.16, 0.34, -0.16 }, .fx = .{ 1.3, 0, 1 } } },
@@ -88,7 +80,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 1.90, .e = .io, .p = stance },
 } };
 
-/// Looping recall: poised dancer crane pose, arms arched overhead framing fanned porcelain feathers.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.04, 0 },
     .spine = .{ 0.04, 0, 0.04 },

@@ -1,5 +1,3 @@
-//! Design stage 0: silhouettes and value blocks straight from SDFs, no engine. `zig build sketch` -> zig-out/look/sketch.png
-//! Columns: front 3/4, front, side, back 3/4, game camera (black), then front 3/4 in value blocks, then 48px.
 const std = @import("std");
 const s = @import("sculpt/sdf.zig");
 const png = @import("gfx/png.zig");
@@ -18,7 +16,6 @@ const views = [_][2]f32{ .{ 0.55, 0.10 }, .{ 0.0, 0.06 }, .{ 1.57, 0.06 }, .{ 2.
 var img: [W * H * 3]u8 = @splat(232);
 
 fn ray(f: *const fn (V) s.S, yaw: f32, pitch: f32, x: f32, y: f32) ?struct { p: V, m: u8 } {
-    // Camera in front (+x) at yaw 0.
     const fwd = v(-@cos(yaw) * @cos(pitch), -@sin(pitch), -@sin(yaw) * @cos(pitch));
     const right = fwd.cross(v(0, 1, 0)).norm();
     const up = right.cross(fwd);
@@ -44,7 +41,7 @@ fn cell(i: usize) void {
     for (0..T) |yy| for (0..T) |xx| {
         var px = xx;
         var py = yy;
-        if (small) { // 48px thumbnail, enlarged without smoothing
+        if (small) {
             px = xx * 48 / T * T / 48 + 3;
             py = yy * 48 / T * T / 48 + 3;
         }
@@ -75,7 +72,6 @@ pub fn main(init: std.process.Init) !void {
     var th: [8]std.Thread = undefined;
     for (&th) |*t| t.* = try std.Thread.spawn(.{}, worker, .{});
     for (th) |t| t.join();
-    // Mirror overlap of the front view: lower is more asymmetric.
     for (0..rows) |r| {
         var both: f32 = 0;
         var any: f32 = 0;

@@ -1,4 +1,3 @@
-//! Seraphine (萨勒芬妮): Stage Presence (Echo + Notes), Q High Note, W Surround Sound, E Beat Drop, R Encore.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -225,7 +224,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Emit windup telegraphs for E (slot 2) and R (slot 3).
     if (h.cast.slot == 2 or h.cast.slot == 3) {
         const want: u8 = h.cast.slot + 1;
         if (d.u[2] != want) {
@@ -251,7 +249,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
 
-    // Ramp R's 40% -> 99% slow on charmed targets.
     var eq = g.w.query(&.{ .unit, .buffs });
     while (eq.next()) |r| {
         if (!r.get(.unit).alive) continue;
@@ -685,7 +682,6 @@ test "seraphine Q missing-hp amp and Echo double cast" {
 
     const fhp = g.w.get(foe, .health).?;
     const full_before = fhp.hp;
-    // Cast Q (Echo 0 -> 1); emits telegraph_ring during flight before detonation
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.35);
     var saw_q_ring = false;
@@ -698,7 +694,6 @@ test "seraphine Q missing-hp amp and Echo double cast" {
     const dmg_full = full_before - fhp.hp;
     try std.testing.expect(dmg_full > 50);
 
-    // Lower foe HP to ~20% for max missing-HP amplification
     fhp.hp = fhp.max * 0.20;
     h.cd[0] = 0;
     const low_before = fhp.hp;
@@ -708,7 +703,6 @@ test "seraphine Q missing-hp amp and Echo double cast" {
     try std.testing.expect(dmg_low > dmg_full * 1.4);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
 
-    // 3rd cast triggers Echo double cast
     fhp.hp = fhp.max;
     h.cd[0] = 0;
     const echo_before = fhp.hp;
@@ -730,7 +724,6 @@ test "seraphine E slows then Echo E roots, W shields and heals, R charms and gra
     g.teleport(ally, .{ .x = 6550, .y = 7000 });
     g.tick();
 
-    // Prime Echo to 2 stacks with Q + W
     const my_hp = g.w.get(g.player, .health).?;
     my_hp.hp = my_hp.max * 0.6;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
@@ -740,7 +733,6 @@ test "seraphine E slows then Echo E roots, W shields and heals, R charms and gra
     try std.testing.expect(my_hp.shield > 0);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
 
-    // Echo E emits telegraph_rect during windup, slows on first wave and roots on second wave
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.12);
     var saw_e_rect = false;
@@ -753,13 +745,11 @@ test "seraphine E slows then Echo E roots, W shields and heals, R charms and gra
     const fb = g.w.get(foe, .buffs).?;
     try std.testing.expect(fb.has(.root));
 
-    // Wait for W shield end heal
     const hp_before_heal = my_hp.hp;
     c.runSim(g, 2.0);
     try std.testing.expect(my_hp.hp > hp_before_heal);
     try std.testing.expect(h.healing_done > 40);
 
-    // Cast R through ally and foe: emits telegraph_rect during windup, extends, charms & grants notes
     c.dyn(h).u[1] = 0;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.15);

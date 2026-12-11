@@ -1,4 +1,3 @@
-//! 玄：黑窑封窑。黑烟序列、重杵砸痕、凝壳、烟爪、窑门阵。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;
@@ -10,7 +9,7 @@ pub const list = .{
     .strike = E{ .name = "普攻·杵影", .slot = .A, .gen = m.crescent(.{ .span = 0.6, .thick = 0.5, .lead = 0.6, .teeth = 0.2, .fibres = 6, .hollow = 0.05, .trail = 0.9 }) },
     .smoke = E{ .name = "黑烟序列", .slot = .P, .grid = 4, .gen = m.smoke(.{ .grow = 0.55, .warp = 0.8, .lumps = 2.6, .thin = 0.5, .rise = 0.3 }) },
     .smoke_aura = E{ .name = "黑暗起兮·光环", .slot = .P, .gen = m.swirl(.{ .arms = 4, .tight = 1.0, .width = 0.6, .hole = 0.5, .fibres = 8 }) },
-    .cinder = E{ .name = "窑灰", .slot = .P, .grid = 2, .variants = true, .gen = m.dust(.{ .clumps = 7, .grain = 1.0 }) },
+    .cinder = E{ .name = "冥尘", .slot = .P, .grid = 2, .variants = true, .gen = m.dust(.{ .clumps = 7, .grain = 1.0 }) },
     .pestle = E{ .name = "破灭之锤·砸痕", .slot = .Q, .gen = m.burst(.{ .spikes = 7, .long = 0.9, .short = 0.6, .width = 0.14, .core = 0.45, .ring = 0, .jag = 0.9 }) },
     .pestle_crack = E{ .name = "破灭之锤·地裂", .slot = .Q, .gen = m.crack(.{ .scale = 3, .radial = 5, .web = 0.8, .width = 0.035, .reach = 0.95 }) },
     .shell = E{ .name = "不坏之身·护盾壳", .slot = .W, .gen = m.crack(.{ .scale = 5, .radial = 0, .web = 1.0, .width = 0.02, .reach = 0.92 }) },

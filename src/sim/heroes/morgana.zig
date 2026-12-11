@@ -1,4 +1,3 @@
-//! Morgana (The Fallen) — clean-room hero kit implementation.
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -220,7 +219,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const my_pos = c.posOf(g, e);
     const owner_alive = g.aliveUnit(e) != null;
 
-    // Emit windup telegraphs for Q (rect), W (ground ring), and R (tether range ring).
     if (h.cast.slot == 0) {
         if ((h.kit.dyn.u[7] & 0x01) == 0) {
             h.kit.dyn.u[7] |= 0x01;
@@ -273,7 +271,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[7] &= ~@as(u8, 0x04);
     }
 
-    // Black Shield CC immunity persists only while the shield itself remains active.
     var uq = g.w.query(&.{ .unit, .buffs, .health });
     while (uq.next()) |r| {
         if (r.get(.unit).team != my_team) continue;
@@ -574,7 +571,6 @@ test "morgana Q deals magic damage and roots for 3s at rank 5" {
     try std.testing.expect(foe_hp_after < foe_hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-    // Root should still be active at ~2.2s after cast (3.0s duration at rank 5).
     c.runSim(g, 1.8);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 }
@@ -613,7 +609,6 @@ test "morgana W deals 10 ticks and amplifies damage on missing HP" {
     const dmg_full = full_hp_before - hp.hp;
     try std.testing.expect(dmg_full > 150);
 
-    // Wait cooldown, lower foe HP to 20%, and verify W deals noticeably more damage.
     c.runSim(g, 8.0);
     g.w.get(g.player, .hero).?.mp = g.w.get(g.player, .stats).?.mp;
     hp.hp = hp.max * 0.25;
@@ -649,7 +644,6 @@ test "morgana E blocks all CC while shield holds and loses immunity when broken"
     try std.testing.expect(!c.effect.applyCc(g, foe, g.player, .slow, 2.0, 0.5));
     try std.testing.expect(!g.w.get(g.player, .buffs).?.has(.stun));
 
-    // Break the shield and verify CC immunity and shield dome field end.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 450, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.05);
     for (g.fields.list) |f| {
@@ -724,7 +718,6 @@ test "morgana R tether breaks if target leaves 625 range" {
     c.runSim(g, 0.40);
     const foe_hp_mid = g.w.get(foe, .health).?.hp;
 
-    // Move foe far outside tether range.
     g.teleport(foe, .{ .x = 7600, .y = 7000 });
     g.tick();
     c.runSim(g, 3.0);
@@ -762,14 +755,12 @@ test "morgana passive Soul Siphon heals on siege minion and monster but not mele
     const hp_before_melee = my_hp.hp;
     g.w.get(g.player, .hero).?.mp = g.w.get(g.player, .stats).?.mp;
 
-    // Hit melee minion with Q: should NOT trigger Soul Siphon healing.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7400 } } });
     c.runSim(g, 0.7);
     g.command(g.player, .stop);
     const hp_after_melee = my_hp.hp;
     try std.testing.expect(hp_after_melee < hp_before_melee + 25);
 
-    // Wait Q cooldown and hit siege minion: MUST trigger Soul Siphon healing (18% of ~300 = ~54).
     c.runSim(g, 10.5);
     g.w.get(g.player, .hero).?.mp = g.w.get(g.player, .stats).?.mp;
     my_hp.hp = my_hp.max * 0.4;

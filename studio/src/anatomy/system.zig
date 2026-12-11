@@ -1,9 +1,3 @@
-//! Unified First-Principles 5-Layer Anatomical Tissue System (Single Source of Truth!).
-//! Every real Bone (L1), Tendon & Muscle (L2), Subcutaneous Fat Pad (L3), Superficial Vein (L4),
-//! and internal Deep Investing Fascia / Visceral Core is stored as an oriented elliptical swept strand (`AnatStrand`).
-//! From this SINGLE representation we both:
-//!   1) Generate crisp 3D inspectable anatomical meshes (with striated muscle fibers & pearlescent white tendons!)
-//!   2) Build a 100% C1-continuous, grid-boundary-free Strand-AABB Tissue SDF (`TissueGrid`) that physically shrink-wraps L5 Skin!
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -15,7 +9,7 @@ const Vertex = qm.Vertex;
 
 pub const AnatLayer = enum(u8) {
     bone = 0,
-    muscle = 1, // includes proximal/distal tendons!
+    muscle = 1,
     fat = 2,
     vessel = 3,
 };
@@ -34,24 +28,18 @@ pub const AnatStrand = struct {
     layer: AnatLayer,
     n_pts: usize,
     pts: [MAX_STATIONS]Vec3,
-    ru: [MAX_STATIONS]f32, // half-width along `u` axis
-    rv: [MAX_STATIONS]f32, // half-thickness along `v` axis
-    up_hint: Vec3 = Vec3.init(0, 0, 1), // guides flat/anisotropic orientation (e.g. ribs, pectoralis, scapula)
+    ru: [MAX_STATIONS]f32,
+    rv: [MAX_STATIONS]f32,
+    up_hint: Vec3 = Vec3.init(0, 0, 1),
     radial_segs: u8 = 8,
-    /// For layer == .muscle: stations with t < tendon_start or t > tendon_end render as pearlescent white tendon!
     tendon_start: f32 = 0.0,
     tendon_end: f32 = 1.0,
-    /// Smooth-union blending radius when contributing to the internal tissue SDF supporting L5 skin
     skin_blend: f32 = 0.012,
-    /// Whether this strand physically pushes out L5 skin (true for bones/muscles/fat/fascia; false for thin vessels)
     supports_skin: bool = true,
-    /// Whether this strand is meshed into visible L1-L4 visualization (false for internal deep fascia / visceral core)
     visible: bool = true,
-    /// Bitmask of `spec.AnatPart` regions this strand belongs to (auto-classified on `addStrand` if 0).
     part_mask: u16 = 0,
 };
 
-/// Flattened oriented elliptical capsule segment extracted from `AnatStrand` (matches meshed 3D strand 1:1!).
 pub const SdfSeg = struct {
     a: Vec3,
     b: Vec3,
@@ -63,8 +51,6 @@ pub const SdfSeg = struct {
     rv_b: f32,
 };
 
-/// Per-strand AABB wrapper so consecutive segments within ONE strand take exact `@min` (zero self-inflation!)
-/// while distinct strands blend via C1-continuous, order-independent, compact-support Log-Sum-Exp!
 pub const SdfStrand = struct {
     seg_start: u32,
     seg_count: u32,
@@ -72,17 +58,14 @@ pub const SdfStrand = struct {
     bmax: Vec3,
     is_bone: bool,
     is_fascia: bool,
-    /// Visible fat pad (display anatomy); the skin envelope uses a continuous thickness field instead.
     is_fat_pad: bool = false,
     part_mask: u16,
 };
 
 const N_BANDS: usize = 32;
-/// Strictly larger than smooth cutoff (0.084m) + max skin gap (0.045m) so crossing ANY Y-band boundary
-/// produces ZERO mathematical discontinuity (0.000000 difference vs brute-force over all strands)!
 const Y_MARGIN: f32 = 0.145;
 const SMOOTH_K: f32 = 0.014;
-const SMOOTH_CUTOFF: f32 = SMOOTH_K * 6.0; // 0.084m
+const SMOOTH_CUTOFF: f32 = SMOOTH_K * 6.0;
 
 pub const TissueGrid = struct {
     gpa: std.mem.Allocator,
@@ -116,7 +99,6 @@ pub const TissueGrid = struct {
         var d_hard_solid: f32 = 1e6;
         var bone_min: f32 = 1e6;
 
-        // Stack-allocated per-strand exact distances (zero heap alloc, typically 20..70 strands in a Y-band)
         var near_sd: [256]f32 = undefined;
         var near_n: usize = 0;
 
@@ -132,7 +114,6 @@ pub const TissueGrid = struct {
             return .{ .d = d_hard, .d_hard = d_hard_solid, .bone_prox = bp0 };
         }
 
-        // Exact order-independent Strand-AABB pruned pass over conservative Y-band!
         for (g.band_items[off .. off + cnt]) |sid| {
             const st = &g.strands.items[sid];
             if ((st.part_mask & part_mask) == 0) continue;
@@ -148,26 +129,21 @@ pub const TissueGrid = struct {
             }
         }
 
-        // Order-independent, C1-smooth, compact-support Log-Sum-Exp fascial envelope across distinct strands!
         var sum_w: f32 = 0.0;
         for (near_sd[0..near_n]) |sd| {
             const diff = sd - d_hard;
             if (diff < SMOOTH_CUTOFF) {
                 const u = diff / SMOOTH_CUTOFF;
-                const taper = (1.0 - u) * (1.0 - u); // C1 zero at diff == SMOOTH_CUTOFF!
+                const taper = (1.0 - u) * (1.0 - u);
                 sum_w += @exp(-diff / SMOOTH_K) * taper;
             }
         }
         const d_smooth = d_hard - SMOOTH_K * @log(@max(sum_w, 1.0));
-        // Hard non-penetration distance covers ALL visible L1-L3 bones/muscles/fat (never lets any tissue poke through!)
         const dh = if (d_hard_solid < 1e5) d_hard_solid else d_hard;
         const bp = std.math.clamp(1.0 - (bone_min - dh) / 0.018, 0.0, 1.0);
         return .{ .d = d_smooth, .d_hard = dh, .bone_prox = bp };
     }
 
-    /// Deep-tissue envelope for the skin: bones, muscles and deep fascia only (visible fat pads excluded), distinct
-    /// strands joined by a Log-Sum-Exp smooth union of radius `k` (thick subcutaneous fat bridges wider valleys).
-    /// `d` is the smoothed distance, `d_hard` the exact nearest distance (non-penetration).
     pub fn evalEnvelope(g: *const TissueGrid, p: Vec3, part_mask: u16, k_in: f32) struct { d: f32, d_hard: f32 } {
         const k = std.math.clamp(k_in, 0.004, 0.016);
         const cutoff = k * 6.0;
@@ -238,7 +214,6 @@ inline fn strandDist(g: *const TissueGrid, st: *const SdfStrand, p: Vec3) f32 {
     return best;
 }
 
-/// Exact-on-axes C1-smooth anisotropic elliptical capsule distance (matches meshed 3D elliptical tube!).
 fn segDist(s: *const SdfSeg, p: Vec3) f32 {
     const ab = s.b.sub(s.a);
     const ab2 = ab.dot(ab);
@@ -350,7 +325,6 @@ pub const AnatomyScene = struct {
         try self.strands.append(self.gpa, st);
     }
 
-    /// Helper: builds a smooth quadratic-Bezier anatomical muscle strand (tendon -> striated belly -> tendon)!
     pub fn addMuscle(
         self: *AnatomyScene,
         name: []const u8,
@@ -468,8 +442,6 @@ pub const AnatomyScene = struct {
         try self.addStrand(st);
     }
 
-    /// Deep Investing Fascia / Visceral Cavity Core: anatomically fills thoracic/abdominal/pelvic cavities
-    /// so L5 skin bridges smoothly across inter-costal & inter-muscular gaps without rendering visual clutter!
     pub fn addFasciaCore(
         self: *AnatomyScene,
         name: []const u8,
@@ -531,8 +503,6 @@ pub const AnatomyScene = struct {
         try self.addStrand(st);
     }
 
-    /// Compiles all `supports_skin` internal strands (L1 Bones + L2 Muscles/Tendons + L3 Fat + Deep Fascia Core)
-    /// into a 100% C1-continuous, grid-boundary-free Strand-AABB Tissue SDF!
     pub fn buildTissueGrid(self: *const AnatomyScene, include_fat: bool) !TissueGrid {
         var segs: std.ArrayList(SdfSeg) = .empty;
         errdefer segs.deinit(self.gpa);
@@ -551,7 +521,6 @@ pub const AnatomyScene = struct {
             var sbmin = Vec3.init(1e9, 1e9, 1e9);
             var sbmax = Vec3.init(-1e9, -1e9, -1e9);
 
-            // Use the EXACT same parallel-transport frame as `meshLayers()` so SDF ellipsoids match 3D meshes 1:1!
             var prev_v = Vec3{};
             for (0..st.n_pts - 1) |i| {
                 const a = st.pts[i];
@@ -647,7 +616,6 @@ pub const AnatomyScene = struct {
         };
     }
 
-    /// Meshes selected visible anatomical layers (L1 Bones / L2 Muscles+Tendons / L3 Fat / L4 Vessels) into clean 3D Quads!
     pub fn meshLayers(self: *const AnatomyScene, out: *QuadMesh, mask: LayerMask, split_right_only: bool) !void {
         return self.meshLayersTraced(out, mask, split_right_only, null);
     }
@@ -679,7 +647,6 @@ pub const AnatomyScene = struct {
                 if (avg_x > 0.025) continue;
             }
 
-            // Extract primary & optional secondary anatomical part IDs for part-isolated BVH tagging!
             var p0_id: u8 = 0;
             var p1_id: u8 = 255;
             var found_p0 = false;

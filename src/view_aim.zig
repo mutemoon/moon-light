@@ -1,4 +1,3 @@
-//! Hero-accurate ability aim previews: matches each ability's true hitbox shape from kits & data.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");

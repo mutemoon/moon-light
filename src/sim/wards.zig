@@ -1,4 +1,3 @@
-//! Stealth trinket wards and elevation/brush vision helpers.
 const std = @import("std");
 const math = @import("math");
 const map = @import("map.zig");
@@ -21,7 +20,7 @@ pub const max_wards = 32;
 pub const Ward = struct {
     active: bool = false,
     team: u8 = 0,
-    owner: u8 = 0, // team * 5 + slot
+    owner: u8 = 0,
     p: Vec2 = .{},
     left: f32 = 0,
     brush: u8 = 0,
@@ -41,7 +40,6 @@ pub const Pool = struct {
         const p = g.nav.snap(if (l > 1) pos.add(d.norm().mul(l)) else pos);
         const owner: u8 = u.team * types.team_size + h.slot;
 
-        // Enforce max active wards per hero by replacing their oldest ward.
         var mine: u8 = 0;
         var oldest_idx: ?usize = null;
         var oldest_left: f32 = 1e9;
@@ -113,7 +111,6 @@ pub const Pool = struct {
         return false;
     }
 
-    /// True if `team` has a ward near `p` at least as high as `target_h - 0.5m`.
     pub fn hasHighWard(pool: *const Pool, team: u8, p: Vec2, target_h: f32) bool {
         for (pool.list) |w| {
             if (!w.active or w.team != team) continue;
@@ -122,11 +119,10 @@ pub const Pool = struct {
         return false;
     }
 
-    /// True when `p` sits on higher bank/cliff than every in-range eye of `team` (e.g. viewer down in river).
     pub fn elevationBlocked(g: *const Game, team: u8, p: Vec2) bool {
         if (team >= 2 or !g.fog) return false;
         const m = p.mul(1 / map.unit_per_m);
-        if (map.terrain.water(m) < 0.8) return false; // river targets are never elevation-sheltered
+        if (map.terrain.water(m) < 0.8) return false;
         const th = map.terrain.ground(m);
         if (g.wards.hasHighWard(team, p, th)) return false;
         const e = &g.eyes[team];

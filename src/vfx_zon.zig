@@ -1,4 +1,3 @@
-//! Data-driven .zon VFX asset schema, std.zon parser, 16-slot LRU cache, hot-reloader & validator.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const style = @import("style.zig");
@@ -183,7 +182,6 @@ pub const BeatDef = struct {
     distort: bool = false,
     ramp: ?RampKind = null,
     shake: f32 = 0,
-    // shell extras
     shell_kind: vfx_mesh.Kind = .dome,
     half: f32 = 1.2,
     tilt: f32 = 0,
@@ -194,7 +192,6 @@ pub const BeatDef = struct {
     s0: f32 = 0.7,
     s1: ?f32 = null,
     ink: bool = false,
-    // stamp / sprite / emit extras
     rot_rel: f32 = 0,
     add: f32 = 1,
     over: bool = true,
@@ -213,14 +210,12 @@ pub const BeatDef = struct {
     radial: bool = false,
     height: f32 = 0.09,
     dk: ?vfx.DK = null,
-    // afterimage extras
     after_count: u8 = 0,
     hold_dur: f32 = 0,
     return_dur: f32 = 0,
     wake_tex: []const u8 = "",
     hold_strip_a: f32 = 0.75,
     return_only_wake: bool = false,
-    // overrides & radial placement
     pal: ?PalColor = null,
     pal2: ?PalColor = null,
     ring_r: f32 = 0,
@@ -487,7 +482,6 @@ pub const OrbitItem = struct {
 };
 
 pub const LiveRule = struct {
-    // Gates
     when_buff: ?game.comp.BuffKind = null,
     on_shielded_allies: bool = false,
     dyn_u_idx: u8 = 255,
@@ -496,7 +490,6 @@ pub const LiveRule = struct {
     when_dyn_f_pos: u8 = 255,
     when_dyn_f_zero: u8 = 255,
     when_channel: bool = false,
-    // Placement & texture
     pt: Pt = .chest,
     fwd: f32 = 0,
     up: f32 = 0,
@@ -542,7 +535,6 @@ pub const LiveRule = struct {
     rail_w: f32 = 0.0,
     reticle_ring: bool = true,
     body_glow: f32 = 0,
-    // Enemy marks, stacks & scent trails
     on_marked_enemies: bool = false,
     on_buffed_allies: bool = false,
     mark_val: f32 = 0,
@@ -848,7 +840,6 @@ pub const Manager = struct {
         s.dirty = true;
     }
 
-    /// Checks active resident `.zon` files every 0.25s and hot-reloads modified ones cleanly.
     pub fn pollHotReload(m: *Manager, dt: f32) void {
         m.reload_acc += dt;
         if (m.reload_acc < 0.25) return;
@@ -861,7 +852,6 @@ pub const Manager = struct {
             const st = std.Io.Dir.cwd().statFile(m.io, path, .{}) catch continue;
             const mt = st.mtime.toNanoseconds();
             if (mt != s.mtime) {
-                // Keep old valid slot alive if parse fails; just update mtime so we don't spam error parses.
                 m.loadIntoSlot(s, s.kind, path, mt) catch {
                     s.mtime = mt;
                 };
@@ -1208,7 +1198,6 @@ test "vfx_zon: validateSkillGeometry rejects shape mismatches" {
     var eb: [192]u8 = undefined;
     var el: usize = 0;
     const dummy_tex = [_]rt.TexDef{.{ .name = "t", .layers = &.{.{ .prim = .{ .glow = .{} } }} }};
-    // warden slot 0 is .cone with radius 0.65; .shock forbidden, .arc half > 0.80 forbidden
     var def: HeroVfx = .{
         .textures = &dummy_tex,
         .skills = .{

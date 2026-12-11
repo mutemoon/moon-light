@@ -1,4 +1,3 @@
-//! Leona — The Radiant Dawn: tanky engage support with Sunlight marks, Q stun, W mitigation/explosion, E blade dash, and R Solar Flare.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -361,7 +360,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
     const p = c.posOf(g, e);
 
-    // Emit E linear telegraph during windup.
     if (h.cast.slot == slot_e and h.cast.t > 0) {
         if (h.kit.dyn.u[idx_e_telegraph] == 0) {
             h.kit.dyn.u[idx_e_telegraph] = 1;
@@ -388,13 +386,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     h.kit.dyn.f[idx_e_dash_fx] = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
 
-    // Expire Q empower when buff runs out.
     if (h.kit.dyn.u[idx_q_active] != 0) {
         const b = g.w.get(e, .buffs);
         if (b == null or !b.?.has(.empower)) h.kit.dyn.u[idx_q_active] = 0;
     }
 
-    // Keep W Eclipse dome centered on Leona; trigger Solar explosion at end of 3s duration.
     if (h.kit.dyn.u[idx_w_active] != 0) {
         if (hasSelfMarker(g, e)) {
             for (&g.fields.list) |*f| {
@@ -416,7 +412,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Detonate Solar Flare after 0.625s delay.
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.tag != tag_r_flare) continue;
         if (f.dur - f.left < r_delay - c.dt * 0.25) continue;
@@ -439,7 +434,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_outer_radius, .a = &def.abilities[slot_r], .src = e } });
     }
 
-    // Trigger Sunlight marks when an ally damages a marked enemy.
     const proc_dmg = c.effect.levelLerp(h.level, 32, 165);
     var q = g.w.query(&.{ .unit, .health, .buffs, .pos });
     while (q.next()) |r| {
@@ -491,7 +485,6 @@ test "leona passive sunlight marked by ability and consumed by ally damage" {
     g.w.get(g.player, .hero).?.mp = 1000;
     g.tick();
 
-    // Cast E to damage and apply Sunlight to foe.
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.5);
     g.command(g.player, .stop);
@@ -499,7 +492,6 @@ test "leona passive sunlight marked by ability and consumed by ally damage" {
     const fb = g.w.get(foe, .buffs).?;
     try std.testing.expect(findSunlightBuff(fb, g.player) != null);
 
-    // Record HP, then let ally deal 10 damage; Sunlight should deal ~165 magic (mitigated by lvl-18 MR).
     const hp_before = g.w.get(foe, .health).?.hp;
     g.hit(.{ .src = ally, .dst = foe, .amount = 10, .dtype = .physical, .flags = .{ .basic = true } });
     c.runSim(g, 0.25);
@@ -568,7 +560,6 @@ test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes af
 
     const h = g.w.get(g.player, .hero).?;
     try std.testing.expect(damageMult(g, g.player, h, .magic) <= 0.80);
-    // Incoming damage ramps reduction toward 50% cap.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 800, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.1);
     try std.testing.expect(damageMult(g, g.player, h, .magic) >= 0.50);
@@ -645,7 +636,6 @@ test "leona R delays 0.625s, stuns center, and slows 80% outer" {
     g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = slot_r, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.45);
-    // Still delayed at 0.45s (0.25s windup + 0.625s delay = 0.875s total).
     try std.testing.expect(g.w.get(foe_center, .health).?.hp >= c_before - 1.0);
     var saw_r_telegraph = false;
     var fq_r = g.w.query(&.{.fx});

@@ -420,7 +420,6 @@ pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, _: f32, _: f32, _: data.Damage
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.perm_f > 0) h.kit.dyn.perm_f = @max(0.0, h.kit.dyn.perm_f - c.dt);
 
-    // Rebirth (Egg) countdown
     if (isEgg(h)) {
         h.kit.dyn.f[0] -= c.dt;
         if (h.kit.dyn.f[0] <= 0) {
@@ -434,7 +433,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q pass-through chill/slow & auto-detonate at max range
     if (h.kit.dyn.u[0] == 1) {
         const orb = h.kit.dyn.ent[0];
         const qa = &data.hero(h.kind).abilities[0];
@@ -475,7 +473,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E impact burst (standard vs Chilled 2x crit starburst)
     if (!h.kit.dyn.ent[1].isNone()) {
         const e_bolt = h.kit.dyn.ent[1];
         const tgt = h.kit.dyn.ent[2];
@@ -498,7 +495,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Crystallize melt burst as crystals sink
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] -= c.dt;
         if (h.kit.dyn.f[5] <= 0.22 and h.kit.dyn.u[7] == 0) {
@@ -516,7 +512,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Glacial Storm active tick, growth, and mana drain
     if (h.kit.dyn.u[3] == 1) {
         const b = g.w.get(e, .buffs);
         const cc_blocked = if (b) |bf| c.effect.blocksCast(bf) else false;
@@ -601,13 +596,11 @@ test "anivia Q2 stuns and chills, E deals double damage to chilled target" {
     g.tick();
 
     const hp_start = g.w.get(foe, .health).?.hp;
-    // Unchilled E baseline
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.7);
     const unchilled_dmg = hp_start - g.w.get(foe, .health).?.hp;
     try std.testing.expect(unchilled_dmg > 50);
 
-    // Wait for E CD, then Q1 -> Q2 detonate (stun + chilled) -> E (2x damage)
     c.runSim(g, 4.0);
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
@@ -626,7 +619,6 @@ test "anivia Q2 stuns and chills, E deals double damage to chilled target" {
     const chilled_dmg = hp_before_e2 - g.w.get(foe, .health).?.hp;
     try std.testing.expect(chilled_dmg > unchilled_dmg * 1.8);
 
-    // Wait for Q CD, then verify Q auto-detonates at max range (1100 units)
     c.runSim(g, 11.5);
     const p_pos = c.posOf(g, p);
     const far_pos = Vec2.init(p_pos.x + 1120.0, p_pos.y);
@@ -671,7 +663,6 @@ test "anivia W spawns terrain wall and R grows to chill and slow" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 80);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Toggle R off
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     g.tick();
     try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[3]);

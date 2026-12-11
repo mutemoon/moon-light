@@ -1,4 +1,3 @@
-//! Swain (斯维因) — The Noxian Grand General. Clean-room implementation from `docs/wiki/swain.md`.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -38,26 +37,6 @@ const frag_hp_bonus: f32 = 15.0;
 const frag_heal_pct: f32 = 0.06;
 const frag_collect_radius: f32 = 260.0;
 const frag_vision_radius: f32 = 280.0;
-
-// DynState layout:
-// f[0] = R demon energy (0..100)
-// f[1] = R pulse accumulator
-// f[2] = W pending delay timer
-// f[3] = W pending damage
-// f[4..7] = Soul fragment timers (3 slots)
-// f[8] = W vision timer
-// f[9] = R elapsed active timer (for Demonflare recast gate)
-// f[10] = E snapshot damage
-// f[11] = E full cooldown (for recast window)
-// u[0] = R active flag (0/1)
-// u[1] = R snapshot rank
-// u[2] = R2 Demonflare ready flag (0/1)
-// ent[0] = E active boomerang projectile
-// ent[1] = E primary rooted target
-// pt[0..3] = Soul fragment positions (0..2)
-// pt[3] = W eye target position
-// perm_f = permanent bonus max HP from Soul Fragments
-// perm_u = total Soul Fragments collected
 
 pub const def: data.HeroDef = .{
     .name = "斯维因",
@@ -366,7 +345,6 @@ fn castE(ctx: c.kit_api.CastCtx) void {
         .color = ctx.spell.def.color,
     });
     if (g.w.get(proj, .proj)) |p| {
-        // Skip outbound pass collisions; projectile.zig resets nhits at turnaround.
         p.nhits = @intCast(p.hits.len);
     }
     d.ent[0] = proj;
@@ -682,7 +660,6 @@ test "Swain passive Soul Fragments heal and grant permanent max HP" {
 
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, creep) } });
     c.runSim(g, 0.5);
-    // Finish off creep if still alive, then tick so fragment is collected within 260u.
     if (g.aliveUnit(creep) != null) {
         g.hit(.{ .src = g.player, .dst = creep, .amount = 5000, .dtype = .true_damage, .flags = .{ .ability = true } });
     }
@@ -710,7 +687,6 @@ test "Swain Q deals multi-bolt bonus damage and W delays, damages, and slows" {
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     const dmg_close = hp_before - g.w.get(foe, .health).?.hp;
-    // Level-18 rank-5 Q is 180 base; multiple bolts close up must deal > 200 raw before/after lvl-18 MR (~52 MR -> ~1.52x mit).
     try std.testing.expect(dmg_close > 150);
     var saw_q_area = false;
     for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .bolt_magic) {
@@ -718,7 +694,6 @@ test "Swain Q deals multi-bolt bonus damage and W delays, damages, and slows" {
     };
     try std.testing.expect(saw_q_area);
 
-    // Wait past cast_lock, then test W at long range (>1200u) along mid lane.
     c.runSim(g, 0.2);
     const far_pos = my_pos.add(.{ .x = 900, .y = 900 });
     g.teleport(foe, far_pos);
@@ -739,7 +714,6 @@ test "Swain Q deals multi-bolt bonus damage and W delays, damages, and slows" {
     };
     try std.testing.expect(saw_w_field);
     c.runSim(g, 0.6);
-    // Before 1.5s delay expires, W has not damaged yet.
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.slow));
     c.runSim(g, 0.9);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_w);
@@ -824,7 +798,6 @@ test "Swain R Demonic Ascension drains nearby enemies, heals Swain, and recasts 
     try std.testing.expect(saw_r_field);
     try std.testing.expect(saw_r_tether);
 
-    // Recast R2 Demonflare after 1.0s gate.
     const foe_hp_pre_flare = g.w.get(foe, .health).?.hp;
     g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = my_pos } });

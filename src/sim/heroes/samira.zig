@@ -1,4 +1,3 @@
-//! Samira — The Desert Rose: Style combo grade, melee/ranged Flair, Blade Whirl projectile ring, Wild Rush reset, and Inferno Trigger.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -173,7 +172,6 @@ fn fireRVolley(g: *Game, e: Entity, h: *comp.Hero) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
 
-    // Clear previous tick's hit-source disambiguation flags before queuing new hits.
     d.u[2] = 0;
     d.u[3] = 0;
     d.u[4] = 0;
@@ -183,7 +181,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.ent[0] = .none;
     }
 
-    // Style decay timer.
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
@@ -193,7 +190,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // CC-dash passive internal cooldown and trigger when attacking a CC'd enemy.
     if (d.f[1] > 0) d.f[1] = @max(0.0, d.f[1] - c.dt);
     if (d.f[1] <= 0) {
         if (g.w.get(e, .order)) |ord| if (ord.kind == .attack and !ord.target.isNone()) {
@@ -219,7 +215,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         };
     }
 
-    // Emit Q telegraph once at windup start (cone if close/enemies in cone, rect if ranged).
     if (h.cast.slot == 0) {
         if (d.u[6] == 0) {
             d.u[6] = 1;
@@ -258,7 +253,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[6] = 0;
     }
 
-    // Blade Whirl second spin at 0.75s.
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) {
@@ -274,7 +268,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Inferno Trigger rapid volleys while moving during channel.
     if (d.channel.active and d.channel.slot == 3) {
         if (g.w.get(e, .attack)) |at| {
             at.windup = 0;
@@ -358,7 +351,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const my_team = c.teamOf(ctx.g, ctx.e);
 
     switch (ctx.slot) {
-        0 => { // Q: Flair (melee cleave if close, ranged bolt if far; crits for bonus dmg + full lifesteal)
+        0 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const base = if (ctx.dmg > 0) ctx.dmg else q_base[idx] + ctx.stats.ad * 1.10;
             const is_crit = ctx.stats.crit > 0 and ctx.g.prng.random().float(f32) < ctx.stats.crit;
@@ -377,7 +370,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.ent[0] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, q_dmg, speed, range, width, false);
             }
         },
-        1 => { // W: Blade Whirl (2 spins over 0.75s + projectile-destroying ring centered on Samira)
+        1 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const w_dmg = if (ctx.spell.def.dmg > 0 or ctx.spell.def.ad > 0) ctx.dmg else w_base[idx] + bonusAd(ctx.h, ctx.stats) * 0.50;
             const radius = if (a.radius > 0) a.radius else 325;
@@ -397,7 +390,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 ctx.g.fields.list[fidx].slot = 1;
             }
         },
-        2 => { // E: Wild Rush (dash through enemy + AS buff)
+        2 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const e_dmg = if (ctx.spell.def.dmg > 0 or ctx.spell.def.ad > 0) ctx.dmg else e_base[idx] + bonusAd(ctx.h, ctx.stats) * 0.20;
             const range = if (a.range > 0) a.range else 600;
@@ -421,7 +414,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 b.add(.{ .kind = .stats, .stats = .{ .as_pct = e_as[idx] }, .time = 3.0, .src = ctx.e });
             }
         },
-        3 => { // R: Inferno Trigger (requires S grade; channels 2.0s while moving)
+        3 => {
             if (d.u[0] < style_max) return;
             d.u[0] = 0;
             d.u[1] = 0;
@@ -446,10 +439,8 @@ test "samira kit" {
         while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
         g.tick();
 
-        // R requires S grade (6 Style).
         try c.std.testing.expect(!canCast(g, samira, sh, 3, null));
 
-        // Alternate abilities and basic attacks to build Style and gain MS.
         const base_ms = g.w.get(samira, .stats).?.ms;
         g.teleport(enemy, c.posOf(g, samira).add(.{ .x = 200, .y = 0 }));
         g.tick();
@@ -465,7 +456,6 @@ test "samira kit" {
         try c.std.testing.expect(g.w.get(samira, .stats).?.ms > base_ms);
         g.command(samira, .stop);
 
-        // W spawns projectile-blocking ring with slot 1.
         var has_block = false;
         for (g.fields.list) |f| if (f.kind == .block_proj and f.owner.eql(samira) and f.slot == 1) {
             has_block = true;
@@ -473,7 +463,6 @@ test "samira kit" {
         };
         try c.std.testing.expect(has_block);
 
-        // Q windup emits telegraph_cone when close and telegraph_rect when far.
         c.runSim(g, 0.8);
         g.command(samira, .{ .cast = .{ .slot = 0, .at = c.posOf(g, samira).add(.{ .x = 200, .y = 0 }) } });
         c.runSim(g, 0.05);
@@ -494,12 +483,10 @@ test "samira kit" {
         try c.std.testing.expect(saw_q_rect);
         c.runSim(g, 0.4);
 
-        // E takedown resets E cooldown.
         sh.cd[2] = 10.0;
         onHeroTakedown(g, samira, enemy);
         try c.std.testing.expectEqual(@as(f32, 0), sh.cd[2]);
 
-        // R is castable at S grade, channels while moving, and fires visual tracer projectiles.
         g.teleport(enemy, c.posOf(g, samira).add(.{ .x = 250, .y = 0 }));
         g.tick();
         sh.kit.dyn.u[0] = 6;

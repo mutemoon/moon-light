@@ -1,12 +1,9 @@
-//! `zig build symbols` writes docs/symbols.md: every top-level `pub` declaration under src/, with its line.
-//! `zig build check` runs it with `--check`, which fails when the committed index is out of date.
 const std = @import("std");
 
 fn lessThan(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.lessThan(u8, a, b);
 }
 
-/// The identifier after `pub fn ` / `pub const ` / `pub var `, or null for other lines.
 fn declOf(line: []const u8) ?struct { kind: []const u8, name: []const u8 } {
     const kinds = [_][]const u8{ "fn", "const", "var" };
     if (!std.mem.startsWith(u8, line, "pub ")) return null;

@@ -1,5 +1,3 @@
-//! OS hardware cursors rasterized once from the game's wooden SDF pointer art (matching ui.frag mode 9).
-//! Zero swapchain/DWM frame lag: only focus/hover/slot changes call GLFW.
 const std = @import("std");
 const c = @import("c");
 const builtin = @import("builtin");
@@ -7,7 +5,7 @@ const style = @import("style.zig");
 const pointer = @import("pointer.zig");
 
 const is_windows = builtin.os.tag == .windows;
-const slot_count = 13; // 0..3 arrows (arrow/click/enemy/ally), 4 attack_move, 5..12 8-way edge chevrons
+const slot_count = 13;
 const max_side = 64;
 
 var cursors: [slot_count]?*c.GLFWcursor = @splat(null);
@@ -120,14 +118,13 @@ fn rasterize(slot: u8, side: u32, buf: *[max_side * max_side * 4]u8) ?*c.GLFWcur
     for (0..side) |py| for (0..side) |px| {
         const vx = (@as(f32, @floatFromInt(px)) + 0.5) / unit;
         const vy = (@as(f32, @floatFromInt(py)) + 0.5) / unit;
-        // Fade out inside the outermost 1px border so halos never clip abruptly against the bitmap edge.
         const edge_m = @min(@min(@as(f32, @floatFromInt(px)), @as(f32, @floatFromInt(side - 1 - px))), @min(@as(f32, @floatFromInt(py)), @as(f32, @floatFromInt(side - 1 - py))));
         const edge_fade = std.math.clamp(edge_m / 1.5, 0, 1);
 
         var col = c_slot;
         var alpha: f32 = 0;
 
-        if (slot == 4) { // attack-move crosshair
+        if (slot == 4) {
             const q: Vec2 = .{ .x = vx - 16.0, .y = vy - 16.0 };
             const ring = @abs(q.len() - 7.5) - 0.9;
             const bhx = @abs(q.x) - 12.3;
@@ -144,7 +141,7 @@ fn rasterize(slot: u8, side: u32, buf: *[max_side * max_side * 4]u8) ?*c.GLFWcur
             var d: f32 = 100;
             var fill = c_text;
             var glow_col = c_sprout;
-            if (slot >= 5) { // edge chevron
+            if (slot >= 5) {
                 const ang = slotAngle(slot);
                 const s = @sin(ang);
                 const co = @cos(ang);
@@ -156,7 +153,7 @@ fn rasterize(slot: u8, side: u32, buf: *[max_side * max_side * 4]u8) ?*c.GLFWcur
                 const C: Vec2 = .{ .x = -5.5, .y = 4.5 };
                 const G: Vec2 = .{ .x = 0.0, .y = 2.5 / 3.0 };
                 d = @max(@max(halfPlane(q, A, B, G), halfPlane(q, B, C, G)), halfPlane(q, C, A, G));
-            } else { // wooden carved arrow offset (+2, +2) so rim & halo around tip stay inside bitmap
+            } else {
                 const a: Vec2 = .{ .x = vx - 2.0, .y = vy - 2.0 };
                 d = sdPoly7(a) + (vnoise(a.x * 0.9, a.y * 0.9) - 0.5) * 0.45;
                 const grain = fbm(a.x * 0.8, a.y * 0.8);
@@ -244,7 +241,6 @@ pub fn set(window: *c.GLFWwindow, kind: pointer.Kind, edge_x: i8, edge_y: i8) vo
     sync(window);
 }
 
-/// GLFW callback for both pointer enter/leave and focus changes.
 pub fn onChange(window: ?*c.GLFWwindow, _: c_int) callconv(.c) void {
     sync(window.?);
 }

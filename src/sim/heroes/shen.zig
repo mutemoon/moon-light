@@ -1,4 +1,3 @@
-//! Shen (慎) — The Eye of Twilight: Ki Barrier, Twilight Assault, Spirit's Refuge, Shadow Dash, Stand United.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -12,7 +11,6 @@ const tag_w_zone: u8 = 72;
 const tag_ki_cd: f32 = 7101.0;
 const tag_q_as: f32 = 7102.0;
 
-// DynState.u indices
 const u_q_charges: usize = 0;
 const u_q_dragged: usize = 1;
 const u_q_ticks: usize = 2;
@@ -22,12 +20,10 @@ const u_e_dashing: usize = 5;
 const u_e_refunded: usize = 6;
 const u_r_phase: usize = 7;
 
-// DynState.f indices
 const f_q_flight: usize = 0;
 const f_e_dmg: usize = 1;
 const f_r_charge: usize = 2;
 
-// DynState.pt indices
 const pt_e_prev: usize = 0;
 
 pub const def: data.HeroDef = .{
@@ -403,7 +399,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Twilight Assault: recall Spirit Blade, slow enemies on path, empower next 3 attacks
             const r_idx = c.rankIdx(h.rank[0], 5);
             const slow_amt = 0.25 + 0.05 * @as(f32, @floatFromInt(r_idx));
             const arrive_p = c.kits.clampPos(g, e, my_p.sub(Vec2.fromAngle(face).mul(75.0)));
@@ -470,7 +465,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (hits.len > 0) refundKiBarrier(g, e, h);
         },
         1 => {
-            // W - Spirit's Refuge: 350-radius sanctuary zone at Spirit Blade for 1.75s
             var zone_p = my_p;
             if (ensureBlade(g, e)) |b_idx| {
                 if (h.kit.dyn.u[u_q_flying] != 0) {
@@ -492,7 +486,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             triggerKiBarrier(g, e, h, ctx.stats);
         },
         2 => {
-            // E - Shadow Dash: dash up to 600 range, damage & taunt 1.5s, restore 30/40/50 energy
             const r_idx = c.rankIdx(h.rank[2], 5);
             const dmg = 60.0 + 25.0 * @as(f32, @floatFromInt(r_idx)) + 0.11 * bonusHp(h, ctx.stats);
             if (!c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = 600.0, .speed = 1400.0, .wall_mode = .cross_if_landable })) return;
@@ -505,7 +498,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             sweepEDash(g, e, h, my_p, team);
         },
         3 => {
-            // R - Stand United: shield ally based on missing HP, channel 3.0s, teleport to ally
             const r_idx = c.rankIdx(h.rank[3], 3);
             const ally = nearestAllyHero(g, e, team, ctx.cursor);
             const shield_target = if (!ally.isNone()) ally else e;
@@ -579,8 +571,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ========================================================================= Tests
-
 test "shen passive Ki Barrier and Q empowered attacks" {
     const g = try c.testDuel(.shen);
     defer g.destroy();
@@ -593,14 +583,12 @@ test "shen passive Ki Barrier and Q empowered attacks" {
     const h = g.w.get(e, .hero).?;
     h.mp = g.w.get(e, .stats).?.mp;
 
-    // Cast Q -> triggers Ki Barrier shield + 3 empowered attacks
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6560, .y = 7000 } } });
     c.runSim(g, 0.35);
     const hp = g.w.get(e, .health).?;
     try std.testing.expect(hp.shield > 0);
     try std.testing.expect(empoweredAttack(h));
 
-    // Basic attack consumes empowered attack and deals bonus damage to foe
     const foe_hp = g.w.get(foe, .health).?;
     const before_foe_hp = foe_hp.hp;
     g.command(e, .{ .attack = foe });
@@ -624,7 +612,6 @@ test "shen E shadow dash taunts and restores energy, W blocks basic attacks" {
 
     const foe_hp = g.w.get(foe, .health).?;
     const before_foe_hp = foe_hp.hp;
-    // Cast E through foe (cost 150, refund 50 on hero hit at lvl 18)
     g.command(e, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.6);
     g.command(e, .stop);
@@ -632,7 +619,6 @@ test "shen E shadow dash taunts and restores energy, W blocks basic attacks" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.taunt));
     try std.testing.expect(h.mp >= 90.0);
 
-    // Pull Q back to Shen's new position and activate W sanctuary
     h.mp = g.w.get(e, .stats).?.mp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = c.posOf(g, e) } });
     c.runSim(g, 0.40);
@@ -657,7 +643,6 @@ test "shen R shields ally and teleports after channel" {
     const h = g.w.get(e, .hero).?;
     h.mp = g.w.get(e, .stats).?.mp;
 
-    // Damage ally first to test missing-HP shield scaling
     g.w.get(ally, .health).?.hp *= 0.4;
     g.command(e, .{ .cast = .{ .slot = 3, .at = ally_target } });
     c.runSim(g, 0.35);
@@ -668,7 +653,6 @@ test "shen R shields ally and teleports after channel" {
     }
     try std.testing.expect(saw_src_shield);
 
-    // Wait for 3.0s channel to complete -> Shen teleports beside ally
     c.runSim(g, 3.2);
     try std.testing.expect(c.posOf(g, e).dist(ally_target) < 250.0);
 }

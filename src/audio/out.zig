@@ -1,5 +1,3 @@
-//! The sound device: 44.1 kHz stereo, pulled from `Mixer.render` on the system's thread. AudioQueue on macOS, waveOut on
-//! Windows; anywhere else there is no device and the game runs silent.
 const std = @import("std");
 const builtin = @import("builtin");
 const cues = @import("cues.zig");
@@ -42,7 +40,6 @@ const Mac = struct {
     }
 
     pub fn start(o: *Mac, m: *Mixer) !void {
-        // 'lpcm', signed packed 16-bit.
         const f: Format = .{ .rate = cues.rate, .id = 0x6c70636d, .flags = 4 | 8, .packet = 4, .per_packet = 1, .frame = 4, .channels = 2, .bits = 16 };
         if (AudioQueueNewOutput(&f, fill, m, null, null, 0, &o.queue) != 0) return error.NoDevice;
         errdefer o.stop();
@@ -72,7 +69,7 @@ const Win = struct {
     const count = 4;
     const Format = extern struct { tag: u16 = 1, channels: u16 = 2, rate: u32 = cues.rate, per_second: u32 = cues.rate * 4, frame: u16 = 4, bits: u16 = 16, extra: u16 = 0 };
     const Header = extern struct { data: [*]u8, len: u32, recorded: u32 = 0, user: usize = 0, flags: u32 = 0, loops: u32 = 0, next: ?*Header = null, reserved: usize = 0 };
-    const done: u32 = 1; // WHDR_DONE
+    const done: u32 = 1;
     extern "winmm" fn waveOutOpen(*?*anyopaque, u32, *const Format, usize, usize, u32) callconv(.winapi) u32;
     extern "winmm" fn waveOutPrepareHeader(?*anyopaque, *Header, u32) callconv(.winapi) u32;
     extern "winmm" fn waveOutUnprepareHeader(?*anyopaque, *Header, u32) callconv(.winapi) u32;
@@ -97,7 +94,6 @@ const Win = struct {
     pub fn start(o: *Win, m: *Mixer) !void {
         o.event = CreateEventW(null, 0, 0, null) orelse return error.NoDevice;
         errdefer o.stop();
-        // WAVE_MAPPER, CALLBACK_EVENT
         if (waveOutOpen(&o.wave, 0xFFFFFFFF, &.{}, @intFromPtr(o.event.?), 0, 0x50000) != 0) {
             o.wave = null;
             return error.NoDevice;

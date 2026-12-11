@@ -1,5 +1,3 @@
-//! Layer 3 (L3 Adipose Depots) & Layer 4 (L4 Superficial Venous Network) Orchestrator.
-//! Delegates cleanly to `fat.zig` and `veins.zig` so Fat and Veins Agents can iterate in parallel with zero conflicts.
 const ansur = @import("../../core/ansur2.zig");
 const sys = @import("../system.zig");
 const ba = @import("../anchors.zig");

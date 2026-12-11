@@ -1,4 +1,3 @@
-//! Tahm Kench (塔姆) — The River King. Melee tank/support with Acquired Taste stacks, Tongue Lash, Abyssal Dive, Thick Skin grey health, and Devour.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -7,21 +6,6 @@ const Entity = c.Entity;
 
 const taste_max_stacks: u8 = 3;
 const taste_dur: f32 = 5.0;
-
-// DynState layout:
-// f[0..3]: Acquired Taste remaining duration per tracked enemy
-// f[4]: Thick Skin grey health stored
-// f[5]: Thick Skin out-of-combat decay delay timer
-// f[7]: Q Tongue Lash projectile active window
-// f[8]: W/R direct ability hit guard window
-// u[0..3]: Acquired Taste stack count (0..3) per tracked enemy
-// u[3]: Devour visual carry state (0 = none, 1 = carrying ally, 2 = carrying enemy)
-// u[4]: Devour target is enemy (1) or ally (0)
-// u[5]: Devour cast rank (1..3)
-// u[6]: W Abyssal Dive phase (0 = idle, 1 = diving in, 2 = submerged underground)
-// u[7]: E Thick Skin shield active flag (1 = active, 0 = inactive)
-// ent[0..3]: Acquired Taste tracked enemy entities
-// ent[3]: Devour carried entity
 
 const taste_slots: usize = 3;
 const devour_ent_idx: usize = 3;
@@ -402,7 +386,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
             .style = def.abilities[0].style,
         });
     }
-    // Visual-only retracting tongue snapping from target back into Tahm's mouth.
     _ = c.projectile.spawnHoming(g, .{
         .src = src,
         .team = c.teamOf(g, src),
@@ -496,7 +479,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Tongue Lash: fast tethered linear projectile, slows, adds stack, heals on hero hit.
             const dir = c.dirTo(my_pos, ctx.cursor);
             const u_rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 45.0;
             const d = c.dyn(h);
@@ -521,7 +503,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W - Abyssal Dive: channel then emerge at destination, knocking up & damaging.
             const max_r = a.range + 50.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
             const landing = findWalkableLanding(g, my_pos, ctx.cursor, max_r);
             g.fx(landing, .{
@@ -540,7 +521,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             c.startChannel(h, 1, w_dive_dur, landing, .none, false);
         },
         2 => {
-            // E - Thick Skin: convert stored grey health into a timed shield.
             const d = c.dyn(h);
             const shield_amt = d.f[grey_hp_idx];
             if (shield_amt > 0) {
@@ -550,7 +530,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Devour: swallow ally (with shield) or 3-stack enemy hero for up to 3s.
             const target = findDevourTarget(g, e, h, ctx.cursor);
             if (target.isNone()) {
                 h.cd[3] = 0;
@@ -620,7 +599,6 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2
     }
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
 
-    // Carry devoured hero along through Abyssal Dive.
     if (d.recast.active() and !d.ent[devour_ent_idx].isNone()) {
         if (g.w.get(d.ent[devour_ent_idx], .pos)) |tp| {
             tp.p = landing;
@@ -685,7 +663,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Thick Skin out-of-combat grey health conversion to healing.
     if (d.f[grey_delay_idx] > 0) {
         d.f[grey_delay_idx] = @max(0.0, d.f[grey_delay_idx] - c.dt);
     } else if (d.f[grey_hp_idx] > 0) {
@@ -697,7 +674,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Devour carry tether & expiry.
     if (d.recast.active()) {
         const target = d.ent[devour_ent_idx];
         if (target.isNone() or g.aliveUnit(target) == null) {
@@ -793,10 +769,8 @@ test "tahm_kench passive stacks, Q slow and heal, and R enemy devour stun" {
     const ph = g.w.get(p, .hero).?;
     ph.mp = g.w.get(p, .stats).?.mp;
 
-    // Damage Tahm Kench slightly to verify Q heal on hero hit.
     g.w.get(p, .health).?.hp = 1200;
 
-    // Cast Q at foe -> tethered projectile adds 1 Acquired Taste stack, syncs mark buff, slows, heals on hero hit.
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);
     try std.testing.expectEqual(@as(u8, 1), getStacks(ph, foe));
@@ -804,13 +778,11 @@ test "tahm_kench passive stacks, Q slow and heal, and R enemy devour stun" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
     try std.testing.expect(g.w.get(p, .health).?.hp > 1200);
 
-    // 2 basic attacks bring foe to 3 stacks.
     g.command(p, .{ .attack = foe });
     c.runSim(g, 2.6);
     g.command(p, .{ .stop = {} });
     try std.testing.expectEqual(@as(u8, 3), getStacks(ph, foe));
 
-    // At 3 stacks, R is castable on enemy hero.
     try std.testing.expect(canCast(g, p, ph, 3, c.posOf(g, foe)));
     ph.mp = g.w.get(p, .stats).?.mp;
     const foe_hp_before_r = g.w.get(foe, .health).?.hp;
@@ -821,7 +793,6 @@ test "tahm_kench passive stacks, Q slow and heal, and R enemy devour stun" {
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(ph).u[devour_vis_u_idx]);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.suppress));
 
-    // Recast R2 to spit out -> deals magic damage + 1.5s stun.
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expect(!c.dynConst(ph).recast.active());
@@ -843,7 +814,6 @@ test "tahm_kench W dive knockup cd refund and E thick skin shield" {
     const ph = g.w.get(p, .hero).?;
     ph.mp = g.w.get(p, .stats).?.mp;
 
-    // W dive onto foe -> dives in (phase 1), submerges (phase 2), emerges at 1.35s, knocks up & refunds 50% CD.
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 7000, .y = 7000 } } });
     c.runSim(g, 0.35);
@@ -857,7 +827,6 @@ test "tahm_kench W dive knockup cd refund and E thick skin shield" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(ph.cd[1] < 11.0);
 
-    // E Thick Skin: take damage -> stores grey health -> cast E -> converts to shield.
     g.hit(.{ .src = foe, .dst = p, .amount = 500, .dtype = .physical, .flags = .{ .basic = true } });
     c.runSim(g, 0.05);
     try std.testing.expect(c.dynConst(ph).f[grey_hp_idx] > 50.0);

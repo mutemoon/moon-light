@@ -1,4 +1,3 @@
-//! Bot ability combos, retreat tools and waveclear casts per hero kit.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -109,7 +108,6 @@ pub fn combo(ctx: kit_api.AiCtx) bool {
     return false;
 }
 
-/// 隙's R: a zigzag through the target, the heavy last leg ending on it.
 fn grove(g: *Game, e: Entity, p: Vec2, t: Vec2) void {
     const d = t.sub(p).norm();
     const side = Vec2.init(-d.y, d.x);

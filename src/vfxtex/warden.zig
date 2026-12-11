@@ -1,4 +1,3 @@
-//! 磐 · 镇岳卫：玄铁重锤、六面菱形阵盾、琥珀地脉震波与镇岳合围环阵。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

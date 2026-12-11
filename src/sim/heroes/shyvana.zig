@@ -1,4 +1,3 @@
-//! Shyvana (希瓦娜) — Half-Dragon fighter/jungler kit: Furyborn passive, Twin Bite, Burnout, Flame Breath, Dragon's Descent.
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -700,8 +699,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ---------------------------------------------------------------------- tests
-
 test "Shyvana P: Scalemail stacks armor and MR on large monsters and hero takedowns" {
     const g = try c.testDuel(.shyvana);
     defer g.destroy();
@@ -717,7 +714,6 @@ test "Shyvana P: Scalemail stacks armor and MR on large monsters and hero takedo
     const armor0 = st.armor;
     const mr0 = st.mr;
 
-    // Kill a spawned large monster (+1 stack = +0.3 armor/mr)
     const camp_mob = g.spawnMonster(.turtle, .{ .x = 6520, .y = 7100 }, 0, 0);
     g.w.get(camp_mob, .health).?.hp = 1.0;
     g.hit(.{ .src = p, .dst = camp_mob, .amount = 50.0, .dtype = .true_damage, .flags = .{ .basic = true } });
@@ -727,7 +723,6 @@ test "Shyvana P: Scalemail stacks armor and MR on large monsters and hero takedo
     try std.testing.expectApproxEqAbs(armor0 + 0.3, st.armor, 0.05);
     try std.testing.expectApproxEqAbs(mr0 + 0.3, st.mr, 0.05);
 
-    // Kill an enemy hero (+3 stacks = +0.9 more armor/mr)
     g.w.get(foe, .health).?.hp = 1.0;
     g.hit(.{ .src = p, .dst = foe, .amount = 50.0, .dtype = .true_damage, .flags = .{ .basic = true } });
     c.runSim(g, 0.05);
@@ -755,7 +750,6 @@ test "Shyvana Q: Twin Bite resets attack, deals twin hit damage, and cleaves fro
     const fhp = g.w.get(foe, .health).?;
     const fhp2 = g.w.get(foe2, .health).?;
 
-    // Baseline single basic attack damage
     const hp0 = fhp.hp;
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.5);
@@ -763,7 +757,6 @@ test "Shyvana Q: Twin Bite resets attack, deals twin hit damage, and cleaves fro
     const basic_dmg = hp0 - fhp.hp;
     try std.testing.expect(basic_dmg > 20.0);
 
-    // Cast Q: resets attack CD and primes Twin Bite
     at.cd = 0.9;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.05);
@@ -783,7 +776,6 @@ test "Shyvana Q: Twin Bite resets attack, deals twin hit damage, and cleaves fro
     try std.testing.expect(emp_dmg > basic_dmg * 1.4);
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[U_Q_CHARGES]);
 
-    // Dragon Q cleaves frontal cone hitting secondary enemy
     h.mp = 100.0;
     toggleDragonForm(g, p, h);
     g.tick();
@@ -821,7 +813,6 @@ test "Shyvana W: Burnout grants MS, pulses AoE fire damage, and leaves trail in 
     c.runSim(g, 1.5);
     try std.testing.expect(fhp.hp < fhp_before - 40.0);
 
-    // Dragon form W spawns burning trail ground_zone with slot = 1
     const h = g.w.get(p, .hero).?;
     h.mp = 100.0;
     toggleDragonForm(g, p, h);
@@ -868,7 +859,6 @@ test "Shyvana E: Flame Breath telegraphs, pierces and marks targets, and fires 5
     try std.testing.expect(hasFlameMark(g, p, foe));
     try std.testing.expect(hasFlameMark(g, p, foe2));
 
-    // Dragon E telegraphs cone and spawns 5 fireballs in a fan
     const h = g.w.get(p, .hero).?;
     h.mp = 100.0;
     toggleDragonForm(g, p, h);
@@ -906,11 +896,9 @@ test "Shyvana R: Dragon's Descent requires 100 Fury, telegraphs, transforms, das
     const st = g.w.get(p, .stats).?;
     const fhp = g.w.get(foe, .health).?;
 
-    // Cannot cast R below 100 Fury
     h.mp = 50.0;
     try std.testing.expect(!canCast(g, p, h, 3, .{ .x = 6950, .y = 7000 }));
 
-    // Fill Fury to 100 and cast Dragon's Descent toward foe
     h.mp = 100.0;
     const max_hp_human = hp.max;
     const range_human = st.range;

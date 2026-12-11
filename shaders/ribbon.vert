@@ -1,7 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
-// One quad of a 3D trail or shell: corners a,b at the newer end (u in w), c,d at the older; b,d sit at v1, a,c at v0.
 layout(location = 0) in vec4 in_a;
 layout(location = 1) in vec4 in_b;
 layout(location = 2) in vec4 in_c;
@@ -29,7 +28,6 @@ void main() {
     v_sh = in_sh;
     v_m = in_m;
     v_ink = in_ctr.w < -5.0 ? 2.0 : (in_ctr.w < 0.0 ? 1.0 : 0.0);
-    // Grazing angle against the shell's centre: the silhouette of a dome glows, its face stays clear.
     vec3 n = normalize(p.xyz - in_ctr.xyz + vec3(0.0, 1e-4, 0.0));
     vec3 e = normalize(frame.eye.xyz - p.xyz);
     float raw_rim = in_ctr.w < -5.0 ? (-in_ctr.w - 10.0) : abs(in_ctr.w);

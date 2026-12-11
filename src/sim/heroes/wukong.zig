@@ -1,23 +1,7 @@
-//! 悟空 (Wukong) — 齐天大圣：分身隐身、突进破甲、旋风击飞的近战战士。
 const c = @import("common.zig");
 
 const dyn = c.dyn;
 const dynConst = c.dynConst;
-
-// DynState slot layout:
-// f[0]: Q empowered basic-attack window (s)
-// f[1]: R Cyclone spin remaining duration (s)
-// f[2]: R spin tick accumulator (s)
-// f[3]: E attack-speed buff visual window (s)
-// u[0]: primed Q rank (1..5)
-// u[1]: R hit stacks for move speed (0..10, +5% each, max +50%)
-// u[2]: E dash pending impact flag (1 = active)
-// u[3]: E rank (1..5)
-// u[4]: W clone active flag (1 = alive, emits vanish burst on expire)
-// ent[0]: E primary target entity
-// ent[1..2]: E nimbus clone entities (during dash)
-// pt[0]: E destination point
-// pt[1]: W clone last known position
 
 const passive_bonus_range: f32 = 125;
 const passive_shred_dur: f32 = 3.0;
@@ -449,7 +433,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const b = g.w.get(e, .buffs) orelse return;
 
     switch (ctx.slot) {
-        0 => { // Q: Crushing Blow
+        0 => {
             d.f[0] = q_buff_dur;
             d.u[0] = rank;
             if (g.w.get(e, .attack)) |at| {
@@ -457,7 +441,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 at.windup = 0;
             }
         },
-        1 => { // W: Warrior Trickster
+        1 => {
             const start_p = pos.p;
             const clone_ratio = 0.20 + 0.05 * @as(f32, @floatFromInt(rank - 1));
             const invis_dur = 1.5 + 0.5 * @as(f32, @floatFromInt(rank - 1));
@@ -496,7 +480,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             u.stealth = .invisible;
             b.add(.{ .kind = .stealth, .value = 1, .time = invis_dur });
         },
-        2 => { // E: Nimbus Strike
+        2 => {
             const tgt = findETarget(g, e, u.team, pos.p, ctx.cursor, 650);
             const as_bonus = 0.40 + 0.05 * @as(f32, @floatFromInt(rank - 1));
             b.add(.{ .kind = .stats, .stats = .{ .as_pct = as_bonus }, .time = 4.0 });
@@ -560,7 +544,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 deliverEImpact(g, e, h, rank, tgt.dst);
             }
         },
-        3 => { // R: Cyclone (2.0s spin + 1 recast within 8s)
+        3 => {
             startCyclone(g, e, h);
             const full_cd = ctx.spell.def.cooldown(rank, ctx.stats);
             d.recast.arm(full_cd, r_recast_win, 2);
@@ -585,7 +569,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         u.stealth = .none;
     }
 
-    // Clone attacks trigger Wukong's passive (scaled by clone ratio) + armor shred; emit vanish puff on expiry.
     if (c.summon.findOwned(g, e, w_clone_tag)) |clone_e| {
         d.pt[1] = c.posOf(g, clone_e);
         if (g.w.get(clone_e, .attack)) |cat| {
@@ -681,7 +664,7 @@ test "wukong passive grants bonus range, current-hp damage, and stackable armor 
     const me = g.player;
     const foe = g.heroes[1][0];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6680, .y = 7000 }); // 280 units away: within 175+125+radii
+    g.teleport(foe, .{ .x = 6680, .y = 7000 });
     g.tick();
     c.runSim(g, 0.05);
 
@@ -698,9 +681,8 @@ test "wukong passive grants bonus range, current-hp damage, and stackable armor 
 
     const armor1 = g.w.get(foe, .stats).?.armor;
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
-    try std.testing.expect(armor1 < armor0 * 0.80); // lvl 18 passive shreds 25%
+    try std.testing.expect(armor1 < armor0 * 0.80);
 
-    // Subsequent hits stack passive shred further
     g.command(me, .{ .attack = foe });
     c.runSim(g, 1.4);
     g.command(me, .stop);
@@ -721,7 +703,6 @@ test "wukong Q resets basic attack, empowers strike, and shreds armor" {
     g.tick();
     c.runSim(g, 0.05);
 
-    // Trigger an attack cooldown first
     const at = g.w.get(me, .attack).?;
     at.cd = 0.8;
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 6600, .y = 7000 } } });
@@ -737,7 +718,7 @@ test "wukong Q resets basic attack, empowers strike, and shreds armor" {
 
     try std.testing.expect(!empoweredAttack(g.w.get(me, .hero).?));
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 200);
-    try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.60); // passive + Q shred
+    try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.60);
 }
 
 test "wukong W dashes, grants invisibility, and spawns clone that attacks and procs passive" {
@@ -763,7 +744,6 @@ test "wukong W dashes, grants invisibility, and spawns clone that attacks and pr
     try std.testing.expect(c.posOf(g, me).dist(start_p) > 100);
     try std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, me, w_clone_tag));
 
-    // Wait for clone to swing at enemy and expire after 2s
     c.runSim(g, 1.3);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0);
@@ -810,7 +790,6 @@ test "wukong E dashes to enemy, hits max 4 targets, grants AS, and can hop to wa
     }
     try std.testing.expectEqual(@as(u8, 4), damaged);
 
-    // Test E dashing to a placed ward
     const ward_p = c.posOf(g, me).add(.{ .x = 0, .y = 450 });
     g.command(me, .{ .place_ward = ward_p });
     g.w.get(me, .hero).?.cd[2] = 0;
@@ -842,18 +821,15 @@ test "wukong R spins, knocks up, speeds up per hit, allows movement, and locks o
     try std.testing.expect(g.w.get(me, .stats).?.ms > ms0);
     try std.testing.expect(!canCast(g, me, h, 0, null));
 
-    // Move while spinning
     const p_before = c.posOf(g, me);
     g.command(me, .{ .move = p_before.add(.{ .x = 0, .y = 300 }) });
     c.runSim(g, 0.5);
     try std.testing.expect(c.posOf(g, me).y > p_before.y + 50);
 
-    // First 2.0s spin ends and opens the 8s recast window
     c.runSim(g, 1.6);
     try std.testing.expect(canCast(g, me, h, 0, null));
     try std.testing.expect(c.dynConst(h).recast.active());
 
-    // Wait for initial knockup to wear off, then recast R for second 2.0s spin
     c.runSim(g, 0.5);
     g.command(me, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.05);
@@ -862,7 +838,6 @@ test "wukong R spins, knocks up, speeds up per hit, allows movement, and locks o
     try std.testing.expect(!c.dynConst(h).recast.active());
     try std.testing.expect(h.cd[3] > 20.0);
 
-    // Second spin ends after 2.0s
     c.runSim(g, 2.1);
     try std.testing.expect(canCast(g, me, h, 0, null));
 }

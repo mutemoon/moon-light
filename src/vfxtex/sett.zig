@@ -1,4 +1,3 @@
-//! 魁：陶拳重拳。拳印、连拳冲痕、烈劲、轰劲中轴、夹撞、抱砸落地。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;
@@ -19,7 +18,7 @@ pub const list = .{
     .clamp_stun = E{ .name = "强手裂颅·撞晕", .slot = .E, .gen = m.burst(.{ .spikes = 4, .long = 0.98, .short = 0.98, .width = 0.08, .core = 0.3, .ring = 0.5, .jag = 0.2 }) },
     .slam = E{ .name = "叹为观止·落地", .slot = .R, .gen = m.crack(.{ .scale = 3.2, .radial = 8, .web = 0.95, .width = 0.04, .reach = 0.97 }) },
     .slam_ring = E{ .name = "叹为观止·震环", .slot = .R, .gen = m.ring(.{ .r = 0.8, .w = 0.1, .breaks = 0.2, .brush = 0.85, .glow = 0.5, .inner = 0.55 }) },
-    .clay = E{ .name = "陶块", .slot = .R, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 6, .sharp = 0.2, .chip = 1.0, .long = 1.0 }) },
+    .clay = E{ .name = "碎块", .slot = .R, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 6, .sharp = 0.2, .chip = 1.0, .long = 1.0 }) },
     .hit = E{ .name = "受击·拳痕", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.8, .short = 0.5, .width = 0.15, .core = 0.4, .jag = 0.8 }) },
     .swing = E{ .name = "拳风拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 5, .edge = 0.2, .reach = 0.7, .wisp = 0.7 }) },
 };

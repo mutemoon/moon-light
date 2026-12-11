@@ -1,5 +1,3 @@
-//! 砺 key poses: 沉重缺口处刑巨斧，外圈回旋蓄势、拖拽重劈与高跃力劈断坯。
-//! Weapon space: rz=0 up, rz=-pi/2 forward, rz=+pi/2 back, rz=pi down. Keep stance & gait.weapon positive to avoid slerp flips.
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
@@ -32,7 +30,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.68, .e = .io, .p = stance },
 } };
 
-/// Q 旋斧 (hit 0.55): deep windup coil while moving, then crushing 360 horizontal axe spin.
 pub const q: Clip = .{ .hit = 0.55, .blend_in = 0.06, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.36, .e = .out, .p = .{ .hip = .{ -0.06, -0.14, 0 }, .hip_r = .{ 0, 0, -0.44 }, .spine = .{ -0.12, 0, -0.40 }, .chest = .{ -0.10, 0, -0.54 }, .head = .{ 0.14, 0, 0.50 }, .hand_r = .{ -0.20, -0.22, 0.38 }, .weapon = .{ 1.62, 0.25, -1.05 }, .hand_l = .{ 0.20, -0.24, 0.14 }, .fx = .{ 0.8, 0, 0 } } },
@@ -42,7 +39,6 @@ pub const q: Clip = .{ .hit = 0.55, .blend_in = 0.06, .blend_out = 0.22, .keys =
     .{ .t = 0.94, .e = .io, .p = stance },
 } };
 
-/// W 沉劈 (hit 0): instant heavy forward-downward crippling slam.
 pub const w: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.11, .e = .snap, .p = .{ .hip = .{ 0.10, -0.18, 0 }, .spine = .{ -0.28, 0, 0 }, .chest = .{ -0.26, 0, -0.10 }, .hand_r = .{ 0.56, -0.28, 0.06 }, .weapon = .{ -2.05, 0, 0.08 }, .hand_l = .{ 0.48, -0.30, -0.04 }, .foot_l = .{ 0.30, 0.10, -0.16 }, .fx = .{ 1.2, 0, 0 } } },
@@ -50,7 +46,6 @@ pub const w: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.18, .keys = &.
     .{ .t = 0.48, .e = .io, .p = stance },
 } };
 
-/// E 拽斧 (hit 0.24): horizontal axe reach forward then violent backward hook yank.
 pub const e: Clip = .{ .hit = 0.24, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ 0.06, -0.10, 0 }, .chest = .{ -0.14, 0, -0.32 }, .hand_r = .{ 0.50, 0.02, 0.16 }, .weapon = .{ -1.55, 0.20, 0.40 }, .hand_l = .{ 0.40, 0.0, -0.16 } } },
@@ -59,7 +54,6 @@ pub const e: Clip = .{ .hit = 0.24, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.60, .e = .io, .p = stance },
 } };
 
-/// R 断坯 (hit 0.35): dramatic high-leaping executioner guillotine chop.
 pub const r: Clip = .{ .hit = 0.35, .blend_in = 0.04, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.08, .e = .out, .p = .{ .hip = .{ -0.04, -0.20, 0 }, .spine = .{ -0.18, 0, 0 }, .weapon = .{ 1.75, 0.15, -0.20 } } },
@@ -79,7 +73,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 2.20, .e = .io, .p = stance },
 } };
 
-/// Looping recall: executioner axe planted upright on ground, slow heavy chest heave.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.10, 0 },
     .spine = .{ -0.04, 0, 0 },

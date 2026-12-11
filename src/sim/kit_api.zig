@@ -1,4 +1,3 @@
-//! Comptime VTable interface for hero kits so `kits.zig` dispatches via a uniform table.
 const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
@@ -10,7 +9,6 @@ const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
 
-/// Per-attack overrides returned by `modifyBasicAttack`.
 pub const BasicAttackMod = struct {
     bonus: f32 = 0,
     extra_phys: f32 = 0,
@@ -25,7 +23,6 @@ pub const BasicAttackMod = struct {
     extra_visual_shots: u8 = 0,
 };
 
-/// Context passed into kit `special` handlers when an ability finishes windup.
 pub const CastCtx = struct {
     g: *Game,
     e: Entity,
@@ -37,30 +34,25 @@ pub const CastCtx = struct {
     stats: data.Stats,
 };
 
-/// Context passed into kit `aiCombo` handlers: one ready ability slot against the bot's current target.
 pub const AiCtx = struct {
     g: *Game,
     e: Entity,
     h: *comp.Hero,
     st: *data.Stats,
-    /// Bot position.
     p: Vec2,
     slot: u8,
     a: *const data.Ability,
-    /// Target position and velocity (units per second).
     tp: Vec2,
     vel: Vec2,
     dist: f32,
     ehp: *const comp.Health,
 
-    /// Orders the bot to cast `slot` at `at`; returns true so combos can `return ctx.cast(at)`.
     pub fn cast(ctx: AiCtx, at: Vec2) bool {
         ctx.g.command(ctx.e, .{ .cast = .{ .slot = ctx.slot, .at = at } });
         return true;
     }
 };
 
-/// Uniform dispatch table built at comptime from a kit module's exported declarations.
 pub const VTable = struct {
     tick: ?*const fn (g: *Game, e: Entity, h: *comp.Hero) void = null,
     stats: ?*const fn (h: *const comp.Hero, s: *data.Stats) void = null,
@@ -210,7 +202,6 @@ fn bindSpecial(comptime Mod: type) ?*const fn (CastCtx) void {
     @compileError(@typeName(Mod) ++ ".special unsupported arity");
 }
 
-/// Builds a `VTable` for `Mod` at comptime, binding any implemented hooks and leaving others `null`.
 pub fn build(comptime Mod: type) VTable {
     return .{
         .tick = optFn(Mod, "tick", fn (*Game, Entity, *comp.Hero) void),

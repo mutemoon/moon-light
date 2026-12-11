@@ -1,4 +1,3 @@
-//! Teemo (The Swift Scout) — clean-room kit implementation from `docs/wiki/teemo.md`.
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -251,7 +250,6 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, _: u8) void {
 }
 
 pub fn onHurt(_: *Game, _: Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.DamageType) void {
-    // Damage interrupts stealth buildup if not yet stealthed.
     if (h.kit.dyn.u[0] == 0) h.kit.dyn.f[0] = 0;
 }
 
@@ -405,7 +403,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     syncRCharges(h);
     const d = c.dyn(h);
 
-    // Pending R mushroom throw flight & multi-hop bounces.
     const team = c.teamOf(g, e);
     for (0..2) |ti| {
         if (d.u[2 + ti] == 0) continue;
@@ -448,7 +445,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Emit detonation VFX when a tracked fusing trap clears in `fields.tick`, and track newly fusing traps.
     for (0..2) |k| {
         if (d.u[4 + k] != 0 and !hasTrapAt(g, e, d.pt[2 + k])) {
             d.u[4 + k] = 0;
@@ -472,13 +468,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const cur_traps = countTraps(g, e);
     if (cur_traps < d.u[6]) d.u[6] = cur_traps;
 
-    // Element of Surprise AS buff decay.
     if (d.f[1] > 0) {
         d.f[1] = @max(0.0, d.f[1] - c.dt);
         if (d.f[1] <= 0) d.f[2] = 0;
     }
 
-    // Move Quick active duration.
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
 
     const u = g.w.get(e, .unit) orelse return;
@@ -489,7 +483,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const casting = h.cast.slot < 4;
 
     if (d.u[0] != 0) {
-        // Active stealth: breaks if external action cleared u.stealth, revealed, or moved out of brush.
         if (u.stealth == .none or u.reveal > 0 or casting or (moved and !in_brush)) {
             breakStealth(g, e, h, true);
         }
@@ -542,7 +535,6 @@ test "teemo passive stealth enters after 1.5s still and grants attack speed on b
     try std.testing.expectEqual(c.comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
     try std.testing.expect(!g.seen(p, 1));
 
-    // Moving outside brush breaks stealth and grants 80% bonus AS at level 18.
     const cur = c.posOf(g, p);
     g.command(p, .{ .move = .{ .x = cur.x + 200, .y = cur.y + 200 } });
     c.runSim(g, 0.15);
@@ -568,7 +560,6 @@ test "teemo q blinds target and prevents basic attack damage" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 150.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.blind));
 
-    // Blinded foe's basic attacks deal no damage.
     const my_hp_before = g.w.get(p, .health).?.hp;
     g.command(foe, .{ .attack = p });
     c.runSim(g, 1.0);
@@ -592,7 +583,6 @@ test "teemo w grants move speed and slow immunity while e stacks poison" {
     try std.testing.expect(ms_active > ms_passive * 1.15);
     try std.testing.expect(!c.effect.applyCc(g, foe, p, .slow, 2.0, 0.50));
 
-    // Two basic attacks stack E poison burn on foe and route through E VFX slot.
     try std.testing.expectEqual(@as(u8, 2), modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe).vfx_slot);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.8);
@@ -636,7 +626,6 @@ test "teemo r launches arcing projectile, bounces off existing trap, telegraphs 
     };
     try std.testing.expect(saw_telegraph);
 
-    // Throw second trap onto first_spot -> bounces +550 to expected_bounce, arms, enters 0.22s fuse, and detonates.
     g.command(p, .{ .cast = .{ .slot = 3, .at = first_spot } });
     c.runSim(g, 1.9);
     var saw_fuse = false;

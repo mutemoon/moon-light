@@ -1,4 +1,3 @@
-//! Maokai (茂凯) — The Twisted Treant, tank with AoE heal passive, knockback Q, untargetable root W, lobbed chasing E saplings, and 5-wave advancing R root.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -254,7 +253,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Bramble Smash: close knockback + frontal shockwave wave
             const dir = c.dirTo(p, ctx.cursor);
             const rect_hits = c.effect.queryRect(g, e, team, p, dir.angle(), ctx.spell.def.range, q_half_width, .{});
             const close_hits = c.effect.queryCircle(g, e, team, p, q_close_radius, .{});
@@ -308,7 +306,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W - Twisted Advance: dash untargetably to target enemy (or escape toward cursor) and root
             const dir = c.dirTo(p, ctx.cursor);
             const dist = @min(ctx.spell.def.range, ctx.cursor.dist(p));
             const clamped_cursor = p.add(dir.mul(dist));
@@ -332,7 +329,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     return;
                 }
             }
-            // Escape / free dash
             if (c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = ctx.spell.def.range,
@@ -345,7 +341,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E - Sapling Toss: parabolic throw -> landing telegraph -> patrolling chasing sapling
             const dir = c.dirTo(p, ctx.cursor);
             const dist = @min(ctx.spell.def.range, ctx.cursor.dist(p));
             const drop_p = g.nav.snap(p.add(dir.mul(dist)));
@@ -390,7 +385,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Nature's Grasp: 5 accelerating bramble root waves behind Maokai
             const dir = c.dirTo(p, ctx.cursor);
             const perp = c.Vec2.init(-dir.y, dir.x);
             h.kit.dyn.u[4] +%= 1;
@@ -444,7 +438,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 });
                 if (g.w.get(aura_e, .proj)) |ap| ap.return_dmg = cast_id;
             }
-            // Tag primary waves with the cast_id too
             var pq = g.w.query(&.{ .proj });
             while (pq.next()) |pr| {
                 const proj = pr.get(.proj);
@@ -468,7 +461,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
     const d = c.dyn(h);
 
-    // Windup telegraphs (Q / E / R) emitted once at cast start.
     if (h.cast.slot == 0 or h.cast.slot == 2 or h.cast.slot == 3) {
         if (d.f[8] <= 0) {
             d.f[8] = 1;
@@ -524,7 +516,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         d.f[8] = 0;
     }
 
-    // W - Twisted Advance homing / landing
     if (h.kit.dyn.u[1] == 1) {
         const at = g.w.get(e, .attack);
         const m = g.w.get(e, .mover);
@@ -559,7 +550,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E - Sapling landing from lob flight
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.tag != e_pending_tag) continue;
         if (f.left <= c.dt * 1.5) {
@@ -571,7 +561,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E - Sapling patrol & chase AI
     var sq = g.w.query(&.{ .summon, .unit, .pos, .order });
     while (sq.next()) |sr| {
         const s = sr.get(.summon);
@@ -599,7 +588,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R - Nature's Grasp: 5 accelerating bramble waves, each stopping on first enemy hero hit
     var kill_lanes: [r_lanes]bool = @splat(false);
     var kill_cast_id: [r_lanes]f32 = @splat(0);
     var pq = g.w.query(&.{ .proj, .pos });
@@ -761,7 +749,6 @@ test "maokai Q knockback and W untargetable root" {
     fhp.hp = fhp.max;
     const start_dist = c.posOf(g, hero).dist(c.posOf(g, foe));
 
-    // Q emits telegraph_rect + telegraph_ring during 0.35s windup, then knocks foe away and deals damage
     g.command(hero, .{ .cast = .{ .slot = 0, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.15);
     var saw_q_rect = false;
@@ -777,7 +764,6 @@ test "maokai Q knockback and W untargetable root" {
     try std.testing.expect(fhp.hp < fhp.max);
     try std.testing.expect(c.posOf(g, hero).dist(c.posOf(g, foe)) > start_dist + 100.0);
 
-    // W dashes untargetably to foe and roots
     g.teleport(foe, .{ .x = 6850, .y = 7000 });
     g.tick();
     fhp.hp = fhp.max;
@@ -805,7 +791,6 @@ test "maokai E sapling lobs, chases and slows and R 5-wave brambles advance and 
     const fhp = g.w.get(foe, .health).?;
     fhp.hp = fhp.max;
 
-    // E throws sapling in parabolic arc with telegraph_ring, lands at 6900, chases foe at 7100 and explodes
     g.command(hero, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.35);
     var saw_e_ring = false;
@@ -818,7 +803,6 @@ test "maokai E sapling lobs, chases and slows and R 5-wave brambles advance and 
     try std.testing.expect(fhp.hp < fhp.max);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R emits telegraph_rect during windup, spawns 5 advancing waves; center lane stops and roots foe while outer lanes continue
     g.teleport(hero, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 7100, .y = 7020 });
     g.tick();

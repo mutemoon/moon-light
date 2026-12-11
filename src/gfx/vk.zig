@@ -1,4 +1,3 @@
-//! Shared Vulkan memory, buffer, image and graphics pipeline helpers used by the main renderer and standalone tools.
 const std = @import("std");
 const c = @import("c");
 
@@ -27,7 +26,6 @@ pub fn hasDeviceExt(phys: c.VkPhysicalDevice, name: []const u8) bool {
     return false;
 }
 
-/// Vulkan 1.3 instance with `exts` plus portability enumeration when offered (MoltenVK is hidden without it).
 pub fn createInstance(app_name: [*c]const u8, exts: []const [*c]const u8) !c.VkInstance {
     var ext: [16][*c]const u8 = undefined;
     @memcpy(ext[0..exts.len], exts);
@@ -44,7 +42,6 @@ pub fn createInstance(app_name: [*c]const u8, exts: []const [*c]const u8) !c.VkI
     return inst;
 }
 
-/// Appends VK_KHR_portability_subset when the device exposes it (the spec requires enabling it). Returns the new count.
 pub fn addPortabilitySubset(phys: c.VkPhysicalDevice, ext: [][*c]const u8, n: u32) u32 {
     if (!hasDeviceExt(phys, "VK_KHR_portability_subset")) return n;
     ext[n] = "VK_KHR_portability_subset";

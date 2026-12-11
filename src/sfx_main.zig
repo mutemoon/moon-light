@@ -1,4 +1,3 @@
-//! `zig build sfx`: a bot match as its first hero hears it -> zig-out/sfx/match.wav, plus how often each cue played.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const cues = @import("audio/cues.zig");

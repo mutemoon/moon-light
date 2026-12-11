@@ -1,4 +1,3 @@
-//! Clean-room kit implementation for Sylas (the Unshackled).
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -35,7 +34,6 @@ const r_steal_range: f32 = 950.0;
 const r_steal_dur: f32 = 90.0;
 const r_tether_speed: f32 = 2600.0;
 
-// DynState slot indices for Sylas kit.
 const u_q_detonate: usize = 0;
 const u_r_stolen: usize = 1;
 const u_w_pending: usize = 2;
@@ -236,13 +234,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     d.stacks.tick(c.dt);
 
-    // Expire E2 recast window -> start full E cooldown.
     if (d.recast.tick(c.dt)) |full_cd| {
         h.cd[2] = full_cd;
         h.cd_max[2] = full_cd;
     }
 
-    // Emit twin converging Q telegraph lines once during cast windup.
     if (h.cast.slot == 0 and h.cast.t > 0 and !h.cast.is_override) {
         if (d.u[u_q_telegraph] == 0) {
             d.u[u_q_telegraph] = 1;
@@ -283,7 +279,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[u_q_telegraph] = 0;
     }
 
-    // Resolve delayed Q intersection detonation.
     if (d.u[u_q_detonate] != 0) {
         d.f[f_q_det_t] -= c.dt;
         if (d.f[f_q_det_t] <= 0) {
@@ -292,7 +287,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Resolve W Kingslayer strike & heal upon dash arrival.
     if (d.u[u_w_pending] != 0) {
         d.f[f_w_wait] -= c.dt;
         const pos = c.posOf(g, e);
@@ -310,7 +304,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (arrived) resolveWKingslayer(g, e, d);
     }
 
-    // Fire E2 chain projectile after brief throw windup.
     if (d.u[u_e2_windup] != 0) {
         d.f[f_e2_t] -= c.dt;
         if (d.f[f_e2_t] <= 0) {
@@ -319,12 +312,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Clear stale E2 projectile handle once it has despawned.
     if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) {
         d.ent[0] = .none;
     }
 
-    // Clear visual E2 pull tether and emit impact burst when Sylas arrives at target.
     if (d.u[u_e2_pull] != 0) {
         const m = g.w.get(e, .mover);
         if (m == null or m.?.dash_t <= 0) {
@@ -342,7 +333,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Trigger R1 Hijack target impact & return siphon beam when visual tether reaches target.
     if (d.u[u_r_siphon] != 0) {
         d.f[f_r_siphon_t] -= c.dt;
         if (d.ent[2].isNone() or g.w.get(d.ent[2], .proj) == null or d.f[f_r_siphon_t] <= 0) {
@@ -373,7 +363,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Once stolen R is consumed or expires, apply Hijack cooldown.
     if (d.u[u_r_stolen] != 0 and !h.spell.overrides[3].active) {
         d.u[u_r_stolen] = 0;
         const cd = @max(h.cd[3], d.f[f_r_cd]);
@@ -566,7 +555,6 @@ fn castQ(g: *Game, e: Entity, h: *comp.Hero, team: u8, pos: Vec2, cursor: Vec2, 
     const reach_len = @min(pos.dist(cursor), a.range);
     const target_pt = pos.add(dir.mul(reach_len));
 
-    // Dual angled lash lines converging at `target_pt`, deduplicated per enemy.
     const left_start = pos.add(perp.mul(q_lash_offset));
     const right_start = pos.sub(perp.mul(q_lash_offset));
     const l_delta = target_pt.sub(left_start);
@@ -748,7 +736,6 @@ test "sylas kit" {
     g.teleport(foe, p0.add(.{ .x = 220, .y = 0 }));
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
-    // P: Ability cast adds up to 3 stacks, granting AS and AoE cleave basic attack.
     onAbilityCast(g, p, h, 0);
     onAbilityCast(g, p, h, 1);
     onAbilityCast(g, p, h, 2);
@@ -765,7 +752,6 @@ test "sylas kit" {
     onBasicAttack(g, p, foe);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).stacks.count);
 
-    // Q: Windup telegraphs + dual lash + delayed detonation ring & AoE.
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     g.tick();
     var saw_q_rect = false;
@@ -786,7 +772,6 @@ test "sylas kit" {
     c.runSim(g, 0.70);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
 
-    // W: Lunge & heal when below max HP.
     const hp = g.w.get(p, .health).?;
     hp.hp = hp.max * 0.35;
     const hp_before_w = hp.hp;
@@ -803,7 +788,6 @@ test "sylas kit" {
     c.runSim(g, 0.15);
     try std.testing.expect(hp.hp > hp_before_w);
 
-    // E1 -> E2 recast windup -> chain pull + stun.
     special(.{
         .g = g,
         .e = p,
@@ -821,7 +805,6 @@ test "sylas kit" {
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // R: Hijack installs stolen R override + launches tether, and intercept returns false when override active.
     try std.testing.expect(canCast(g, p, h, 3, c.posOf(g, foe)));
     special(.{
         .g = g,

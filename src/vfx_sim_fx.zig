@@ -1,4 +1,3 @@
-//! Shared simulation `comp.Fx` marker and telegraph renderer (live game view & look-vfx stage).
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -421,7 +420,6 @@ pub fn draw(g: *game.Game, b: Builder, alpha: f32, flat_ground: bool) void {
                     }
                     if (sign > 0 and len > 2) cw_end = pts[len - 1];
                     if (len < 2) continue;
-                    // Mitered outward normals at each joint along the boundary polyline.
                     var mnorms: [48]Vec2 = undefined;
                     for (0..len) |vi| {
                         const d_seg = if (vi == 0) pts[1].sub(pts[0]) else if (vi + 1 == len) pts[vi].sub(pts[vi - 1]) else pts[vi + 1].sub(pts[vi - 1]);

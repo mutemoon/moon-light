@@ -1,4 +1,3 @@
-//! CoreText glyphs (macOS), with the system's font fallback.
 const std = @import("std");
 const Metrics = @import("text.zig").Metrics;
 
@@ -41,7 +40,6 @@ pub const Faces = struct {
         return font;
     }
 
-    /// The font that has this character (caller releases) and its glyph ids.
     fn find(f: *Faces, cp: u21, px: u16) struct { CFTypeRef, [2]u16 } {
         var utf16: [2]u16 = undefined;
         var n: c_long = 1;
@@ -73,11 +71,10 @@ pub const Faces = struct {
         return .{ .advance = @floatCast(adv[0].w), .left = @floatCast(l), .top = @floatCast(bot + @as(f64, @floatFromInt(h))), .w = w, .h = h };
     }
 
-    /// Coverage, one byte a pixel, top row first.
     pub fn draw(f: *Faces, cp: u21, px: u16, m: Metrics, out: []u8) bool {
         const font, const ids = f.find(cp, px);
         defer CFRelease(font);
-        const ctx = CGBitmapContextCreate(out.ptr, m.w, m.h, 8, m.w, null, 7); // alpha only
+        const ctx = CGBitmapContextCreate(out.ptr, m.w, m.h, 8, m.w, null, 7);
         if (ctx == null) return false;
         const origin = [_]CGPoint{.{ .x = -m.left, .y = @as(f64, @floatFromInt(m.h)) - m.top }};
         CTFontDrawGlyphs(font, &ids, &origin, 1, ctx);

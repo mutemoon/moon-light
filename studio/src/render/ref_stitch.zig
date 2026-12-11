@@ -1,8 +1,3 @@
-//! Zero-Dependency Reference Image Loader & Side-by-Side Diff Stitcher (`render/ref_stitch.zig`)
-//! + Ultra-Fast Uncompressed Store-Block PNG Writer (~10x faster than zlib deflate for rapid agent iteration!).
-//!
-//! Uses dynamic `LoadLibraryA("gdiplus.dll")` on Windows so ANY `.jpg`/`.png`/`.bmp` in `studio/refs/`
-//! decodes cleanly without adding any build-time library links or external dependencies!
 const std = @import("std");
 const builtin = @import("builtin");
 
@@ -10,7 +5,6 @@ extern "kernel32" fn LoadLibraryW([*:0]const u16) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GetProcAddress(*anyopaque, [*:0]const u8) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn FreeLibrary(*anyopaque) callconv(.winapi) i32;
 
-/// Cross-platform dynamic library handle (uses native `LoadLibraryW` on Windows where Zig 0.17 `std.DynLib` is unimplemented).
 pub const SharedLib = struct {
     handle: if (builtin.os.tag == .windows) *anyopaque else std.DynLib,
 
@@ -54,13 +48,10 @@ pub const RgbImage = struct {
     }
 };
 
-/// Writes a valid RGB8 PNG using uncompressed RFC 1950/1951 stored deflate blocks (0 compression CPU overhead:
-/// ~12-18ms for 1800x1200 instead of ~160-240ms with zlib compression!). Ideal for rapid `--fast-img` agent loops.
 pub fn writeFastPng(gpa: std.mem.Allocator, io: std.Io, path: []const u8, rgb: []const u8, w: u32, h: u32) !void {
     const row_bytes: usize = @as(usize, w) * 3 + 1;
     const raw_len: usize = row_bytes * @as(usize, h);
 
-    // Build filtered scanlines (filter byte 0 per row) + Adler-32 checksum in one pass
     const raw = try gpa.alloc(u8, raw_len);
     defer gpa.free(raw);
     var s1: u32 = 1;
@@ -79,7 +70,6 @@ pub fn writeFastPng(gpa: std.mem.Allocator, io: std.Io, path: []const u8, rgb: [
     }
     const adler: u32 = (s2 << 16) | s1;
 
-    // Wrap raw scanlines in valid zlib header (0x78 0x01) + 65535-byte stored DEFLATE blocks + Adler-32
     const max_blk: usize = 65535;
     const n_blks: usize = (raw_len + max_blk - 1) / max_blk;
     const idat_len: usize = 2 + raw_len + n_blks * 5 + 4;
@@ -135,9 +125,6 @@ fn writeChunk(o: *std.Io.Writer, tag: *const [4]u8, data: []const u8) !void {
     try o.writeInt(u32, crc.final(), .big);
 }
 
-// =============================================================================
-// Zero-Dependency Windows GDI+ JPEG/PNG Decoder (loaded dynamically via LoadLibraryA!)
-// =============================================================================
 const GdiplusStartupInput = extern struct {
     GdiplusVersion: u32 = 1,
     DebugEventCallback: ?*anyopaque = null,
@@ -172,7 +159,6 @@ const GetDimFn = *const fn (?*anyopaque, *u32) callconv(.winapi) i32;
 const LockBitsFn = *const fn (?*anyopaque, *const GpRect, u32, i32, *BitmapData) callconv(.winapi) i32;
 const UnlockBitsFn = *const fn (?*anyopaque, *BitmapData) callconv(.winapi) i32;
 
-/// Loads ANY `.jpg`, `.png`, or `.bmp` reference image into RGB8 memory on Windows (returns null if unavailable).
 pub fn loadImageRgb(gpa: std.mem.Allocator, path_utf8: []const u8) ?RgbImage {
     if (builtin.os.tag != .windows) return null;
     var lib = SharedLib.open(gpa, "gdiplus.dll") catch return null;
@@ -216,7 +202,6 @@ pub fn loadImageRgb(gpa: std.mem.Allocator, path_utf8: []const u8) ?RgbImage {
         const src_row: [*]const u8 = if (row_off >= 0) base + @as(usize, @intCast(row_off)) else base - @as(usize, @intCast(-row_off));
         const dst_row = out[y * @as(usize, iw) * 3 ..][0 .. @as(usize, iw) * 3];
         for (0..iw) |x| {
-            // GDI+ 24bppRGB stores BGR in memory
             dst_row[x * 3 + 0] = src_row[x * 3 + 2];
             dst_row[x * 3 + 1] = src_row[x * 3 + 1];
             dst_row[x * 3 + 2] = src_row[x * 3 + 0];
@@ -225,8 +210,6 @@ pub fn loadImageRgb(gpa: std.mem.Allocator, path_utf8: []const u8) ?RgbImage {
     return .{ .gpa = gpa, .rgb = out, .w = iw, .h = ih };
 }
 
-/// Stitches a reference image cleanly onto the LEFT of a rendered diagnostic sheet (`[REF | RENDER]`),
-/// bilinearly scaling the reference to match `render_h` (clamped to <= 0.75 * render_w width).
 pub fn stitchSideBySide(
     gpa: std.mem.Allocator,
     ref_img: *const RgbImage,
@@ -248,7 +231,6 @@ pub fn stitchSideBySide(
     const out_h: u32 = render_h;
 
     const out = try gpa.alloc(u8, @as(usize, out_w) * out_h * 3);
-    // Dark matte background for letterboxed ref margin
     var i: usize = 0;
     while (i < out.len) : (i += 3) {
         out[i + 0] = 22;
@@ -256,7 +238,6 @@ pub fn stitchSideBySide(
         out[i + 2] = 30;
     }
 
-    // Bilinear resize ref image into left slot
     const sx_scale = @as(f32, @floatFromInt(ref_img.w)) / @as(f32, @floatFromInt(@max(ref_dw, 1)));
     const sy_scale = @as(f32, @floatFromInt(ref_img.h)) / @as(f32, @floatFromInt(@max(ref_dh, 1)));
     for (0..ref_dh) |dy| {
@@ -282,7 +263,6 @@ pub fn stitchSideBySide(
         }
     }
 
-    // Crisp amber divider bar + blit render sheet on the right
     for (0..out_h) |y| {
         const div_off = (y * out_w + ref_dw) * 3;
         for (0..div_w) |d| {

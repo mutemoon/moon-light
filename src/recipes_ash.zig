@@ -1,4 +1,3 @@
-//! 隙: ghost trunks, blade sweeps, the wall vault. Every beat is telegraph -> hit -> settle; spec in docs/heroes.md#ash.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -37,7 +36,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;
     const cp = wm(c.p);
     switch (c.a.style) {
-        .whet => { // the edge wakes: one long glint along the blade side, ash shaken off
+        .whet => {
             const side = Vec2.fromAngle(c.dir - pi / 2.0).mul(0.35);
             v.halo(at(cp, 1.0), 0.75, k3(hue, 1.2), 0.18);
             v.sprite(at(cp.add(side), 1.1), tx(T, .whet_glint, .{ .erode = 0.5 }), 0.4, 1.1, 0.2, k3(hue, 1.3), 1, 0.6);
@@ -54,7 +53,7 @@ pub fn area(v: *Vfx, e: anytype) void {
     const p = wm(e.p);
     const r = mm(e.radius);
     switch (e.a.style) {
-        .whirl => { // one turn of the blade that never closes: the gap stays behind him
+        .whirl => {
             v.mark(.{ .p = p, .r = r * 1.02, .ry = 0, .dur = 0.45, .col = style.ink, .a = 0.42, .kind = .swirl, .rot = e.dir, .add = 0 });
             v.arc(p, r * 0.98, e.dir, pi * 0.86, 0.26, moon, 1.0, 0.7);
             v.stamp(p, r * 1.0, r * 1.0, e.dir, tx(T, .whirl, .{}), 0.45, m3(hue, moon, 0.3), 0.95, 0.35);
@@ -72,9 +71,7 @@ pub fn area(v: *Vfx, e: anytype) void {
     }
 }
 
-/// A snag that is only moonlight: dissolving, faintly lit from within. `life` 0..1 fades it in.
 fn trunk(v: *Vfx, b: Builder, p: Vec2, life: f32, dt: f32, seed: f32) void {
-    // The great fallen trunk, stood back up on its torn roots; each one a little different in height and lean.
     const s = 0.40 + 0.05 * @sin(seed * 7.1);
     const yaw = seed * 2.3;
     b.draw(.trunk, &.{Mat4.trs(at(p, 2.5 * s - 0.1), yaw, pi / 2.0 + 0.06 * @sin(seed * 3.7), .init(s, s * 1.15, s * 1.15))}, .{ .team = moon, .hue = hue, .glow = 1.0 * life, .fade = 1 - 0.78 * life });
@@ -85,7 +82,6 @@ fn trunk(v: *Vfx, b: Builder, p: Vec2, life: f32, dt: f32, seed: f32) void {
     b.light(at(p, 1.6), k3(m3(moon, hue, 0.35), 0.9 * life), 3.2);
 }
 
-/// Ash leaving a trunk from the roots up.
 fn crumble(v: *Vfx, p: Vec2) void {
     for (0..5) |i| {
         const h = 0.2 + @as(f32, @floatFromInt(i)) * 0.45;
@@ -100,18 +96,18 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     const p = wm(k.p);
     const to = wm(k.to);
     switch (k.tag) {
-        .plant => { // a trunk steps out of the mist where the cursor was
+        .plant => {
             v.mist(to, 0.6, 6, 1.5);
             v.stamp(to, 1.6, 1.6, v.rnd() * 6, tx(T, .grove, .{}), 1.4, m3(moon, hue, 0.7), 0.6, 0.08);
             v.motes(at(to, 0.1), 14, 0.5, moon, 3.0);
             v.flash(at(to, 1.4), 1.1, moon, 0.18);
         },
-        .perch => { // crouch: light gathers into the soles
+        .perch => {
             const d = to.sub(p).norm();
             v.halo(at(p, 0.9), 0.9, k3(hue, 1.2), tune.grove_perch[@min(k.seg, 2)]);
             v.emit(.{ .kind = .spark, .n = 10 + 8 * @as(usize, k.seg), .p = at(p.sub(d.mul(0.5)), 0.9), .jitter = 0.5, .dir = dir3(d.angle() + pi), .speed = .{ -3, -5 }, .spread = 0.3, .drag = 0.5, .life = .{ 0.18, 0.26 }, .s0 = 0.04, .col = k3(hue, 2), .stretch = 0.05 });
         },
-        .slash => { // the blade-light lags behind him along the whole leg; each leg heavier than the last
+        .slash => {
             const d = to.sub(p);
             const l = d.len();
             if (l < 0.05) return;
@@ -136,7 +132,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.bump(to, 0.35);
             } else v.bump(to, 0.10);
         },
-        .vault => { // gone from here, already crouched on the wall
+        .vault => {
             v.flash(at(p, 1.0), 0.8, moon, 0.12);
             v.mist(p, 0.4, 5, 1.2);
             const d = to.sub(p);
@@ -145,7 +141,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.emit(.{ .kind = .smoke, .n = 3, .p = at(to, 0.6), .jitter = 0.3, .up = 0.3, .drag = 2.5, .life = .{ 0.5, 0.8 }, .s0 = 0.35, .s1 = 0.9, .col = k3(style.ash, 0.9), .alpha = 0.4, .add = 0, .spin = 1, .tex = tx(T, .vault_dust, .{ .flow = 0.1 }) });
             v.emit(.{ .kind = .spark, .n = 12, .p = at(to, 0.5), .jitter = 0.3, .dir = .init(0, -1, 0), .speed = .{ 0.5, 2 }, .spread = 0.6, .grav = 6, .drag = 1, .life = .{ 0.3, 0.6 }, .s0 = 0.04, .col = k3(style.ash, 1.3) });
         },
-        .launch => { // the wall cracks where his feet were
+        .launch => {
             const d = to.sub(p);
             v.fissure(p, d.angle() + pi, 1.2, 0.35, 1.4, hue);
             v.sprite(at(p, 0.9), tx(T, .vault_burst, .{ .erode = 0.5 }), 0.5, 1.5, 0.2, k3(hue, 1.2), 1, 0.3);
@@ -158,7 +154,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     }
 }
 
-/// Per frame: drawn trunks and their legs, blade ribbon, passive ash motes, the vault telegraph, flight wakes, the whet glint.
 pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
     const k = &h.kit.ash;
     const tc = state.color(@intCast(team));
@@ -166,7 +161,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
     const o_opt = st.out;
     const whet_on = if (g.w.get(e, .buffs)) |bf| bf.has(.whet) else false;
 
-    // 3D blade ribbon on every cut and flight.
     if (st.clip) |c| {
         const is_q = c == &clips.q;
         const is_w = c == &clips.w;
@@ -195,7 +189,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 18)], 0.24, 0.20, m3(moon, hue, 0.5), 1.1);
     }
 
-    // Passive 落灰: blade ash-motes and faint edge glint scaling with stacks.
     const stack_f = @min(1.0, @as(f32, @floatFromInt(k.stacks)) / 100.0);
     if (stack_f > 0.05) if (o_opt) |o| {
         const edge_p = o.grip.mul(1 - v.rnd()).add(o.head.mul(v.rnd()));
@@ -210,7 +203,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
             for (first..k.n) |i| {
                 const q = wm(k.pts[i]);
                 if (i > 0 or k.phase == .run) trunk(v, b, q, if (k.phase == .draw) std.math.clamp((tune.grove_draw - k.t) * 6, 0, 1) else 1, dt, @floatFromInt(i + 1));
-                if (i + 1 < k.n) { // the leg itself: exact ground strip in team colour + 3D moonlight tension thread
+                if (i + 1 < k.n) {
                     const q1 = wm(k.pts[i + 1]);
                     const d = q1.sub(q);
                     const live_leg = k.phase == .run and i == k.seg;
@@ -228,7 +221,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
             b.light(at(p, 1), k3(hue, 1.2 * f), 4);
         },
     }
-    if (dash) |d| { // a streak, not a body: moonlit wake, a few hue slivers
+    if (dash) |d| {
         const back = Vec2.fromAngle(d + pi);
         b.decalX(p.add(back.mul(1.4)), 2.0, 0.55, hue, 0.85, .trail, d, 0, 0.6, 1, 0, 1);
         v.emit(.{ .kind = .glow, .n = v.rate(70, dt), .p = at(p, 1.0), .jitter = 0.25, .dir = dir3(d + pi), .speed = .{ 1, 3 }, .spread = 0.2, .drag = 3, .life = .{ 0.18, 0.35 }, .s0 = 0.09, .s1 = 0.02, .col = k3(moon, 1.3) });

@@ -1,4 +1,3 @@
-//! Summoned entities (pets, turrets, clones, soldiers): lifecycle, leash/target AI, and death explosions.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -19,7 +18,6 @@ const pet_snap_mult: f32 = 1.5;
 
 pub const Kind = enum(u8) { pet, turret, clone, soldier };
 
-/// Per-summon ownership, lifetime, leash, and death-detonation state.
 pub const Comp = struct {
     pub const max_count = 128;
     owner: Entity = .none,
@@ -39,7 +37,6 @@ pub const Comp = struct {
     mimic_target: Entity = .none,
 };
 
-/// Parameters passed to `spawn` for creating any summon variant.
 pub const SpawnOpts = struct {
     owner: Entity,
     team: u8,
@@ -69,7 +66,6 @@ pub const SpawnOpts = struct {
     mimic_target: Entity = .none,
 };
 
-/// Spawns a summon unit configured by `o`, snapping placement unless `.soldier`.
 pub fn spawn(g: *Game, o: SpawnOpts) Entity {
     const p = if (o.kind == .soldier) o.p else g.nav.snap(o.p);
     const face = if (g.w.get(o.owner, .pos)) |op|
@@ -98,7 +94,6 @@ pub fn spawn(g: *Game, o: SpawnOpts) Entity {
     });
 }
 
-/// Triggers the summon's AoE death detonation once, attributing damage to its owner when present.
 pub fn explode(g: *Game, e: Entity) void {
     const s = g.w.get(e, .summon) orelse return;
     if (s.explode_dmg <= 0 or s.explode_radius <= 0) return;
@@ -106,7 +101,7 @@ pub fn explode(g: *Game, e: Entity) void {
     const pos = g.w.get(e, .pos) orelse return;
 
     const dmg = s.explode_dmg;
-    s.explode_dmg = 0; // guard against double-detonation on death + cleanup
+    s.explode_dmg = 0;
     const src = if (!s.owner.isNone()) s.owner else e;
     const targets = effect.queryCircle(g, e, u.team, pos.p, s.explode_radius, .{});
     for (targets.slice()) |dst| {
@@ -114,7 +109,6 @@ pub fn explode(g: *Game, e: Entity) void {
     }
 }
 
-/// Advances summon lifetimes, handles death/owner-loss cleanup, and updates pet/clone/turret orders.
 pub fn system(g: *Game) void {
     var q = g.w.query(&.{ .summon, .unit, .pos, .order, .health });
     while (q.next()) |r| {
@@ -180,7 +174,6 @@ fn matches(s: *const Comp, u: *const comp.Unit, owner: Entity, tag: u8) bool {
     return u.alive and s.owner.eql(owner) and s.tag == tag;
 }
 
-/// Counts living summons owned by `owner` with matching `tag`.
 pub fn countOwned(g: *Game, owner: Entity, tag: u8) u8 {
     var n: u8 = 0;
     var q = g.w.query(&.{ .summon, .unit });
@@ -190,14 +183,12 @@ pub fn countOwned(g: *Game, owner: Entity, tag: u8) u8 {
     return n;
 }
 
-/// Returns the first living summon owned by `owner` with matching `tag`, or `null`.
 pub fn findOwned(g: *Game, owner: Entity, tag: u8) ?Entity {
     var q = g.w.query(&.{ .summon, .unit });
     while (q.next()) |r| if (matches(r.get(.summon), r.get(.unit), owner, tag)) return r.e;
     return null;
 }
 
-/// Trims living `(owner, tag)` summons down to at most `max_keep` by killing the lowest-TTL entries.
 pub fn killOldest(g: *Game, owner: Entity, tag: u8, max_keep: u8) void {
     while (countOwned(g, owner, tag) > max_keep) {
         var best: Entity = .none;
@@ -218,7 +209,6 @@ pub fn killOldest(g: *Game, owner: Entity, tag: u8, max_keep: u8) void {
     }
 }
 
-/// Returns true if `e` is a summon marked untargetable.
 pub fn isUntargetable(g: *const Game, e: Entity) bool {
     const s = g.w.get(e, .summon) orelse return false;
     return s.untargetable;

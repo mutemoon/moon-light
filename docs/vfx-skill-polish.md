@@ -1,12 +1,12 @@
 # 技能特效对齐与规模化打磨规范
 
-按参考视频（`docs/wiki/<hero>/<S>.webm`）四拍闭环对齐模拟判定与 `.zon` 表现。**全程使用原生视频理解（`read_file` 直读视频），禁止用 `ffmpeg` 抽静态帧或拼图接触表（`tile=`）理解或复核视频。**
+按参考视频（`docs/heros/<hero>/<S>.webm`）四拍闭环对齐模拟判定与 `.zon` 表现。**全程使用原生视频理解（`read_file` 直读视频），禁止用 `ffmpeg` 抽静态帧或拼图接触表（`tile=`）理解或复核视频。**
 
 ## 1. 四步打磨闭环（双段原生视频法）
 
 | 步骤 | 动作 | 命令 / 产物 |
 | --- | --- | --- |
-| **1. 原速 + 慢放直读参考视频** | ① 用 `read_file` **直接看** `docs/wiki/<hero>/<S>.webm`（1x 原速画面 + 原生音频 + 逐秒时间戳），定位起手/预警/爆发窗口 `[ss, to]`；<br>② 将 `[ss, to]`（1.5–2.5s）转成 6–8× 慢放 MP4，再用 `read_file` **直读慢放视频** 看清 0.2–0.4s 瞬发爆发与衰减细节 | `ffmpeg -y -loglevel error -ss <ss> -to <to> -i docs/wiki/<hero>/<S>.webm -an -vf "setpts=8*PTS" -c:v libx264 -pix_fmt yuv420p -crf 20 ref_<S>_slow.mp4` |
+| **1. 原速 + 慢放直读参考视频** | ① 用 `read_file` **直接看** `docs/heros/<hero>/<S>.webm`（1x 原速画面 + 原生音频 + 逐秒时间戳），定位起手/预警/爆发窗口 `[ss, to]`；<br>② 将 `[ss, to]`（1.5–2.5s）转成 6–8× 慢放 MP4，再用 `read_file` **直读慢放视频** 看清 0.2–0.4s 瞬发爆发与衰减细节 | `ffmpeg -y -loglevel error -ss <ss> -to <to> -i docs/heros/<hero>/<S>.webm -an -vf "setpts=8*PTS" -c:v libx264 -pix_fmt yuv420p -crf 20 ref_<S>_slow.mp4` |
 | **2. 对齐模拟层** | 修改 `src/sim/heroes/<hero>.zig`：补齐前摇/锁定延迟，使用 `g.fx(.telegraph_rect/.telegraph_ring/.telegraph_cone)` 画预警，在真实命中帧 `g.emit(.area ...)`，删去与 `.beam_fx` 重复的旧平贴 `g.fx(.beam)`，更新单测 | `src/sim/heroes/<hero>.zig` |
 | **3. 编写 `.zon` 配方** | 修改 `assets/vfx/<hero>.zon`：严守色板槽位（`.a`/`.b`/`.c`/`.d`）；`windup = 0` 蓄力技留空 `.release = .{}`；激光类用 `.beam_fx`；`.on_hit` 只做受击体表爆闪，不叠多余地面圆环 | `assets/vfx/<hero>.zon` |
 | **4. 导出与慢放视频对照** | 导出常规 `60fps` MP4 及同窗口 `6–8×` 慢放 MP4（`--slow=8 --ss=... --to=...`），用 `read_file` **原生直读** 我方常规与慢放 MP4，逐拍对照参考视频时间点、颜色、尺度与命中 | `zig build look-vfx -- <hero>:<S> mp4 --slow=8 --ss=<ss> --to=<to> --out=our_<S>_slow.mp4` |
@@ -63,7 +63,7 @@ zig build look-vfx -- <hero>:<A|Q|W|E|R|hit> mp4 \
 
 ## 5. 批量并行子 Agent 契约
 
-1. **严格文件隔离**：每个英雄 Agent 只允许读写自己的 `src/sim/heroes/<hero>.zig`、`assets/vfx/<hero>.zon`、参考视频 `docs/wiki/<hero>/*.webm` 与自身 `scratch/polish/<hero>/`。**严禁改动任何共享源码与 `docs/symbols.md`**。
+1. **严格文件隔离**：每个英雄 Agent 只允许读写自己的 `src/sim/heroes/<hero>.zig`、`assets/vfx/<hero>.zon`、参考视频 `docs/heros/<hero>/*.webm` 与自身 `scratch/polish/<hero>/`。**严禁改动任何共享源码与 `docs/symbols.md`**。
 2. **严禁并发构建**：并行 `Agent` 阶段**禁止执行 `zig build`**（避免 `.zig-cache` 锁冲突）；由编排脚本在同步阶段统一串行执行 `zig build symbols && zig build check-ui && zig build test -Doptimize=fast` 与批量 `zig build look-vfx`。
 3. **两阶段原生视频闭环**：Phase 1（并行直读原速 + 慢放 `.webm` 并改写 `.zig`/`.zon`）→ Phase 2（编排脚本集中编译、单测、导出常规 `60fps` MP4 与关键窗 `8×` 慢放 MP4）→ Phase 3（并行原生直读常规与慢放 MP4 对照参考视频微调）→ Phase 4（编排脚本复测与重导）。
 4. **结构化交付**：Phase 1 每个 Agent 须返回 JSON：`hero`、`skills`（每项含 `skill`、`args`、`fire_ss`、`fire_to`、`changes`）、`framework_gaps`、`notes`；Phase 3 返回 `needs_rerender`、`rerender_skills`、`framework_gaps`、`issues_fixed`、`verdict`。

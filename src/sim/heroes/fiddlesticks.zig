@@ -1,4 +1,3 @@
-//! Fiddlesticks — The Ancient Fear (clean-room implementation from docs/wiki/fiddlesticks.md).
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -38,28 +37,12 @@ const r_channel_dur: f32 = 1.5;
 const r_tick_interval: f32 = 0.25;
 const r_total_ticks: u8 = 20;
 
-// Buff value tags for internal `.stats` marker buffs (stats remain all-zero).
 const tag_w_tether: f32 = 701.0;
 const tag_w_tick: f32 = 702.0;
 const tag_r_tick: f32 = 703.0;
 const tag_ambush_grace: f32 = 704.0;
 const tag_combat_recent: f32 = 705.0;
 const tag_sweeper: u8 = 71;
-
-// dyn.u slots (0..7):
-// u[0]: stand-still tick counter
-// u[1]: effigy disguise active (0/1)
-// u[2]: last observed ward_charges
-// u[3]: ooc unseen tick counter
-// u[4]: ambush fear armed (0/1)
-// u[5]: W ticks remaining (0..8)
-// u[6]: R storm ticks remaining (0..20)
-// u[7]: R channel active (0/1)
-// dyn.ent[0]: Q homing crow projectile
-// dyn.ent[1]: Q projectile target
-// dyn.f[0]: Q fear duration
-// dyn.f[1]: Q target already feared flag (0/1)
-// dyn.f[2]: E windup telegraph pending flag (0/1)
 
 pub const def: data.HeroDef = .{
     .name = "费德提克",
@@ -459,7 +442,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Terrify — homing crow projectile -> damage, fear, 90% slow
             const ri = c.rankIdx(ctx.spell.rank, 5);
             var target = c.nearestEnemy(g, e, ctx.cursor, 240);
             if (target.isNone() or c.posOf(g, target).dist(pos) > q_range + 80) {
@@ -493,7 +475,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[1] = if (already_feared) 1.0 else 0.0;
         },
         1 => {
-            // W: Bountiful Harvest
             const ri = c.rankIdx(ctx.spell.rank, 5);
             h.cd[1] = w_cds[ri] * 100.0 / (100.0 + ctx.stats.haste);
             h.cd_max[1] = h.cd[1];
@@ -516,7 +497,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             addMarker(b, e, tag_w_tick, w_tick_interval);
         },
         2 => {
-            // E: Reap
             const ri = c.rankIdx(ctx.spell.rank, 5);
             const delta = ctx.cursor.sub(pos);
             const clen = @min(delta.len(), e_range);
@@ -533,7 +513,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = center, .dir = dir_v.angle(), .radius = e_radius, .a = ctx.spell.def, .src = e } });
         },
         3 => {
-            // R: Crowstorm — 1.5s channel then blink + storm
             h.kit.dyn.u[7] = 1;
             c.startChannel(h, 3, r_channel_dur, ctx.cursor, .none, false);
             if (h.kit.dyn.u[4] != 0) addMarker(b, e, tag_ambush_grace, r_channel_dur + 0.10);
@@ -564,13 +543,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const m = g.w.get(e, .mover) orelse return;
     const at = g.w.get(e, .attack) orelse return;
 
-    // Clear stale Q projectile tracking if blocked or target vanished
     if (!h.kit.dyn.ent[0].isNone() and g.w.get(h.kit.dyn.ent[0], .proj) == null) {
         h.kit.dyn.ent[0] = .none;
         h.kit.dyn.ent[1] = .none;
     }
 
-    // Spawn E windup ground crescent telegraph at cursor center
     if (h.kit.dyn.f[2] != 0) {
         h.kit.dyn.f[2] = 0;
         if (h.cast.slot == 2 and h.cast.t > 0) {
@@ -591,14 +568,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Ward / Effigy placement detection -> level 6+ summons Sweeper Drone (900 radius, 6s).
     if (h.ward_charges < h.kit.dyn.u[2] and h.level >= 6) {
         _ = g.fields.spawnGroundZone(e, u.team, c.posOf(g, e), effigy_sweeper_radius, effigy_sweeper_dur, 0, 0, .magic);
         if (findSweeperSlot(g, e)) |idx| g.fields.list[idx].tag = tag_sweeper;
     }
     h.kit.dyn.u[2] = h.ward_charges;
 
-    // Sweeper Drone reveal tick
     for (g.fields.list) |f| {
         if (f.kind == .ground_zone and f.tag == tag_sweeper and f.owner.eql(e) and f.left > 0) {
             var q = g.w.query(&.{ .unit, .pos });
@@ -611,7 +586,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Scarecrow Effigy disguise (stand still 2.0s while out of combat / not storming)
     const acting = m.moving or m.dash_t > 0 or h.cast.slot < 4 or at.windup > 0 or h.kit.dyn.channel.active or h.kit.dyn.u[6] > 0 or findMarker(b, e, tag_combat_recent) != null or c.effect.blocksCast(b);
     const stand_target: u8 = @intCast(@min(250, @as(u32, @intFromFloat(@round(effigy_stand_sec / dt)))));
     if (acting) {
@@ -628,7 +602,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Ambush Fear readiness: OOC >= 2s & unseen by enemy team, OR disguised as Effigy.
     const enemy_team: u8 = 1 - u.team;
     const ooc = (g.time - hp.last_hit >= 2.0) and (findMarker(b, e, tag_combat_recent) == null);
     const unseen = !g.seen(e, enemy_team);
@@ -643,7 +616,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[4] = 0;
     }
 
-    // W channel interruption & ticks
     if (h.kit.dyn.u[5] > 0) {
         if (!h.kit.dyn.channel.active or h.kit.dyn.channel.slot != 1 or c.effect.blocksCast(b)) {
             h.kit.dyn.channel = .{};
@@ -653,13 +625,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R channel interruption
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3 and c.effect.blocksCast(b)) {
         h.kit.dyn.channel = .{};
         h.kit.dyn.u[7] = 0;
     }
 
-    // R Crowstorm ticks
     if (h.kit.dyn.u[6] > 0 and findMarker(b, e, tag_r_tick) == null) {
         tickCrowstorm(g, e, h);
     }
@@ -712,17 +682,14 @@ test "fiddlesticks: effigy disguise, Q double damage on feared, E silence center
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     const h = g.w.get(p, .hero).?;
 
-    // Teleport foe close and settle tick
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Stand still for >2.0s to disguise as Effigy
     c.runSim(g, 2.2);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[1]);
     try std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(p, .unit).?.stealth);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[4]);
 
-    // Cast E at foe center -> spawns telegraph_crescent during 0.4s windup, then deals damage, slows, silences, and passive fears!
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.1);
@@ -738,14 +705,12 @@ test "fiddlesticks: effigy disguise, Q double damage on feared, E silence center
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.silence));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.fear));
 
-    // Cast Q on already-feared foe -> spawns homing crow projectile and deals doubled % current HP magic damage on hit!
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.6);
     const foe_hp_after_q = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp_after_q < foe_hp_after_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Hurt Fiddlesticks slightly, then channel full W (2.0s) and verify tether field + heal + 60% CD refund
     g.w.get(p, .health).?.hp -= 400;
     const p_hp_before_w = g.w.get(p, .health).?.hp;
     h.mp = g.w.get(p, .stats).?.mp;
@@ -761,7 +726,6 @@ test "fiddlesticks: effigy disguise, Q double damage on feared, E silence center
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_after_q);
     try std.testing.expect(h.cd[1] < 4.0);
 
-    // Cast R (1.5s channel -> blink + 5.0s storm ground_zone field)
     h.mp = g.w.get(p, .stats).?.mp;
     const foe_hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });

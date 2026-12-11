@@ -1,4 +1,3 @@
-//! Run bot matches without graphics: `zig build sim -- [seeds] [max_minutes] [blue_mid_hero]`
 const std = @import("std");
 const game = @import("sim/game.zig");
 const data = game.data;
@@ -16,7 +15,7 @@ pub fn main(init: std.process.Init) !void {
         const t0 = std.Io.Clock.awake.now(init.io);
         var ticks: u64 = 0;
         var peak: u32 = 0;
-        var wild: [2]u32 = .{ 0, 0 }; // monsters each team killed
+        var wild: [2]u32 = .{ 0, 0 };
         while (g.winner == null and g.time < minutes * 60) : (ticks += 1) {
             g.tick();
             peak = @max(peak, g.w.count);

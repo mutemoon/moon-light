@@ -1,4 +1,3 @@
-//! 缺 (Shard): 聚芒三层充能、Q 折舞三段突斩与穿墙、W 震鸣眩晕、E 釉步无阻穿插、R 续刃/斩月。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -25,6 +24,8 @@ pub const State = struct {
     q_win: f32 = 0,
     q_full_cd: f32 = 0,
     q_target: Entity = .none,
+    q3_start: Vec2 = .{},
+    q3_active: bool = false,
     ult_t: f32 = 0,
     ult_rank: u8 = 1,
     r2_used: bool = false,
@@ -45,8 +46,21 @@ pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return h.kind == .riven and slot <= 3;
 }
 
-pub fn onAbilityCast(_: *Game, _: Entity, h: *comp.Hero, _: u8) void {
+pub fn castWindup(h: *const comp.Hero, slot: u8) ?f32 {
+    if (h.kind == .riven and slot == 0 and h.kit.riven.q_stage == 2) return tune.q3_windup;
+    return null;
+}
+
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    if (h.kind == .riven and slot == 0) return h.kit.riven.q_stage;
+    return 0;
+}
+
+pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     addStack(h);
+    if (slot == 0 and h.kit.riven.q_stage == 2) {
+        startQ3Leap(g, e, h, &data.hero(.riven).abilities[0], h.cast.at);
+    }
 }
 
 pub fn addStack(h: *comp.Hero) void {
@@ -78,6 +92,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     _ = g;
     _ = e;
     const k = &h.kit.riven;
+    if (k.q3_active and h.cast.slot != 0) k.q3_active = false;
     if (k.passive_t > 0) {
         k.passive_t -= dt;
         if (k.passive_t <= 0) {
@@ -132,7 +147,6 @@ fn castE(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) bool {
     const dir = cursor.sub(pos.p).norm();
     var dist = @min(cursor.sub(pos.p).len(), a.range);
     if (dist < 100) dist = a.range;
-    // E cannot cross walls: clamp at first unwalkable step.
     var l: f32 = 25;
     var walk_l: f32 = 0;
     while (l <= dist) : (l += 25) {
@@ -185,14 +199,11 @@ fn pickQTarget(g: *Game, self: Entity, team: u8, cursor: Vec2) Entity {
     return best;
 }
 
-fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+fn computeQTrajectory(g: *Game, e: Entity, stage: u8, a: *const Ability, cursor: Vec2) struct { start: Vec2, end: Vec2, dir: Vec2 } {
     const h = g.w.get(e, .hero).?;
     const k = &h.kit.riven;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const st = g.w.get(e, .stats).?.*;
-    const m = g.w.get(e, .mover).?;
-    const stage = k.q_stage;
 
     var tgt = k.q_target;
     k.q_target = .none;
@@ -236,7 +247,6 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
                 if (g.nav.walkable(final_p)) end = final_p;
             }
         } else {
-            // Q3 leaps forward and can cross thin walls if landing is walkable.
             var l: f32 = max_dist;
             while (l > 0) : (l -= 25) {
                 const p = start.add(dir.mul(l));
@@ -247,8 +257,55 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
             }
         }
     }
-    if (end.dist(start) > 4.0) movement.dashTo(m, start, end, 1450, 255);
-    g.w.get(e, .attack).?.cd = 0; // Reset AA timer on every Q cast.
+    return .{ .start = start, .end = end, .dir = dir };
+}
+
+fn startQ3Leap(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, cursor: Vec2) void {
+    const k = &h.kit.riven;
+    const m = g.w.get(e, .mover).?;
+    const traj = computeQTrajectory(g, e, 2, a, cursor);
+    k.q3_start = traj.start;
+    k.q3_active = true;
+    const leap_dur: f32 = 0.30;
+    movement.dashTo(m, traj.start, traj.end, 1.0, 255);
+    m.dash_t = leap_dur;
+    m.dash_dur = leap_dur;
+    m.dash_vel = traj.end.sub(traj.start).mul(1.0 / leap_dur);
+    m.dash_arc_h = tune.q3_arc_h;
+}
+
+fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.riven;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const m = g.w.get(e, .mover).?;
+    const stage = k.q_stage;
+
+    var start: Vec2 = undefined;
+    var end: Vec2 = undefined;
+    if (stage >= 2 and k.q3_active) {
+        k.q3_active = false;
+        if (m.dash_t > 0 and m.dash_arc_h > 0) {
+            if (m.dash_t <= dt * 1.5) {
+                pos.p = kits.clampPos(g, e, g.nav.snap(pos.p.add(m.dash_vel.mul(m.dash_t))));
+            }
+            m.dash_t = 0;
+            m.dash_dur = 0;
+            m.dash_arc_h = 0;
+            m.dash_hide_body = false;
+            m.dash_surf_y = 0;
+        }
+        start = k.q3_start;
+        end = pos.p;
+    } else {
+        const traj = computeQTrajectory(g, e, stage, a, cursor);
+        start = traj.start;
+        end = traj.end;
+        if (end.dist(start) > 4.0) movement.dashTo(m, start, end, 1450, 255);
+    }
+    g.w.get(e, .attack).?.cd = 0;
 
     const rk: f32 = @floatFromInt(h.rank[0] -| 1);
     const ratio = a.ad + 0.05 * rk;
@@ -264,7 +321,7 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
         g.hit(.{ .src = e, .dst = r.e, .amount = q_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .riven_q });
         if (stage == 2) {
             kits.displace(g, r.e, end, tune.q_knockback);
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .stun, .time = a.cc_dur });
+            _ = effect.applyCc(g, e, r.e, .knockup, a.cc_dur, 0);
         }
     }
     g.emit(.{ .kit = .{ .src = e, .tag = .riven_q, .p = start, .to = end, .seg = stage } });
@@ -327,7 +384,6 @@ fn castR(ctx: kit_api.CastCtx) void {
         g.emit(.{ .kit = .{ .src = e, .tag = .riven_r, .p = pos.p, .seg = 0 } });
         return;
     }
-    // R2: Wind Slash cone execute.
     k.r2_used = true;
     k.ult_t = 0;
     if (!ctx.spell.is_override) {

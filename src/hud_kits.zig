@@ -1,4 +1,3 @@
-//! Hero passive, signature-resource, status pills, and training charge helpers for all 160 heroes.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const ui = @import("ui.zig");
@@ -31,6 +30,37 @@ pub fn resourceLabel(r: data.ResourceKind) []const u8 {
         .ammo => "弹药",
         .none => "无消耗",
     };
+}
+
+pub fn resourceBarColor(kind: data.HeroKind) ui.Color {
+    return switch (kind) {
+        .mordekaiser => ui.rgba(style.moon, 1),
+        else => resourceColor(data.hero(kind).resource),
+    };
+}
+
+pub fn resourceBarFrac(h: *const game.comp.Hero, hp: *const game.comp.Health, st: ?*const data.Stats) f32 {
+    return switch (h.kind) {
+        .mordekaiser => std.math.clamp(h.kit.mordekaiser.pool / @max(hp.max * data.mordekaiser.pool_max_pct, 1), 0, 1),
+        else => h.mp / @max(1, if (st) |s| s.mp else 1),
+    };
+}
+
+pub fn drawResourceBarLabel(u: *Ui, mb: Rect, h: *const game.comp.Hero, hp: *const game.comp.Health, st: *const data.Stats, white: ui.Color) void {
+    switch (h.kind) {
+        .mordekaiser => {
+            const cap = @max(hp.max * data.mordekaiser.pool_max_pct, 1);
+            u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0} 不坏之身", .{ h.kit.mordekaiser.pool, cap });
+        },
+        else => {
+            const r = data.hero(h.kind).resource;
+            if (st.mp > 0) {
+                u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0} {s}", .{ h.mp, st.mp, resourceLabel(r) });
+            } else {
+                u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{s}", .{resourceLabel(r)});
+            }
+        },
+    }
 }
 
 pub fn passiveFrac(h: *const game.comp.Hero, max_hp: f32) f32 {
@@ -80,7 +110,7 @@ pub fn passiveBadge(u: *Ui, h: *const game.comp.Hero, pr: Rect, white: ui.Color)
 
 pub fn passiveTip(u: *Ui, h: *const game.comp.Hero, max_hp: f32, col: ui.Color, x: f32, y: f32) void {
     switch (@intFromEnum(h.kind)) {
-        0 => u.print(x, y, 13, .left, col, "当前裂痕 {d:.0} / {d:.0}", .{ h.kit.cracks, max_hp * 0.4 }),
+        0 => u.print(x, y, 13, .left, col, "当前岳势 {d:.0} / {d:.0}", .{ h.kit.cracks, max_hp * 0.4 }),
         1 => u.print(x, y, 13, .left, col, "当前层数 {d} / {d}（+{d:.1} 穿甲）", .{ h.kit.ash.stacks, data.ash.stack_cap, game.kits.ash.lethality(&h.kit.ash) }),
         2 => if (h.kit.aatrox.passive_cd <= 0) u.label(x, y, 13, .left, col, "赐死剑气就绪") else u.print(x, y, 13, .left, col, "赐死剑气冷却 {d:.1} 秒", .{h.kit.aatrox.passive_cd}),
         3 => u.print(x, y, 13, .left, col, "符文之刃 {d} / {d}", .{ h.kit.riven.passive_stacks, data.riven.stack_cap }),
@@ -134,7 +164,7 @@ pub fn stripFrac(h: anytype, max_hp: f32) f32 {
 
 pub fn trainChargeLabel(kind: data.HeroKind) []const u8 {
     return switch (kind) {
-        .warden => "裂痕拉满",
+        .warden => "岳势拉满",
         .ash => "落灰拉满",
         .aatrox => "赐死剑气就绪",
         .riven => "符文之刃拉满",
@@ -164,6 +194,7 @@ pub fn trainCharge(h: *game.comp.Hero, max_hp: f32, max_mp: f32) void {
         8 => {
             h.kit.mordekaiser.aura_t = data.mordekaiser.stack_dur;
             h.kit.mordekaiser.pool = max_hp * data.mordekaiser.pool_max_pct;
+            h.kit.mordekaiser.pool_hold_t = data.mordekaiser.pool_decay_delay;
         },
         9 => h.kit.volibear.passive_icd = 0,
         10 => h.kit.sett.grit = max_hp * data.sett.grit_cap_pct,
@@ -207,7 +238,6 @@ fn buffName(kind: game.comp.BuffKind) ?struct { txt: []const u8, bad: bool } {
     };
 }
 
-/// Renders compact status pills above the bottom ability bar (morph, form, stolen R, stealth, CC, buffs).
 pub fn drawStatusBar(u: *Ui, g: *Game, e: game.Entity, base_x: f32, base_y: f32) void {
     const hero = g.w.get(e, .hero) orelse return;
     const unit = g.w.get(e, .unit) orelse return;

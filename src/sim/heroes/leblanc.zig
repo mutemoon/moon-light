@@ -1,4 +1,3 @@
-//! Clean-room implementation of LeBlanc (the Deceiver) for moon-light-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -142,29 +141,6 @@ pub const def: data.HeroDef = .{
         },
     },
 };
-
-// DynState mapping:
-// dyn.u[0]: last basic ability cast (1 = Q, 2 = W, 3 = E)
-// dyn.u[1]: W/RW pending landing type (0 = none, 1 = W, 2 = RW)
-// dyn.u[2]: active E tether field index + 1 (0 = none)
-// dyn.u[3]: active RE tether field index + 1 (0 = none)
-// dyn.u[4]: active Sigil mark variant (0 = Q, 1 = RQ)
-// dyn.f[0]: Mirror Image passive cooldown
-// dyn.f[1]: Mirror Image invisibility remaining time
-// dyn.f[2]: stored Q mark detonation damage
-// dyn.f[3]: stored RQ mark detonation damage
-// dyn.f[4]: active Sigil mark remaining time
-// dyn.f[5]: active Sigil mark detonation damage
-// dyn.f[6]: pending W/RW landing AoE damage
-// dyn.f[7]: last observed E tether remaining time
-// dyn.f[8]: last observed RE tether remaining time
-// dyn.f[9]: W2 return pad remaining time
-// dyn.f[10]: RW2 return pad remaining time
-// dyn.ent[0]: active Sigil mark target
-// dyn.ent[1]: active E tether target
-// dyn.ent[2]: active RE tether target
-// dyn.pt[0]: W2 return pad position
-// dyn.pt[1]: RW2 return pad position
 
 fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
     const bf = g.w.get(dst, .buffs) orelse return;
@@ -578,7 +554,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // W/RW landing hit or tether completion damage detonates Sigil mark.
     detonateSigil(g, src, dst, h);
 }
 
@@ -706,7 +681,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     g.tick();
 
     const hp0 = g.w.get(enemy, .health).?.hp;
-    // Cast Q -> wait for orb to hit and apply mark.
     g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
     c.runSim(g, 0.7);
     const hp_after_q = g.w.get(enemy, .health).?.hp;
@@ -714,7 +688,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[4] > 0);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stats));
 
-    // Cast W -> dashes, hits enemy on landing and detonates Q mark, leaves return pad at start_pos.
     g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
     c.runSim(g, 0.5);
     const hp_after_qw = g.w.get(enemy, .health).?.hp;
@@ -723,7 +696,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     try c.std.testing.expect(!g.w.get(enemy, .buffs).?.has(.stats));
     try c.std.testing.expect(c.posOf(g, p).dist(start_pos) > 100.0);
 
-    // Cast W2 -> blinks back to start_pos and clears the return pad field.
     g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
     g.tick();
     try c.std.testing.expect(c.posOf(g, p).dist(start_pos) < 30.0);
@@ -750,14 +722,12 @@ test "leblanc E tethers and roots after 1.5s without pulling, R mimics last abil
     try c.std.testing.expect(hp_after_e1 < hp0);
     try c.std.testing.expectEqual(@as(u8, 3), g.w.get(p, .hero).?.kit.dyn.u[0]);
 
-    // Wait for tether completion -> bonus damage + root (must not pull target).
     c.runSim(g, 1.5);
     const hp_after_e2 = g.w.get(enemy, .health).?.hp;
     try c.std.testing.expect(hp_after_e2 < hp_after_e1);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.root));
     try c.std.testing.expect(c.posOf(g, enemy).dist(enemy_pos) < 5.0);
 
-    // Cast R (Mimic RE since last cast was E).
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(g.w.get(enemy, .health).?.hp < hp_after_e2);
@@ -798,7 +768,6 @@ test "leblanc R mimics Q with windup and W with RW2 blink back" {
     g.teleport(enemy, enemy_pos);
     g.tick();
 
-    // Cast Q, then immediately cast R (RQ) -> 0.25s windup + orb impact applies RQ mark.
     g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
     c.runSim(g, 0.7);
     const hp_after_q = g.w.get(enemy, .health).?.hp;
@@ -808,7 +777,6 @@ test "leblanc R mimics Q with windup and W with RW2 blink back" {
     try c.std.testing.expect(hp_after_rq < hp_after_q);
     try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[4]);
 
-    // Reset R cooldown, cast W, then R (RW) and RW2 blink back.
     const hp_hero = g.w.get(p, .hero).?;
     hp_hero.cd[3] = 0;
     hp_hero.cd[1] = 0;

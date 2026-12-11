@@ -1,4 +1,3 @@
-//! Miss Fortune (厄运小姐), The Bounty Hunter: target-switching marksman with Double Up ricochet and Bullet Time.
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -130,35 +129,6 @@ const r_range: f32 = 1450;
 const r_half_angle: f32 = 0.30;
 const r_proj_speed: f32 = 2600;
 
-// DynState layout:
-// ent[0]: Love Tap last attacked target
-// ent[1]: Q primary homing projectile
-// ent[2]: Q primary target entity
-// ent[3]: Q bounce target entity
-// pt[0]: Q cast origin pos
-// pt[1]: Q primary target last known pos
-// pt[2]: E Make It Rain zone center
-// pt[3]: R Bullet Time fixed forward dir
-// f[0]: Q base damage
-// f[1]: Q crit multiplier (1.75 + crit_dmg)
-// f[2]: E Make It Rain sky-travel delay remaining
-// f[3]: W passive flat MS bonus
-// f[4]: W active AS burst remaining dur
-// f[5]: E Make It Rain remaining dur
-// f[6]: E slow fraction
-// f[7]: R wave accumulator
-// f[8]: R stored wave damage
-// f[9]: R wave interval
-// f[10]: E rain VFX sub-tick accumulator
-// f[11]: E damage tick accumulator
-// u[0]: E stored rank
-// u[1]: Q primary hit confirmed flag
-// u[2]: R remaining waves
-// u[3]: Q bounce crit flag
-// u[4]: R wave muzzle parity
-// u[5]: E windup telegraph emitted flag
-// u[6]: R windup telegraph emitted flag
-
 fn findQTarget(g: *Game, e: Entity, cursor: ?Vec2) Entity {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
@@ -288,7 +258,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (h.kit.dyn.u[5] == 0) {
                 g.fx(target_p, .{ .kind = .telegraph_ring, .dur = e_delay, .radius = e_radius, .team = u.team, .color = a.color });
             }
-            // Launch first wave of falling bullets immediately so sky-fall matches e_delay.
             g.emit(.{ .area = .{ .p = target_p, .dir = 0, .radius = e_radius, .a = a, .src = e } });
         },
         3 => {
@@ -341,7 +310,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         h.kit.dyn.u[3] = 0;
     }
 
-    // Love Tap triggers on basic attacks and Double Up shots hitting a new target.
     if (!flags.proc and (flags.basic or is_q_primary or is_q_bounce) and !dst.eql(h.kit.dyn.ent[0])) {
         h.kit.dyn.ent[0] = dst;
         const st = g.w.get(src, .stats).?.*;
@@ -446,7 +414,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const pos = c.posOf(g, e);
 
-    // Emit E ring telegraph & R cone telegraph during windup.
     if (h.cast.slot == 2) {
         if (h.kit.dyn.u[5] == 0) {
             h.kit.dyn.u[5] = 1;
@@ -482,7 +449,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[6] = 0;
     }
 
-    // W Strut active + passive MS progression.
     if (h.kit.dyn.f[4] > 0) h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
     if (h.rank[1] > 0) {
         const base_ms = 25.0 + 5.0 * @as(f32, @floatFromInt(h.rank[1]));
@@ -499,7 +465,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.f[3] = 0;
     }
 
-    // Q Double Up bounce resolution once primary projectile finishes.
     if (!h.kit.dyn.ent[1].isNone()) {
         if (g.w.get(h.kit.dyn.ent[2], .pos)) |tp| h.kit.dyn.pt[1] = tp.p;
         if (g.w.get(h.kit.dyn.ent[1], .proj) == null) {
@@ -544,7 +509,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Make It Rain sky-travel delay -> zone activation + periodic rain bursts.
     if (h.kit.dyn.f[2] > 0) {
         h.kit.dyn.f[2] = @max(0.0, h.kit.dyn.f[2] - c.dt);
         h.kit.dyn.f[10] += c.dt;
@@ -562,7 +526,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Make It Rain damage & slow ticks + continuous hail VFX (stops e_delay early so last drops land cleanly at end).
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] = @max(0.0, h.kit.dyn.f[5] - c.dt);
         if (h.kit.dyn.f[5] > e_delay) {
@@ -588,7 +551,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Bullet Time stationary channel.
     const ch = &h.kit.dyn.channel;
     if (ch.active and ch.slot == 3) {
         g.w.get(e, .order).?.* = .{};
@@ -631,7 +593,6 @@ test "missfortune P love tap bonus damage on target switch and W cd shave" {
     const minion = g.spawnMinion(.melee, 1, 1, p0.add(.{ .x = 300, .y = 120 }), false);
     g.tick();
 
-    // Put W on CD
     g.command(p, .{ .cast = .{ .slot = 1, .at = p0 } });
     g.tick();
     const w_cd0 = g.w.get(p, .hero).?.cd[1];
@@ -643,13 +604,11 @@ test "missfortune P love tap bonus damage on target switch and W cd shave" {
     try std.testing.expect(first_hit > 0);
     try std.testing.expect(g.w.get(p, .hero).?.cd[1] < w_cd0 - 1.5);
 
-    // Repeat hit on same target deals less than Love Tap hit
     const hp1 = g.w.get(foe, .health).?.hp;
     c.runSim(g, 0.65);
     const repeat_hit = hp1 - g.w.get(foe, .health).?.hp;
     try std.testing.expect(first_hit > repeat_hit);
 
-    // Switching to minion triggers Love Tap again
     const mhp0 = g.w.get(minion, .health).?.hp;
     g.command(p, .{ .attack = minion });
     c.runSim(g, 0.6);
@@ -680,7 +639,6 @@ test "missfortune Q double up bounces and crits when primary dies, E slows, R ch
     if (g.w.get(minion, .unit)) |mu| try std.testing.expect(!mu.alive);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // E Make It Rain emits telegraph_ring during windup/delay, then slows & damages
     const hp_before_e = g.w.get(foe, .health).?.hp;
     const ms_before_e = g.w.get(foe, .stats).?.ms;
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
@@ -695,7 +653,6 @@ test "missfortune Q double up bounces and crits when primary dies, E slows, R ch
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
     try std.testing.expect(g.w.get(foe, .stats).?.ms < ms_before_e);
 
-    // R Bullet Time emits telegraph_cone during windup, then channels cone waves
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.10);

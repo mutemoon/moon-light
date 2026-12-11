@@ -1,4 +1,3 @@
-//! Jinx (金克丝) — The Loose Cannon: Get Excited! takedown haste, Q Pow-Pow/Fishbones toggle, W Zap, E Flame Chompers, R global rocket.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -257,7 +256,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Emit W telegraph laser line during windup.
     if (h.cast.slot == 1) {
         if (d.u[3] == 0) {
             d.u[3] = 1;
@@ -282,7 +280,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.ent[0] = .none;
     }
 
-    // Emit E detonation area when a tracked chomper trap triggers or expires.
     for (0..3) |k| {
         if (d.u[4 + k] == 0) continue;
         const tp = d.pt[1 + k];
@@ -334,7 +331,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     if (d.u[0] == 1 and h.rank[0] > 0) {
         if (h.mp >= fishbones_mana_cost) {
             h.mp -= fishbones_mana_cost;
-            // Only the first rocket attack retains Pow-Pow stacks after switching.
             d.stacks = .{};
             d.u[2] = 1;
             const st = g.w.get(e, .stats).?;
@@ -351,7 +347,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     _ = dealt;
     const d = c.dyn(h);
 
-    // W Zap! rank-scaled slow upgrade and target reveal on bolt impact.
     if (!flags.basic and flags.ability and !flags.proc and !d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .pos)) |wp| {
             if (Vec2.segDist(c.posOf(g, dst), wp.prev, wp.p) <= w_half_width + tu.radius + 10.0) {
@@ -538,7 +533,6 @@ test "jinx Q toggle range, Pow-Pow AS stacks, and Fishbones splash" {
         g.teleport(p, spot);
         g.teleport(foe, spot.add(.{ .x = 300, .y = 0 }));
 
-        // Pow-Pow stacks AS on basic attack launch.
         const h = g.w.get(p, .hero).?;
         const as0 = g.w.get(p, .stats).?.as_pct;
         c.combat.launch(g, p, foe);
@@ -546,7 +540,6 @@ test "jinx Q toggle range, Pow-Pow AS stacks, and Fishbones splash" {
         try c.std.testing.expectEqual(@as(u8, 1), h.kit.dyn.stacks.count);
         try c.std.testing.expect(g.w.get(p, .stats).?.as_pct > as0);
 
-        // Toggle to Fishbones increases extraRange and drains 20 mana per shot.
         g.command(p, .{ .cast = .{ .slot = 0, .at = spot } });
         g.tick();
         try c.std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[0]);
@@ -596,7 +589,6 @@ test "jinx W slow reveal, E chompers root, R global execute, and P get excited" 
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
         try c.std.testing.expect(g.w.get(foe, .unit).?.reveal >= 1.5);
 
-        // E traps arm in 0.7s, show telegraph_ring, root for 1.5s, and emit area on snap.
         g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
         c.runSim(g, 1.0);
@@ -607,7 +599,6 @@ test "jinx W slow reveal, E chompers root, R global execute, and P get excited" 
         }
         try c.std.testing.expect(saw_e_area);
 
-        // R global rocket deals missing-HP execute damage and emits area on detonation.
         foe_hp.hp = foe_hp.max * 0.4;
         const hp_pre_r = foe_hp.hp;
         g.events.clearRetainingCapacity();
@@ -620,7 +611,6 @@ test "jinx W slow reveal, E chompers root, R global execute, and P get excited" 
         }
         try c.std.testing.expect(saw_r_area);
 
-        // Passive Get Excited! grants MS and bonus AS on takedown.
         onHeroTakedown(g, p, foe);
         g.tick();
         try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));

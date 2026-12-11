@@ -1,17 +1,3 @@
-//! First-Principles Biomechanical Myology Sculpting Engine (`muscle_sculpt.zig`).
-//!
-//! Replaces low-res elliptical sausages with museum-grade anatomical pure-quad musculature:
-//!   1. Physiological Hypertrophy / Atrophy / Gravity Ptosis Model (`MuscleBioProfile`, Ward 2009 / Holzbaur 2007 / Narici 2010):
-//!      - Asymmetric unilateral outward belly hypertrophy (inner bone-facing wall stays locked; outer wall bulges & squares off!).
-//!      - True sarcopenia / atrophy: free surface flattens/concaves, muscle narrows exposing bone crests & intermuscular grooves,
-//!        MTJ recedes slightly toward mid-belly revealing crisp pale tendons.
-//!      - Tendon cross-sections stay locked to `bone_robustness` (~5% drift across 0.55..1.55 muscle_mass!).
-//!      - Joint-flexion volume conservation `sqrt(L_rest / L_posed)` applies ONLY to muscle bellies, never tendons!
-//!   2. Four First-Principles Sculpting Primitives (100% watertight pure-quads, auto-tagged `AnatPart`, auto-snapped to L1 bone cortex):
-//!      - `addSculptedMuscle`: 16-26 station x 12-16 radial asymmetric fusiform / unipennate / bipennate / multipennate muscles.
-//!      - `addMuscleSheet`: Dual-curve closed-solid fan/sheet muscles (pectoralis w/ 180-deg twist, trapezius, latissimus, obliques, glutes, deltoid, temporalis).
-//!      - `addSegmentedMuscle`: Multi-intersection strap muscle (rectus abdominis w/ 3 oblique tendinous intersections!).
-//!      - `addAponeurosisSheet` & `addRetinaculum`: Pearlescent collagen aponeuroses (thoracolumbar fascia, IT band, linea alba, horseshoe triceps, patellar ligament) & wrist/ankle retinacula.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -35,7 +21,6 @@ pub const LayerSurface = bvh_mod.PartBarrierBvh;
 pub const AttachmentAudit = ba.AttachmentAudit;
 pub const TendonKind = ba.TendonKind;
 
-/// Evaluates a piecewise-linear profile curve `vals` at normalized coordinate `u in [0, 1]`.
 pub fn evalProfileCurve(vals: []const f32, u: f32) f32 {
     if (vals.len == 0) return 0.0;
     if (vals.len == 1) return vals[0];
@@ -45,7 +30,6 @@ pub fn evalProfileCurve(vals: []const f32, u: f32) f32 {
     return lerp(vals[idx], vals[idx + 1], t);
 }
 
-/// Maps `PennationType` to shader fiber flow channel `v_color.g`.
 pub fn pennationShaderVal(p: PennationType) f32 {
     return switch (p) {
         .fusiform => 0.0,
@@ -55,8 +39,6 @@ pub fn pennationShaderVal(p: PennationType) f32 {
     };
 }
 
-/// Deterministic organic color hue diversity (`0.0 = deep wine -> 0.5 = museum crimson -> 1.0 = warm salmon`)
-/// derived from muscle name hash when no explicit `color_tone` is provided, preventing uniform plastic look!
 pub fn defaultMuscleTone(name: []const u8) f32 {
     const h = std.hash.Wyhash.hash(0xA4A701, name);
     const u = @as(f32, @floatFromInt(h & 0xFF)) / 255.0;
@@ -91,45 +73,32 @@ pub inline fn safeNorm(v: Vec3, fallback: Vec3) Vec3 {
     return if (l2 > 1e-12) v.mul(1.0 / @sqrt(l2)) else fallback;
 }
 
-/// Computes exact physiological joint-bend volume conservation factor `sqrt(L_rest / L_posed)`!
-/// Apply ONLY to muscle belly cross-section (handled automatically by `evalBioState`).
 pub fn computeVolRatio(o_bind: Vec3, i_bind: Vec3, o_posed: Vec3, i_posed: Vec3) f32 {
     const l0 = @max(vecLen(i_bind.sub(o_bind)), 0.025);
     const l1 = @max(vecLen(i_posed.sub(o_posed)), 0.025);
     return @sqrt(std.math.clamp(l0 / l1, 0.78, 1.36));
 }
 
-// =============================================================================
-// 1. BIOMECHANICAL HYPERTROPHY / ATROPHY / PTOSIS PROFILE (Ward 2009 / Narici 2010)
-// =============================================================================
-
 pub const MuscleBioProfile = struct {
-    /// Sensitivity of belly cross-section to `sp.muscle_mass` (e.g., pec 1.30, delt/lat/arm 1.25, quad 1.22,
-    /// gastroc 1.15, abs/forearm 0.85, scm 0.45, masseter/temporalis 0.35, aponeurosis 0.04).
     pcsa_gain: f32 = 1.0,
-    /// Tendon sensitivity to `sp.muscle_mass` (locked near 0.05 -> < 8% change across 0.55..1.55!).
     tendon_mass_gain: f32 = 0.05,
-    /// Sexual dimorphism hypertrophy sensitivity on `sp.sex`
     sex_gain: f32 = 0.16,
-    /// Atrophy mid-belly concavity factor (0 = convex tube, 0.3..0.6 = broad sheet hollows when sarcopenic!)
     concave_factor: f32 = 0.0,
-    /// Gravity ptosis susceptibility under aged `sp.skin_laxity > 0.25` (triceps long head, lower glute, lower pec)
     ptosis_gain: f32 = 0.0,
-    /// Stylized anime slight volume sleekening (keeps silhouette delicate without losing anatomical reads)
     anime_soften: f32 = 0.10,
 };
 
 pub const BioState = struct {
-    k: f32, // stature scale `sp.height / 1.629`
-    delta: f32, // effective hypertrophy (+) / atrophy (-) index
-    tendon_scale: f32, // bone-locked tendon width/thickness scale (nearly invariant to muscle_mass!)
-    outward_scale: f32, // free-surface outward bulge scale (strong hypertrophy & atrophy response!)
-    inward_scale: f32, // bone-facing inner wall thickness scale (locked on hypertrophy!)
-    width_scale: f32, // transverse width scale (expands on hypertrophy, narrows on atrophy exposing grooves!)
-    squareness: f32, // superellipse exponent: 2.0 normal -> 2.65 sculpted athletic facets, 1.65 atrophied flat
-    concavity: f32, // mid-belly free-surface dimpling under atrophy (0 when delta >= 0)
-    mtj_shrink: f32, // shifts MTJ slightly inward during atrophy so pale tendons look longer & sharper
-    ptosis_y: f32, // downward gravity drape offset in meters when `sp.skin_laxity > 0.25`
+    k: f32,
+    delta: f32,
+    tendon_scale: f32,
+    outward_scale: f32,
+    inward_scale: f32,
+    width_scale: f32,
+    squareness: f32,
+    concavity: f32,
+    mtj_shrink: f32,
+    ptosis_y: f32,
 };
 
 pub fn evalBioState(sp: CharSpec, prof: MuscleBioProfile, vol_ratio: f32) BioState {
@@ -201,7 +170,6 @@ pub fn evalBioStateRegion(sp: CharSpec, prof: MuscleBioProfile, vol_ratio: f32, 
     };
 }
 
-/// Asymmetric skewed smooth bell envelope peaking at `peak_t` in (0, 1) with zero endpoints.
 fn skewedBellyEnv(u: f32, peak_t: f32) f32 {
     if (u <= 0.0 or u >= 1.0) return 0.0;
     const pk = std.math.clamp(peak_t, 0.14, 0.86);
@@ -220,7 +188,6 @@ inline fn signedPow(x: f32, e: f32) f32 {
     return if (x < 0.0) -p else p;
 }
 
-/// Evaluates a smooth Catmull-Rom curve through `ctrl[0..n]` at `t` in `[0, 1]`.
 pub fn evalPolylineCatmull(ctrl: []const Vec3, t_in: f32) Vec3 {
     const n = ctrl.len;
     if (n == 0) return .{};
@@ -249,11 +216,9 @@ pub fn evalPolylineCatmull(ctrl: []const Vec3, t_in: f32) Vec3 {
     return c0.add(c1).add(c2).add(c3).mul(0.5);
 }
 
-/// Arc-length resamples `in_pts` into `out_pts`.
 pub fn resampleCurve(in_pts: []const Vec3, out_pts: []Vec3) void {
     std.debug.assert(in_pts.len >= 2 and out_pts.len >= 2);
     const m = out_pts.len;
-    // Dense arc-length table (64 samples)
     const S: usize = 64;
     var dense: [S]Vec3 = undefined;
     var cum: [S]f32 = undefined;
@@ -281,10 +246,6 @@ pub fn resampleCurve(in_pts: []const Vec3, out_pts: []Vec3) void {
     }
 }
 
-// =============================================================================
-// 2. MUSCLE BUILDER CONTEXT & PRIMITIVE DESCRIPTORS
-// =============================================================================
-
 pub const PennationType = enum {
     fusiform,
     unipennate,
@@ -309,23 +270,17 @@ pub const SculptedMuscleDesc = struct {
     origin_outward_mm: f32 = 0.25,
     insert_outward_mm: f32 = 0.25,
     bone_clearance_mm: f32 = 1.6,
-    /// Tendon half-widths at origin & insertion (bone-scaled inside builder; specify in reference 1.629m meters!)
     tendon_r0: f32,
     tendon_r1: f32,
-    /// Tendon flattening ratio (thickness / width) at origin & insertion (e.g. 0.45 for flat strap tendon, 0.90 for cord)
     tendon_flat0: f32 = 0.65,
     tendon_flat1: f32 = 0.65,
-    /// Belly transverse half-width (meters at k=1), outward bulge height (+v), bone-facing inner thickness (-v)
     belly_w: f32,
     belly_h_out: f32,
     belly_h_in: f32,
-    /// Proximal and distal MTJ transition stations in [0, 1] + feather blend width
     t_mtj0: f32 = 0.14,
     t_mtj1: f32 = 0.80,
     mtj_feather: f32 = 0.10,
-    /// Skewed V-shape modulation on distal MTJ (positive = tendon extends higher along center/back, like Achilles!)
     mtj_v_skew: f32 = 0.05,
-    /// Belly peak position along belly span (0.50 centered, 0.30 proximal forearm/gastroc, 0.78 distal VMO teardrop!)
     peak_t: f32 = 0.50,
     pennation: PennationType = .fusiform,
     lobe_grooves: u8 = 0,
@@ -333,19 +288,13 @@ pub const SculptedMuscleDesc = struct {
     n_radial: usize = 14,
     bio: MuscleBioProfile = .{},
     vol_ratio: f32 = 1.0,
-    /// Optional: record distal/main tendon diameter (2 * r) for tendon-invariance automated test!
     record_tendon: ?TendonKind = null,
-    /// Emit invisible low-cost proxy strand into `AnatomyScene` for smooth L5 TissueGrid fascia blending
     emit_proxy: bool = true,
-    /// Optional underlying deep-muscle BVH surface so superficial strap/long muscles glide flush over deep bellies!
     drape_surface: ?*const LayerSurface = null,
     drape_clearance_mm: f32 = 1.4,
-    /// Compartment contact flattening on +u (`flatten_left`) and -u (`flatten_right`) flanks (`0..0.55`)!
     flatten_left: f32 = 0.0,
     flatten_right: f32 = 0.0,
-    /// Helical axial twist from origin (t=0) to insertion (t=1) in degrees (e.g., Achilles 90-deg spiral!)
     twist_deg: f32 = 0.0,
-    /// Optional muscle hue diversity (0=deep wine, 0.5=museum crimson, 1=warm salmon) & translucent epimysium veil
     color_tone: ?f32 = null,
     epimysium: f32 = 0.0,
     shader_pennation: ?f32 = null,
@@ -369,24 +318,17 @@ pub const MuscleSheetDesc = struct {
     origin_outward_mm: f32 = 0.25,
     insert_outward_mm: f32 = 0.25,
     bone_clearance_mm: f32 = 1.5,
-    /// Reference (k=1) outward belly bulge thickness, bone-facing thickness, and perimeter feathered edge thickness
     thickness_out: f32,
     thickness_in: f32,
     edge_thick: f32 = 0.0014,
-    /// MTJ positions along v (0=origin -> 1=insertion)
     t_mtj0: f32 = 0.08,
     t_mtj1: f32 = 0.86,
     mtj_feather: f32 = 0.10,
-    /// Optional center-u boost on proximal MTJ (e.g. +0.16 creates trapezius C7 diamond aponeurosis!)
     mtj0_center_boost: f32 = 0.0,
-    /// Optional center-u boost on distal MTJ (e.g. +0.15 creates horseshoe aponeurosis!)
     mtj1_center_boost: f32 = 0.0,
-    /// Optional exact custom anatomical MTJ curves sampled across u in [0,1] (overrides t_mtj0/1 when provided!)
     mtj0_u_curve: ?[]const f32 = null,
     mtj1_u_curve: ?[]const f32 = null,
-    /// Optional custom thickness multiplier curve across u in [0,1] (for unified multi-region sheets like Trapezius!)
     thick_u_curve: ?[]const f32 = null,
-    /// Iconic Pectoralis Major 180-deg insertion twist: lower fibers tuck deep & superior behind upper fibers!
     twist_180_insert: bool = false,
     peak_v: f32 = 0.48,
     fascicle_grooves: u8 = 3,
@@ -395,7 +337,6 @@ pub const MuscleSheetDesc = struct {
     bio: MuscleBioProfile = .{},
     vol_ratio: f32 = 1.0,
     emit_proxy: bool = true,
-    /// Optional underlying deep-muscle BVH surface for zero-penetration, zero-gap layer-over-layer draping!
     drape_surface: ?*const LayerSurface = null,
     drape_clearance_mm: f32 = 1.5,
     pin_drape_v0: bool = true,
@@ -423,9 +364,7 @@ pub const SegmentedMuscleDesc = struct {
     thickness_out: f32,
     thickness_in: f32,
     edge_thick: f32 = 0.0015,
-    /// Normalized v-positions of the 3 oblique tendinous intersections (e.g. {0.20, 0.42, 0.64})
     band_vs: [3]f32 = .{ 0.21, 0.43, 0.65 },
-    /// Oblique tilt across width u (gives natural non-mechanical slight slant!)
     band_tilt: f32 = 0.035,
     band_half_w: f32 = 0.042,
     t_mtj0: f32 = 0.06,
@@ -460,20 +399,16 @@ pub const AponeurosisSheetDesc = struct {
     nu: usize = 8,
     nv: usize = 12,
     record_tendon: ?TendonKind = null,
-    /// Optional underlying muscle BVH surface so superficial fascia (IT band, Triceps Horseshoe) hugs flush!
     drape_surface: ?*const LayerSurface = null,
     drape_clearance_mm: f32 = 1.0,
     pin_drape_v0: bool = true,
     pin_drape_v1: bool = true,
-    /// When true, pulls floating fascia inward onto deep muscles on atrophy as well as pushing outward on hypertrophy!
     drape_shrinkwrap: bool = false,
 };
 
 pub const RetinaculumDesc = struct {
     name: []const u8,
-    /// Ordered arc/band curve wrapping around dorsal/volar wrist or anterior ankle!
     arc_curve: []const Vec3,
-    /// Band axis direction (along forearm/shin axis, sets strip height `band_width`)
     axis_dir: Vec3,
     outward_hint: Vec3,
     wrap_part: u16,
@@ -507,9 +442,6 @@ pub const MuscleBuilder = struct {
         };
     }
 
-    /// Snapshots all deep muscles built so far in this region into a fast BVH (~1-2ms) so superficial muscles
-    /// and aponeuroses (Trapezius, Latissimus+TLF, IT Band, Sartorius, Triceps Horseshoe) drape directly onto
-    /// the TRUE outer surface of deep bellies with ZERO magic offsets, ZERO breakthrough, and ZERO air gaps!
     pub fn captureLayerSurface(self: *const MuscleBuilder) !LayerSurface {
         if (self.snapper.host_api) |api| {
             return try LayerSurface.buildSingleHost(self.mesh.gpa, self.mesh, .muscle, api, self.snapper.host_ctx);
@@ -528,18 +460,15 @@ pub const MuscleBuilder = struct {
         const clr = clearance_mm * 0.001;
         const dir = safeNorm(out_hint, Vec3.init(0, 0, 1));
         var out_p = p;
-        // 1. Outermost-surface ray hit along `[-26mm, +44mm]` resolves EVERY deep sheet & hypertrophied belly!
         const hit = surf.queryOutermostSurfaceHit(part_mask, out_p, dir, 0.026, 0.044);
         if (hit.found) {
             const delta = hit.signed_t + clr;
             if (delta > 0.0) {
                 out_p = out_p.add(dir.mul(@min(delta, 0.044)));
             } else if (shrinkwrap and delta < -0.0005) {
-                // Pull floating fascia smoothly inward onto atrophied muscle surface!
                 out_p = out_p.add(dir.mul(@max(delta, -0.024)));
             }
         }
-        // 2. Local closest-point grazing clearance prevents lateral flank pinch without digging into valleys!
         const prox = surf.queryParts(part_mask, out_p, dir, 0.014);
         if (prox.soft.found and prox.soft.signed_dist < clr and prox.soft.normal.dot(dir) > 0.20) {
             const pn = safeNorm(prox.soft.normal.mul(0.65).add(dir.mul(0.35)), dir);
@@ -595,7 +524,6 @@ pub const MuscleBuilder = struct {
         for (0..iters) |it| {
             for (0..nu + 1) |iu| {
                 for (v_start..v_end) |iv| {
-                    // Use smooth local vertex-grid normal blended with out_hint so curved flanks drape cleanly!
                     const du = grid[@min(iu + 1, nu)][iv].sub(grid[if (iu > 0) iu - 1 else 0][iv]);
                     const dv = grid[iu][@min(iv + 1, nv)].sub(grid[iu][if (iv > 0) iv - 1 else 0]);
                     var ln = du.cross(dv);
@@ -682,9 +610,6 @@ pub const MuscleBuilder = struct {
         try tr.muscles.append(tr.gpa, mt);
     }
 
-    /// Stamps vertices with spatially-accurate anatomical part IDs so cross-joint muscles
-    /// (pectoralis, latissimus, glutes, sartorius, upper trapezius) NEVER pollute adjacent limb BVHs
-    /// below the armpit crease or groin crease while staying 100% continuous right across the joint!
     pub fn stampNewVerts(self: *MuscleBuilder, start_v: usize, p0: AnatPart, p1_opt: ?AnatPart) void {
         const id0: u8 = @intFromEnum(p0);
         const p1 = p1_opt orelse p0;
@@ -708,7 +633,6 @@ pub const MuscleBuilder = struct {
             if (is_torso_arm) {
                 const arm_id = if (p0 == .torso) id1 else id0;
                 const torso_id: u8 = @intFromEnum(AnatPart.torso);
-                // Strictly below armpit crease & medial of outer rib wall -> torso ONLY (zero armpit webbing!)
                 const above_axilla = (p.y > sp.y_axilla + 0.012);
                 const in_arm = if (above_axilla)
                     (@abs(p.x) > sp.chest_rx * 0.88)
@@ -768,8 +692,6 @@ pub const MuscleBuilder = struct {
         p0: AnatPart,
         p1_opt: ?AnatPart,
     ) !void {
-        // Exact 10-part Triangle BVH (`skin_bvh.PartBarrierBvh`) indexes EVERY rendered L2 muscle quad directly!
-        // Skipping cylindrical SDF proxies eliminates cross-axis cylinder artifacts on necks/armpits AND speeds up L5 skin wrap 8x!
         _ = self;
         _ = name;
         _ = pts_in;
@@ -780,9 +702,6 @@ pub const MuscleBuilder = struct {
         _ = p1_opt;
     }
 
-    // =========================================================================
-    // PRIMITIVE 1: `addSculptedMuscle` (Fusiform / Pennate Sculpted Belly + Tendons)
-    // =========================================================================
     pub fn addSculptedMuscle(self: *MuscleBuilder, d: SculptedMuscleDesc) !void {
         const sp = self.atlas.sp;
         const mp = sp.muscle_params;
@@ -792,7 +711,6 @@ pub const MuscleBuilder = struct {
         const q_start: u32 = @intCast(self.mesh.quads.items.len);
         const do_snap = mp.snap_to_bone;
 
-        // 1. Lock origin & insertion strictly onto true L1 bone cortex!
         const p_orig = if (d.snap_origin and do_snap)
             self.snapper.snapToCortex(d.origin, d.origin_part, d.origin_outward_mm, out_hint)
         else
@@ -805,7 +723,6 @@ pub const MuscleBuilder = struct {
         if (d.snap_origin) self.audit.recordPoint(self.snapper, d.name, p_orig, d.origin_part);
         if (d.snap_insert) self.audit.recordPoint(self.snapper, d.name, p_ins, d.insert_part);
 
-        // 2. Build smooth trajectory + wrap interior over convex bones + apply geriatric ptosis!
         var ctrl: [8]Vec3 = undefined;
         var n_ctrl: usize = 0;
         ctrl[n_ctrl] = p_orig;
@@ -820,12 +737,11 @@ pub const MuscleBuilder = struct {
 
         const n_st = std.math.clamp(d.n_stations, 10, 36);
         const n_rad_raw = std.math.clamp(d.n_radial, 8, 20);
-        const nr = n_rad_raw - (n_rad_raw % 2); // guarantee even for pure-quad caps
+        const nr = n_rad_raw - (n_rad_raw % 2);
 
         var spine: [36]Vec3 = undefined;
         resampleCurve(ctrl[0..n_ctrl], spine[0..n_st]);
 
-        // Apply subtle gravitational ptosis in mid-belly when aged laxity is high
         if (@abs(bio.ptosis_y) > 1e-5) {
             for (1..n_st - 1) |i| {
                 const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n_st - 1));
@@ -839,12 +755,10 @@ pub const MuscleBuilder = struct {
         if (d.drape_surface) |dsurf| {
             drapeCurveOverSurface(dsurf, d.wrap_part, spine[0..n_st], d.drape_clearance_mm, out_hint, 3);
         }
-        // Effective MTJ bounds shift slightly inward on atrophy (longer sharp pale tendons!)
         const t_mtj0 = std.math.clamp(d.t_mtj0 + bio.mtj_shrink, 0.03, 0.42);
         const t_mtj1 = std.math.clamp(d.t_mtj1 - bio.mtj_shrink, t_mtj0 + 0.16, 0.96);
         const belly_span = @max(t_mtj1 - t_mtj0, 0.15);
 
-        // Tendon widths locked strictly to `bone_robustness * tendon_scale` (almost invariant to muscle_mass!)
         const tr0 = d.tendon_r0 * k * bio.tendon_scale;
         const tr1 = d.tendon_r1 * k * bio.tendon_scale;
         if (d.record_tendon) |tk| {
@@ -863,8 +777,6 @@ pub const MuscleBuilder = struct {
         const flat_r = std.math.clamp(d.flatten_right, 0.0, 0.58);
 
         const v_start = self.mesh.verts.items.len;
-        // `nr + 1` vertices per ring duplicates the seam vertex with uv.x = 1.0 so procedural fascicle fibers
-        // NEVER stretch backwards across the wrap quad!
         var rings: [36][21]u32 = undefined;
         var prev_v = Vec3{};
 
@@ -876,7 +788,6 @@ pub const MuscleBuilder = struct {
             else
                 safeNorm(spine[i + 1].sub(spine[i - 1]), Vec3.init(0, -1, 0));
 
-            // Keep +v_ax pointing toward free-surface `outward_hint` (no unwanted twist!)
             var v_ax = out_hint.sub(tan.mul(out_hint.dot(tan)));
             if (v_ax.dot(v_ax) < 1e-5) {
                 v_ax = if (i > 0) prev_v.sub(tan.mul(prev_v.dot(tan))) else Vec3.init(0, 0, 1);
@@ -891,7 +802,6 @@ pub const MuscleBuilder = struct {
             var u_ax = safeNorm(v_ax.cross(tan), Vec3.init(1, 0, 0));
 
             const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n_st - 1));
-            // Optional physiological helical twist (e.g., Achilles tendon 90-deg spiral, brachioradialis wrap!)
             if (@abs(twist_rad) > 1e-4) {
                 const ang = twist_rad * smoothstep(0.08, 0.94, t);
                 const ca = @cos(ang);
@@ -903,7 +813,6 @@ pub const MuscleBuilder = struct {
             }
             const bt = clamp01((t - t_mtj0) / belly_span);
             const env = skewedBellyEnv(bt, d.peak_t);
-            // Smooth end-taper for tendon footprint attachment
             const end_taper = 0.72 + 0.28 * smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.92, t);
 
             const t_rad_u = lerp(tr0, tr1, t) * end_taper;
@@ -914,7 +823,6 @@ pub const MuscleBuilder = struct {
             const cur_h_out = lerp(t_rad_v, @max(bh_out, t_rad_v), env);
             const cur_h_in = lerp(t_rad_v * 0.85, @max(bh_in, t_rad_v * 0.85), env);
 
-            // Offset centerline gently outward along +v_ax in the belly so inner wall hugs bone without piercing!
             const belly_shift = (cur_h_out - cur_h_in) * 0.22 * env;
             const center = spine[i].add(v_ax.mul(belly_shift));
 
@@ -922,19 +830,16 @@ pub const MuscleBuilder = struct {
 
             for (0..nr + 1) |ri| {
                 const u_ring = @as(f32, @floatFromInt(ri)) / @as(f32, @floatFromInt(nr));
-                // Place UV wrap seam hidden on bone-facing underside (`st = -1`), centering free-surface crest at `u = 0.50`!
                 const theta = if (ri == nr) -0.5 * std.math.pi else (u_ring - 0.25) * std.math.tau;
                 const ct = @cos(theta);
                 const st = @sin(theta);
 
-                // Superellipse sculpting: flat bone-facing underside, sculpted faceted free surface on hypertrophy!
                 const sx = signedPow(ct, exp_p);
                 const sy_raw = signedPow(st, exp_p);
 
                 var local_u = sx * cur_w;
                 var local_v = if (st >= 0.0) sy_raw * cur_h_out else sy_raw * cur_h_in;
 
-                // Fascial compartment contact flattening: packs neighboring bellies into crisp polygonal facets!
                 var contact_ao: f32 = 1.0;
                 if (flat_l > 1e-4 and ct > 0.15) {
                     const fw = smoothstep(0.15, 0.92, ct) * env;
@@ -947,25 +852,21 @@ pub const MuscleBuilder = struct {
                     contact_ao -= 0.22 * flat_r * fw;
                 }
 
-                // Atrophy free-surface flattening / slight hollowing
                 if (st > 0.15 and bio.concavity > 0.01 and env > 0.1) {
                     const mid_focus = (1.0 - ct * ct) * st * env;
                     local_v -= cur_h_out * bio.concavity * 0.38 * mid_focus;
                 }
 
-                // Pennation & fascicle groove micro-relief on free surface (`st > 0`)
                 var groove_ao: f32 = contact_ao;
                 const f_rel = std.math.clamp(mp.fascicle_relief, 0.0, 2.0);
                 if (st > 0.0 and env > 0.08 and f_rel > 1e-4) {
                     switch (d.pennation) {
                         .fusiform => {},
                         .unipennate => {
-                            // Subtle oblique ridge along +u side
                             const ridge = 0.08 * f_rel * @sin(theta * 2.0 + t * 2.4) * st * env;
                             local_v += cur_h_out * ridge;
                         },
                         .bipennate => {
-                            // Central longitudinal raphe sulcus (like rectus femoris!)
                             const center_dip = @exp(-ct * ct * 14.0) * st * env;
                             local_v -= cur_h_out * 0.12 * f_rel * center_dip;
                             groove_ao -= 0.16 * f_rel * center_dip;
@@ -984,19 +885,15 @@ pub const MuscleBuilder = struct {
                     }
                 }
 
-                // Intermuscular boundary sulcus AO: darker along lateral flanks & underside, bright along sculpted crest!
                 const ao_def = 0.72 + 0.56 * std.math.clamp(mp.definition, 0.0, 1.0);
                 const flank_ao = 1.0 - (0.38 * ao_def) * (ct * ct) - 0.22 * @max(-st, 0.0);
                 groove_ao = std.math.clamp(groove_ao * flank_ao, 0.34, 1.0);
 
-                // Continuous feathered MTJ factor (0.0 = crimson muscle belly -> 1.0 = pearlescent white tendon!)
-                // Slight V-skew pushes distal tendon aponeurosis slightly up the outer/posterior face (like Achilles!)
                 const skew = d.mtj_v_skew * (0.5 - 0.5 * st);
                 const m0 = 1.0 - smoothstep(t_mtj0 - feather * 0.5, t_mtj0 + feather * 0.65, t + skew * 0.4);
                 const m1 = smoothstep(t_mtj1 - feather * 0.65, t_mtj1 + feather * 0.5, t + skew);
                 const mtj = clamp01(@max(m0, m1));
 
-                // Avoid shrinking local_u to zero
                 if (@abs(local_u) < 1e-6) local_u = 0.0;
 
                 const pos = center.add(u_ax.mul(local_u)).add(v_ax.mul(local_v));
@@ -1011,12 +908,10 @@ pub const MuscleBuilder = struct {
             }
         }
 
-        // Bridge all station rings using seamless UV-unwrapped open strip (`nr + 1` vertices: `u = 0.0 -> 1.0`!)
         for (0..n_st - 1) |i| {
             try self.mesh.bridgeOpen(rings[i][0 .. nr + 1], rings[i + 1][0 .. nr + 1], .muscle);
         }
 
-        // Rounded pure-quad end caps tucked flush into bone cortex!
         const tan0 = safeNorm(spine[1].sub(spine[0]), Vec3.init(0, -1, 0));
         const tan1 = safeNorm(spine[n_st - 1].sub(spine[n_st - 2]), Vec3.init(0, -1, 0));
         const mtj_cap0: f32 = if (t_mtj0 > 0.03) 1.0 else 0.0;
@@ -1066,9 +961,6 @@ pub const MuscleBuilder = struct {
         }
     }
 
-    // =========================================================================
-    // PRIMITIVE 2: `addMuscleSheet` (Broad Fan / Sheet Muscle + Optional 180-deg Twist!)
-    // =========================================================================
     pub fn addMuscleSheet(self: *MuscleBuilder, d: MuscleSheetDesc) !void {
         const sp = self.atlas.sp;
         const mp = sp.muscle_params;
@@ -1091,7 +983,6 @@ pub const MuscleBuilder = struct {
         const has_mid = d.mid_curve != null;
         if (d.mid_curve) |mc| resampleCurve(mc, mid_s[0 .. nu + 1]);
 
-        // Snap every sampled origin & insertion station cleanly onto bone cortex + audit!
         for (0..nu + 1) |iu| {
             if (d.snap_origin) {
                 if (do_snap) orig_s[iu] = self.snapper.snapToCortex(orig_s[iu], d.origin_part, d.origin_outward_mm, out_hint);
@@ -1107,13 +998,10 @@ pub const MuscleBuilder = struct {
             }
         }
 
-        // Build (nu+1) x (nv+1) mid-surface fiber grid & wrap every fiber over convex bones + deep muscles!
         var grid: [33][29]Vec3 = undefined;
         for (0..nu + 1) |iu| {
             const uf = @as(f32, @floatFromInt(iu)) / @as(f32, @floatFromInt(nu));
             const p0 = orig_s[iu];
-            // Non-self-intersecting 3D U-fold insertion for Pectoralis Major:
-            // Upper fibers stay anterior; lower fibers sweep outward at the axillary fold then curl deep & superior!
             const p1 = if (d.twist_180_insert) blk: {
                 const fold_u = smoothstep(0.55, 1.0, uf);
                 const base_ins = ins_s[iu];
@@ -1129,13 +1017,10 @@ pub const MuscleBuilder = struct {
             for (0..nv + 1) |iv| {
                 const vf = @as(f32, @floatFromInt(iv)) / @as(f32, @floatFromInt(nv));
                 const om = 1.0 - vf;
-                // Quadratic Bezier through p0 -> pm -> p1
                 var p = p0.mul(om * om).add(pm.mul(2.0 * om * vf)).add(p1.mul(vf * vf));
-                // Apply subtle gravitational ptosis on inferior/mid section if lax
                 if (@abs(bio.ptosis_y) > 1e-5) {
                     p.y += bio.ptosis_y * @sin(vf * std.math.pi) * (0.4 + 0.6 * uf);
                 }
-                // Rounded anterior axillary fold lip along lateral lower border before deep tuck
                 if (d.twist_180_insert and vf > 0.35 and vf < 0.96) {
                     const tw_env = @sin(clamp01((vf - 0.35) / 0.61) * std.math.pi);
                     const roll_lip = @exp(-std.math.pow(f32, (uf - 0.72) / 0.18, 2.0)) * 0.0055 * k * tw_env;
@@ -1151,7 +1036,6 @@ pub const MuscleBuilder = struct {
         }
         if (d.drape_surface) |dsurf| {
             drapeGridOverSurface(dsurf, d.wrap_part, &grid, nu, nv, d.drape_clearance_mm, out_hint, d.pin_drape_v0, d.pin_drape_v1, false, 4);
-            // Enforce bone clearance AFTER smoothing so bare bony prominences (e.g. superior scapular angle) never pierce!
             if (d.wrap_bone and do_snap) {
                 for (0..nu + 1) |iu| {
                     var fiber: [29]Vec3 = undefined;
@@ -1162,7 +1046,6 @@ pub const MuscleBuilder = struct {
             }
         }
 
-        // Compute consistent outward surface normals at every grid point
         var nrms: [33][29]Vec3 = undefined;
         var flip_winding = false;
         {
@@ -1202,7 +1085,6 @@ pub const MuscleBuilder = struct {
 
         for (0..nu + 1) |iu| {
             const uf = @as(f32, @floatFromInt(iu)) / @as(f32, @floatFromInt(nu));
-            // Smooth transverse fullness (beveled edges -> crisp intermuscular borders; athletic squareness raises plateau!)
             const u_sin = @sin(uf * std.math.pi);
             const u_exp = lerp(0.55, 0.36, clamp01((bio.squareness - 1.65) / 1.0));
             const u_env = std.math.pow(f32, @max(u_sin, 0.0), u_exp);
@@ -1221,7 +1103,6 @@ pub const MuscleBuilder = struct {
                 const v_env = skewedBellyEnv(bt, d.peak_v);
                 const full_env = u_env * v_env * thick_u;
 
-                // Continuous feathered MTJ
                 const m0 = 1.0 - smoothstep(t_mtj0 - feather * 0.5, t_mtj0 + feather * 0.65, vf);
                 const m1 = smoothstep(t_mtj1 - feather * 0.65, t_mtj1 + feather * 0.5, vf);
                 const mtj = clamp01(@max(m0, m1));
@@ -1229,19 +1110,16 @@ pub const MuscleBuilder = struct {
                 var h_out = lerp(t_edge * 0.65, t_out_base, full_env * (1.0 - 0.72 * mtj));
                 const h_in = lerp(t_edge * 0.35, t_in_base, full_env * (1.0 - 0.65 * mtj));
 
-                // Bold axillary anterior fold lip on twisted pectoralis lower border
                 if (d.twist_180_insert and uf > 0.65 and vf > 0.35 and vf < 0.88) {
                     const fold_bulge = smoothstep(0.65, 0.92, uf) * @sin(clamp01((vf - 0.35) / 0.53) * std.math.pi);
                     h_out += t_out_base * 0.22 * fold_bulge;
                 }
 
-                // Atrophy broad-sheet concavity (realistic sunken chest / sunken temple when muscle_mass < 0.75!)
                 if (bio.concavity > 0.01 and full_env > 0.15) {
                     const dimple = @sin(uf * std.math.pi) * @sin(bt * std.math.pi);
                     h_out = @max(t_edge * 0.45, h_out - t_out_base * bio.concavity * 0.48 * dimple);
                 }
 
-                // Sculpted fascicle grooves running along fiber flow (u-modulated!)
                 var groove_ao: f32 = 1.0;
                 const f_rel = std.math.clamp(mp.fascicle_relief, 0.0, 2.0);
                 if (d.fascicle_grooves > 0 and full_env > 0.10 and mtj < 0.75 and f_rel > 1e-4) {
@@ -1252,7 +1130,6 @@ pub const MuscleBuilder = struct {
                     groove_ao -= 0.14 * g_str;
                 }
 
-                // Crisp perimeter border AO so sheet boundaries read like sculpted écorché layers
                 const edge_prox = 1.0 - smoothstep(0.0, 0.18, @min(uf, 1.0 - uf)) * smoothstep(0.0, 0.12, @min(vf, 1.0 - vf));
                 const ao_top = std.math.clamp(groove_ao * (1.0 - 0.34 * edge_prox), 0.44, 1.0);
                 const ao_bot: f32 = 0.54;
@@ -1289,7 +1166,6 @@ pub const MuscleBuilder = struct {
         }
 
         if (d.emit_proxy) {
-            // Emit 2 lightweight invisible strands covering the sheet for smooth TissueGrid fascia support
             const row_ids = [2]usize{ nu / 3, (nu * 2) / 3 };
             for (row_ids) |ri| {
                 const N_P: usize = 7;
@@ -1308,9 +1184,6 @@ pub const MuscleBuilder = struct {
         }
     }
 
-    // =========================================================================
-    // PRIMITIVE 3: `addSegmentedMuscle` (Rectus Abdominis w/ 3 Tendinous Intersections!)
-    // =========================================================================
     pub fn addSegmentedMuscle(self: *MuscleBuilder, d: SegmentedMuscleDesc) !void {
         const sp = self.atlas.sp;
         const mp = sp.muscle_params;
@@ -1384,7 +1257,6 @@ pub const MuscleBuilder = struct {
         const t_out_base = d.thickness_out * k * bio.outward_scale;
         const t_in_base = d.thickness_in * k * bio.inward_scale;
         const t_edge = @max(d.edge_thick * k * bio.tendon_scale, 0.0010);
-        // Sculpted athletic block definition grows with hypertrophy and flattens smoothly on atrophy!
         const ab_relief = clamp01(0.45 + 0.75 * (bio.delta + 0.25));
         const tone = d.color_tone orelse 0.48;
 
@@ -1398,10 +1270,8 @@ pub const MuscleBuilder = struct {
             for (0..nv + 1) |iv| {
                 const vf = @as(f32, @floatFromInt(iv)) / @as(f32, @floatFromInt(nv));
 
-                // Evaluate proximity to the 3 slightly-oblique pearlescent tendinous intersections!
                 var band_hit: f32 = 0.0;
                 for (d.band_vs, 0..) |bv, bi| {
-                    // Subtle organic non-mechanical slant (slightly steeper on middle/lower bands)
                     const tilt = d.band_tilt * (0.85 + 0.15 * @as(f32, @floatFromInt(bi)));
                     const v_center = bv + (uf - 0.5) * tilt;
                     const dist = @abs(vf - v_center) / @max(d.band_half_w, 0.015);
@@ -1411,9 +1281,7 @@ pub const MuscleBuilder = struct {
                     }
                 }
 
-                // Lower tapering below umbilicus (v > 0.68 tapers gracefully toward pubic crest!)
                 const v_env = smoothstep(0.0, 0.10, vf) * smoothstep(1.0, 0.84, vf) * (1.0 - 0.18 * smoothstep(0.68, 0.92, vf));
-                // Carve crisp beveled abdominal packs between tendinous bands
                 const pack_cut = 1.0 - 0.58 * band_hit * ab_relief;
                 var h_out = lerp(t_edge * 0.6, t_out_base, u_env * v_env * pack_cut);
                 const h_in = lerp(t_edge * 0.4, t_in_base, u_env * v_env);
@@ -1421,7 +1289,6 @@ pub const MuscleBuilder = struct {
                     h_out = @max(t_edge * 0.5, h_out * (1.0 - 0.30 * bio.concavity));
                 }
 
-                // Continuous MTJ: white tendinous intersections + proximal/distal tendons!
                 const m0 = 1.0 - smoothstep(d.t_mtj0 - 0.03, d.t_mtj0 + 0.05, vf);
                 const m1 = smoothstep(d.t_mtj1 - 0.06, d.t_mtj1 + 0.05, vf);
                 const mtj = clamp01(@max(@max(m0, m1), band_hit * 0.86));
@@ -1476,13 +1343,9 @@ pub const MuscleBuilder = struct {
         }
     }
 
-    // =========================================================================
-    // PRIMITIVE 4A: `addAponeurosisSheet` (Pure Pearlescent Tendon / Fascia Sheet)
-    // =========================================================================
     pub fn addAponeurosisSheet(self: *MuscleBuilder, d: AponeurosisSheetDesc) !void {
         const sp = self.atlas.sp;
         const do_snap = sp.muscle_params.snap_to_bone;
-        // Aponeurosis & fascia thickness/width are bone-locked (tendon_mass_gain = 0.04!)
         const bio = evalBioState(sp, .{ .pcsa_gain = 0.04, .tendon_mass_gain = 0.04, .sex_gain = 0.08, .anime_soften = 0.06 }, 1.0);
         const k = bio.k;
         const out_hint = safeNorm(d.outward_hint, Vec3.init(0, 0, 1));
@@ -1599,9 +1462,6 @@ pub const MuscleBuilder = struct {
         self.stampNewVerts(v_start, d.part0, d.part1);
     }
 
-    // =========================================================================
-    // PRIMITIVE 4B: `addRetinaculum` (Twist-Free Orthogonal Darboux Ribbon!)
-    // =========================================================================
     pub fn addRetinaculum(self: *MuscleBuilder, d: RetinaculumDesc) !void {
         const sp = self.atlas.sp;
         const bio = evalBioState(sp, .{ .pcsa_gain = 0.03, .tendon_mass_gain = 0.03, .sex_gain = 0.08, .anime_soften = 0.08 }, 1.0);
@@ -1610,7 +1470,6 @@ pub const MuscleBuilder = struct {
         const out_hint = safeNorm(d.outward_hint, Vec3.init(0, 0, 1));
         const half_w = d.band_width * 0.5 * k * bio.tendon_scale;
 
-        // 1. Resample & wrap a SINGLE centerline curve so `row0` and `row1` can NEVER cross over or invert winding!
         const nu = std.math.clamp(d.nu, 6, 18);
         const nv = std.math.clamp(d.nv, 2, 6);
         var center: [33]Vec3 = undefined;
@@ -1620,7 +1479,6 @@ pub const MuscleBuilder = struct {
         center[nu] = self.snapper.snapToCortex(center[nu], d.wrap_part, 0.25, null);
         self.snapper.wrapCurveOverBone(center[0 .. nu + 1], d.wrap_part, d.clearance_mm, out_hint, 4);
 
-        // Smoothly feather periosteal attachment ends (`uf -> 0` and `uf -> 1`) down to 0.30mm cortex clearance
         for (0..nu + 1) |iu| {
             const uf = @as(f32, @floatFromInt(iu)) / @as(f32, @floatFromInt(nu));
             const arch_w = smoothstep(0.0, 0.26, @min(uf, 1.0 - uf));
@@ -1629,7 +1487,6 @@ pub const MuscleBuilder = struct {
                 center[iu] = lerpV(cp, center[iu], arch_w);
             }
         }
-        // Light centerline fairing keeps tangent `du` C1-smooth everywhere
         {
             var prev = center[0];
             for (1..nu) |iu| {
@@ -1639,7 +1496,6 @@ pub const MuscleBuilder = struct {
             }
         }
 
-        // 2. Build strictly right-handed Darboux frame `(tang, binorm, n_surf)` at each station `iu`!
         var n_station: [33]Vec3 = undefined;
         for (0..nu + 1) |iu| {
             const bhit = self.snapper.bvh.queryBoneNearest(d.wrap_part, center[iu], null, 0.045);
@@ -1669,7 +1525,6 @@ pub const MuscleBuilder = struct {
             );
             var n_u = n_station[iu];
             n_u = safeNorm(n_u.sub(tang.mul(n_u.dot(tang))), out_hint);
-            // Project `ax` orthogonal to `tang` & `n_u` so ribbon width never collapses or twists!
             var binorm = ax.sub(tang.mul(ax.dot(tang)));
             if (binorm.dot(binorm) < 1e-6) binorm = tang.cross(n_u);
             binorm = safeNorm(binorm, Vec3.init(0, 1, 0));
@@ -1681,7 +1536,6 @@ pub const MuscleBuilder = struct {
             for (0..nv + 1) |iv| {
                 const vf = @as(f32, @floatFromInt(iv)) / @as(f32, @floatFromInt(nv));
                 const s = (vf - 0.5) * 2.0 * hw;
-                // Push wide band edges gently outside bone cortex if needed without twisting!
                 var pt = center[iu].add(binorm.mul(s));
                 pt = self.snapper.pushOutsideBone(pt, d.wrap_part, 0.25, n_u);
                 grid[iu][iv] = pt;
@@ -1713,7 +1567,7 @@ pub const MuscleBuilder = struct {
                 const bevel = (0.58 + 0.42 * @sin(vf * std.math.pi)) * end_taper;
                 top_id[iu][iv] = try self.mesh.addVert(.{
                     .pos = p_mid.add(n.mul(ht * bevel)),
-                    .uv = .{ vf, uf }, // fibers run transversely across the wrist/ankle band!
+                    .uv = .{ vf, uf },
                     .outline_w = 0.0006,
                     .spec = 0.85,
                     .extra = 1.0,
@@ -1734,7 +1588,6 @@ pub const MuscleBuilder = struct {
         self.stampNewVerts(v_start, d.part0, d.part1);
     }
 
-    /// Emits 100% watertight, outward-CCW top surface, bottom surface, and all 4 perimeter edge strips!
     fn emitClosedSheetQuads(
         self: *MuscleBuilder,
         nu: usize,
@@ -1753,19 +1606,16 @@ pub const MuscleBuilder = struct {
             }
         }.run;
 
-        // Top & bottom faces
         for (0..nu) |iu| {
             for (0..nv) |iv| {
                 try pushQ(self.mesh, .{ top_id[iu][iv], top_id[iu + 1][iv], top_id[iu + 1][iv + 1], top_id[iu][iv + 1] }, flip, reg);
                 try pushQ(self.mesh, .{ bot_id[iu][iv], bot_id[iu][iv + 1], bot_id[iu + 1][iv + 1], bot_id[iu + 1][iv] }, flip, reg);
             }
         }
-        // Origin edge (iv = 0) & insertion edge (iv = nv)
         for (0..nu) |iu| {
             try pushQ(self.mesh, .{ top_id[iu + 1][0], top_id[iu][0], bot_id[iu][0], bot_id[iu + 1][0] }, flip, reg);
             try pushQ(self.mesh, .{ top_id[iu][nv], top_id[iu + 1][nv], bot_id[iu + 1][nv], bot_id[iu][nv] }, flip, reg);
         }
-        // Left edge (iu = 0) & right edge (iu = nu)
         for (0..nv) |iv| {
             try pushQ(self.mesh, .{ top_id[0][iv], top_id[0][iv + 1], bot_id[0][iv + 1], bot_id[0][iv] }, flip, reg);
             try pushQ(self.mesh, .{ top_id[nu][iv + 1], top_id[nu][iv], bot_id[nu][iv], bot_id[nu][iv + 1] }, flip, reg);

@@ -1,4 +1,3 @@
-//! Singed (辛吉德) — AP bruiser/tank with Noxious Slipstream passive, Q poison trail, W grounded slow zone, E Fling (+W root), and R Insanity Potion.
 const c = @import("common.zig");
 const std = c.std;
 const style = @import("../../style.zig");
@@ -145,28 +144,6 @@ const e_root_dur = [5]f32{ 1.0, 1.25, 1.5, 1.75, 2.0 };
 const r_stat_bonus = [3]f32{ 25.0, 55.0, 85.0 };
 const r_regen_bonus = [3]f32{ 5.0, 11.0, 17.0 };
 
-// dyn.u[0]: Q toggle state (0 = off, 1 = on)
-// dyn.u[1]: active R rank (1..3)
-// dyn.u[2]: W projectile in flight (0/1)
-// dyn.u[3]: W rank index for pending landing slow
-// dyn.u[4]: E flung target in flight (0/1)
-// dyn.u[5]: E rank index for pending landing root
-// dyn.f[0]: Q cloud spawn timer
-// dyn.f[1]: Q damage tick accumulator
-// dyn.f[2]: R remaining duration
-// dyn.f[3]: W projectile flight timer
-// dyn.f[4..9]: per-enemy-hero slot cooldown for Noxious Slipstream
-// dyn.f[9]: E fling flight timer
-// dyn.f[10]: R puddle trail spawn timer
-// dyn.f[11]: E throw direction angle
-// dyn.pt[0]: last Q cloud spawn position
-// dyn.pt[1]: W target landing position
-// dyn.pt[2]: E fling target landing position
-// dyn.pt[3]: last R puddle spawn position
-// dyn.ent[0]: W flying projectile entity
-// dyn.ent[1]: E flung target entity
-// dyn.stacks: Noxious Slipstream stacks
-
 fn spawnPoisonCloud(g: *Game, e: Entity, team: u8, p: Vec2) void {
     if (g.fields.spawnGroundZone(e, team, p, q_radius, q_cloud_dur, 0, 0, .magic)) |idx| {
         g.fields.list[idx].tag = q_tag;
@@ -252,7 +229,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = g.w.get(e, .pos) orelse return;
     const my_team = c.teamOf(g, e);
 
-    // Passive: Noxious Slipstream
     d.stacks.tick(c.dt);
     for (0..c.types.team_size) |i| {
         if (d.f[4 + i] > 0) d.f[4 + i] = @max(0, d.f[4 + i] - c.dt);
@@ -265,7 +241,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R timer & running acid puddle trail
     if (d.f[2] > 0) {
         d.f[2] = @max(0, d.f[2] - c.dt);
         if (d.f[2] <= 0) {
@@ -281,7 +256,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Mega Adhesive projectile flight -> landing impact
     if (d.u[2] == 1) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
@@ -294,7 +268,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Fling airborne landing -> slam VFX & W adhesive root check
     if (d.u[4] == 1) {
         d.f[9] -= c.dt;
         if (d.f[9] <= 0) {
@@ -315,7 +288,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q toggle drain & poison cloud spawning
     if (d.u[0] == 1) {
         const drain = q_mana_per_sec * c.dt;
         if (h.mp < drain) {
@@ -331,7 +303,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q poison cloud damage ticks (runs even after toggle-off while clouds persist)
     var has_cloud = false;
     for (g.fields.list) |f| {
         if (f.kind == .ground_zone and f.left > 0 and f.tag == q_tag and f.owner.eql(e)) {
@@ -376,7 +347,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[1] = 0;
     }
 
-    // W Mega Adhesive slow + grounded aura
     for (g.fields.list) |f| {
         if (f.kind != .ground_zone or f.left <= 0 or f.tag != w_tag or !f.owner.eql(e)) continue;
         const hits = c.effect.queryCircle(g, e, my_team, f.p, f.radius, .{});
@@ -416,7 +386,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Toggle Poison Trail ON
             d.u[0] = 1;
             d.f[0] = 0;
             d.f[1] = q_tick_interval * 0.5;
@@ -424,7 +393,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             spawnPoisonCloud(g, e, my_team, pos.p);
         },
         1 => {
-            // W: Mega Adhesive (arc lob projectile -> ground zone on impact)
             const ri = c.rankIdx(rank, 5);
             const delta = ctx.cursor.sub(pos.p);
             const dist = @min(delta.len(), w_range);
@@ -473,7 +441,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Fling
             const ri = c.rankIdx(rank, 5);
             const target = findFlingTarget(g, e, ctx.cursor);
             if (target.isNone()) return;
@@ -486,7 +453,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const fling_dmg = e_base_dmg[ri] + hp_bonus + 0.55 * ctx.stats.ap;
             g.hit(.{ .src = e, .dst = target, .amount = fling_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
 
-            // Throw behind Singed
             const back_dir = if (pos.p.dist(tp) > 5.0) pos.p.sub(tp).norm() else Vec2.fromAngle(pos.face).mul(-1.0);
             var throw_d = e_throw_dist;
             while (throw_d > 100.0 and !g.nav.walkable(pos.p.add(back_dir.mul(throw_d)))) throw_d -= 25.0;
@@ -509,7 +475,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Insanity Potion
             d.u[1] = @min(3, rank);
             d.f[2] = r_dur;
             d.f[10] = 0;
@@ -549,8 +514,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 test "singed passive grants move speed stacks near enemy heroes" {
     const g = try c.testDuel(.singed);
     defer g.destroy();
@@ -561,14 +524,12 @@ test "singed passive grants move speed stacks near enemy heroes" {
     const h = g.w.get(p, .hero).?;
     h.mp = g.w.get(p, .stats).?.mp;
 
-    // Start away from foe so passive is initially inactive.
     const spot = c.posOf(g, p);
     g.teleport(foe, spot.add(.{ .x = 800, .y = 0 }));
     g.tick();
     c.runSim(g, 0.05);
     const ms_base = g.w.get(p, .stats).?.ms;
 
-    // Move foe within passive range (250)
     g.teleport(foe, spot.add(.{ .x = 150, .y = 0 }));
     g.tick();
     c.runSim(g, 0.05);
@@ -596,14 +557,12 @@ test "singed Q toggles poison trail, drains mana, and damages enemies" {
     const mp_before = h.mp;
     const foe_before = g.w.get(foe, .health).?.hp;
 
-    // Toggle Q ON
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot } });
     c.runSim(g, 1.0);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[0]);
     try std.testing.expect(h.mp < mp_before);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_before);
 
-    // Toggle Q OFF
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot } });
     c.runSim(g, 0.05);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[0]);
@@ -626,7 +585,6 @@ test "singed W grounds and slows enemies" {
     g.tick();
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_spot } });
-    // Mid-flight: telegraph_ring is active, puddle has not landed yet
     c.runSim(g, 0.25);
     var saw_telegraph = false;
     var fq = g.w.query(&.{ .fx, .pos });
@@ -636,7 +594,6 @@ test "singed W grounds and slows enemies" {
     try std.testing.expect(saw_telegraph);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.grounded));
 
-    // After flight completes -> lands adhesive zone (slot 1) and applies slow + grounded
     c.runSim(g, 0.35);
     const fb = g.w.get(foe, .buffs).?;
     try std.testing.expect(fb.has(.slow));
@@ -660,13 +617,11 @@ test "singed E flings enemy behind and roots when thrown into W adhesive" {
     h.mp = g.w.get(p, .stats).?.mp;
 
     const spot = c.posOf(g, p);
-    // Foe stands up-right along mid lane; fling throws foe down-left into W adhesive.
     const foe_spot = spot.add(.{ .x = 100, .y = 100 });
     const behind_spot = spot.add(.{ .x = -280, .y = -280 });
     g.teleport(foe, foe_spot);
     g.tick();
 
-    // Place W adhesive behind Singed (wait for windup + arc flight), then Fling foe into it.
     g.command(p, .{ .cast = .{ .slot = 1, .at = behind_spot } });
     c.runSim(g, 0.50);
 
@@ -703,7 +658,6 @@ test "singed R boosts stats and poison applies grievous wounds" {
     try std.testing.expect(st_after.armor >= st_before.armor + 80);
     try std.testing.expect(st_after.mr >= st_before.mr + 80);
 
-    // Turn on Q while R is active -> enemy gets Grievous Wounds
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.grievous));

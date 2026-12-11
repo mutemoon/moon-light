@@ -1,13 +1,3 @@
-//! Sculpt Process & Causal Provenance Tracer (`anatomy/trace.zig`).
-//! Records TRUE geometric provenance at every stage of the pipeline:
-//!   Step 0 (Blueprint): ANSUR II joints & stature/breadth landmarks
-//!   Step 1 (Bones):     Per-region L1 bone mesh ranges + parameter displacement from preset baseline
-//!   Step 2 (Anchors):   Cortical OsteoAnchors extracted directly from sculpted L1 bones (+ shift vs baseline)
-//!   Step 3 (M-Paths):   L2 muscle origin/insertion BVH snaps onto L1 cortex + bone-wrapping spine curves
-//!   Step 4 (Muscles):   Per-muscle sculpted quad ranges growing along Step 3 trajectories
-//!   Step 5 (Fat):       L3 adipose pads sampling newly sculpted L2 muscle + L1 bone outer surface & lifting along surface normal
-//!   Step 6 (Skin):      L4 superficial veins & L5 XPBD elastic skin wrap over L1-L3
-//!   Step 7 (Final):     L6 style compilation (proxy face normals, Face SDF, colored outlines, hair)
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -114,7 +104,6 @@ pub const FatTrace = struct {
     surface_pts: [3]Vec3 = @splat(.{}),
     surface_normals: [3]Vec3 = @splat(Vec3.init(0, 0, 1)),
     final_pts: [3]Vec3 = @splat(.{}),
-    /// 0 = bone cortex support, 1 = L2 sculpted muscle fascia support
     support_kind: [3]u8 = .{ 1, 1, 1 },
     attach_shift_mm: f32 = 0.0,
     surface_gap_mm: f32 = 0.0,
@@ -184,7 +173,6 @@ pub const SculptTrace = struct {
         self.fats.clearRetainingCapacity();
     }
 
-    /// Lightweight ~50 KB clone used to hand off causal trace data from the async sculpt worker to the 60fps UI thread.
     pub fn cloneFrom(self: *SculptTrace, src: *const SculptTrace) !void {
         self.joints = src.joints;
         self.baseline_joints = src.baseline_joints;
@@ -228,12 +216,9 @@ pub const SculptTrace = struct {
         });
     }
 
-    /// Captures representative cortical osteological anchors from newly sculpted L1 bones
-    /// alongside their baseline coordinates to visualize parameter-driven bone displacement.
     pub fn recordOsteoAnchors(self: *SculptTrace, cur: *const anchors_mod.OsteoAnchors, base: *const anchors_mod.OsteoAnchors) !void {
         self.anchors.clearRetainingCapacity();
 
-        // Skull & Head-Neck
         try self.pushAnchor(.skull, cur.inion, base.inion);
         try self.pushAnchor(.skull, cur.chin_menton, base.chin_menton);
         try self.pushAnchor(.skull, cur.hyoid, base.hyoid);
@@ -245,7 +230,6 @@ pub const SculptTrace = struct {
             try self.pushAnchor(.skull, cur.temporal_line[si][2], base.temporal_line[si][2]);
         }
 
-        // Thorax & Spine
         for ([_]usize{ 0, 3, 6, 9, 12, 15, 18, 21, 23 }) |vi| {
             try self.pushAnchor(.thorax, cur.spinous[vi], base.spinous[vi]);
         }
@@ -259,7 +243,6 @@ pub const SculptTrace = struct {
             try self.pushAnchor(.thorax, cur.costal_arch[si][2], base.costal_arch[si][2]);
         }
 
-        // Pelvis
         try self.pushAnchor(.pelvis, cur.pubic_symphysis, base.pubic_symphysis);
         try self.pushAnchor(.pelvis, cur.sacrum_crest[1], base.sacrum_crest[1]);
         for (0..2) |si| {
@@ -271,7 +254,6 @@ pub const SculptTrace = struct {
             try self.pushAnchor(.pelvis, cur.acetabulum_sup[si], base.acetabulum_sup[si]);
         }
 
-        // Shoulder Girdle & Upper Limb
         for (0..2) |si| {
             try self.pushAnchor(.arm, cur.clavicle_curve[si][0], base.clavicle_curve[si][0]);
             try self.pushAnchor(.arm, cur.clavicle_curve[si][3], base.clavicle_curve[si][3]);
@@ -288,7 +270,6 @@ pub const SculptTrace = struct {
             try self.pushAnchor(.arm, cur.ulnar_styloid[si], base.ulnar_styloid[si]);
         }
 
-        // Lower Limb & Foot
         for (0..2) |si| {
             try self.pushAnchor(.leg, cur.greater_troch[si], base.greater_troch[si]);
             try self.pushAnchor(.leg, cur.fem_lat_condyle[si], base.fem_lat_condyle[si]);

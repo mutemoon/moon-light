@@ -1,11 +1,9 @@
-//! Contact sheets of everything that needs a server: the lobby, a LAN room, a remote match.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
 const App = @import("app.zig").App;
 const Sheet = @import("look.zig").Sheet;
 
-/// `lobby:URL|EMAIL|PASSWORD`: sign in to a local control plane, open a room, start it, and play a moment.
 pub fn lobbySheet(a: *App, spec: []const u8) !void {
     const online = @import("online.zig");
     var it = std.mem.splitScalar(u8, spec, '|');
@@ -37,7 +35,6 @@ pub fn lobbySheet(a: *App, spec: []const u8) !void {
     try a.leaveNet();
     try settle(a, 1);
     try sh.add("left");
-    // The server drops an empty match after a while and reports it.
     try settle(a, 22);
     try sh.add("result");
     try sh.finish("lobby");
@@ -47,7 +44,6 @@ pub fn lobbySheet(a: *App, spec: []const u8) !void {
     o.send("logout", .{});
     try settle(a, 1);
 }
-/// Host a LAN room (port 27600 must be free), choose bots, start, give up.
 pub fn lanSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
     a.hostLan();
@@ -71,7 +67,6 @@ pub fn lanSheet(a: *App, topic: []const u8) !void {
     std.debug.print("{{\"ok\":{},\"winner\":{?d}}}\n", .{ began and a.g.winner != null, a.g.winner });
     try a.leave();
 }
-/// Real time, frames not drawn.
 fn settle(a: *App, secs: f32) !void {
     const clock = std.Io.Clock.awake;
     const t0 = clock.now(a.io);
@@ -81,7 +76,6 @@ fn settle(a: *App, secs: f32) !void {
     }
 }
 
-/// `net:HOST:PORT/CODE`: join a running server in real time, walk up mid, and shoot what the player sees.
 pub fn netSheet(a: *App, invite: []const u8) !void {
     a.ident = @as(u64, @intCast(std.Io.Clock.real.now(a.io).nanoseconds)) | 1;
     a.join(invite);

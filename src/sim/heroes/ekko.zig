@@ -1,4 +1,3 @@
-//! Ekko, the Boy Who Shattered Time — mobile AP skirmisher/assassin with time-rewind ultimate.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -273,7 +272,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const pos = g.w.get(e, .pos).?;
 
-    // Maintain 4s Chronobreak position ring buffer & live interpolated timeline ghost at d.pt[1].
     ensureRingInit(d, pos.p);
     d.recast.full_cd = @max(0.0, d.recast.full_cd * (1.0 - c.dt * 0.25));
     d.stacks.timer -= c.dt;
@@ -285,7 +283,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     d.pt[1] = if (h.rank[3] > 0 and h.cd[3] <= 0) ghostDest(d) else .{};
 
-    // Emit short linear skillshot telegraph during Q windup.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((d.u[7] & flag_q_tele) == 0) {
             d.u[7] |= flag_q_tele;
@@ -306,12 +303,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[7] &= ~flag_q_tele;
     }
 
-    // Cancel pending W hologram clone if W windup was interrupted.
     if (h.cast.slot != 1 and d.u[6] == 0) {
         c.summon.killOldest(g, e, w_clone_tag, 0);
     }
 
-    // Decay passive stack / lockout timers.
     for (0..4) |i| {
         if (d.u[i] > 0) {
             d.f[i] -= c.dt;
@@ -324,10 +319,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Decay E empowered attack window.
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
 
-    // Handle Q Timewinder max-range 1.5s slowing field before snap-back & catch.
     if (d.u[4] >= 1 and d.u[4] <= 3) {
         var found_proj = false;
         var q = g.w.query(&.{ .proj, .pos });
@@ -390,7 +383,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Handle W Parallel Convergence: hologram orb lob, 1.75s dome convergence, and 3s detonation.
     if (d.u[6] > 0) {
         d.f[6] -= c.dt;
         const team = c.teamOf(g, e);
@@ -464,7 +456,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const st = g.w.get(e, .stats).?.*;
     const d = c.dynConst(h);
 
-    // W passive: missing-HP bonus magic damage against targets below 30% HP.
     if (h.rank[1] > 0) {
         if (g.w.get(target, .health)) |thp| {
             if (thp.hp < thp.max * 0.30) {
@@ -476,7 +467,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         }
     }
 
-    // E Phase Dive empowered attack.
     if (d.f[7] > 0) {
         const e_rank = h.rank[2];
         const e_dmg = 50.0 + 25.0 * @as(f32, @floatFromInt(e_rank -| 1)) + 0.40 * st.ap;
@@ -555,7 +545,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         return;
     }
 
-    // 3rd Resonance stack triggered!
     d.f[idx] = 5.0;
     setPassiveMark(g, src, dst, 0);
     const st = g.w.get(src, .stats).?.*;
@@ -735,7 +724,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const foe_hp = g.w.get(foe, .health).?;
     const hp0 = foe_hp.hp;
 
-    // Cast Q toward foe -> emits telegraph_rect during windup, hits outbound, expands at max range slowing, snaps back for return dmg.
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     c.runSim(g, 0.10);
     var saw_q_rect = false;
@@ -748,7 +736,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const hp_after_q_out = foe_hp.hp;
     try c.std.testing.expect(hp_after_q_out < hp0);
 
-    // Move foe to max range of Q (1000 units) to verify 1.5s slowing field (slot 0) and snapback return dmg.
     g.teleport(foe, spot.add(.{ .x = 1000, .y = 0 }));
     c.runSim(g, 0.3);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -760,7 +747,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     c.runSim(g, 1.8);
     try c.std.testing.expect(foe_hp.hp < hp_after_q_out);
 
-    // Test E dash + blink attack + 3rd hit Passive Resonance MS burst!
     g.teleport(foe, spot.add(.{ .x = 550, .y = 0 }));
     g.tick();
     const hp_before_e = foe_hp.hp;
@@ -771,7 +757,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     try c.std.testing.expect(foe_hp.hp < hp_before_e);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // Test W delayed zone (telegraph_ring + clone + arc_h orb + slot 1 field) + Ekko inside -> shield + 2.25s stun!
     const w_spot = c.posOf(g, p);
     g.teleport(foe, w_spot.add(.{ .x = 120, .y = 0 }));
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_spot } });
@@ -799,7 +784,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.shield));
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Test R Chronobreak live ghost pt[1], rewind (telegraph_ring during windup) + heal + AoE blast!
     const anchor = c.posOf(g, p);
     c.runSim(g, 0.5);
     const pt1 = g.w.get(p, .hero).?.kit.dyn.pt[1];

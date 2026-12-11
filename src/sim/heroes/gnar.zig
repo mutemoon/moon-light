@@ -1,4 +1,3 @@
-//! Gnar (纳尔) — Rage-driven dual-form yordle: agile Mini Gnar (Boomerang/Hyper/Hop) and tanky Mega Gnar (Wallop/GNAR! wall-slam).
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -36,7 +35,6 @@ const gnar_throw_arc_h: f32 = 0.50;
 const gnar_wall_step: f32 = 25.0;
 const gnar_wall_slam_radius: f32 = 220.0;
 
-/// Static hero definition for Gnar (Mini Form 0 / Mega Form 1).
 pub const def: data.HeroDef = .{
     .name = "纳尔",
     .title = "迷失之牙",
@@ -376,19 +374,16 @@ fn findBounceUnit(g: *Game, self: Entity, center: Vec2, radius: f32) bool {
     return false;
 }
 
-/// Adjusts attack range (400..500 in Mini Gnar, 175 in Mega via alt_form delta -325) and Mini Gnar bonus MS/AS.
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     if (h.spell.form == 0) {
         s.range += c.effect.levelLerp(h.level, 0.0, 100.0);
         s.ms += 10.0;
         s.as_pct += 0.015 * @as(f32, @floatFromInt(h.level -| 1));
     } else {
-        // Keep base 500 pre-delta so alt_form.range_delta (-325) lands cleanly at 175 melee range.
         s.range += 100.0;
     }
 }
 
-/// Blocks Mini W (passive Hyper) and Mini R (Mega-only) active casts while in Mini form.
 pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
     _ = g;
     _ = e;
@@ -397,13 +392,11 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     return true;
 }
 
-/// Returns 0 in Mini Gnar and 1 in Mega Gnar so .zon VFX beats route per-form variants.
 pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
     _ = slot;
     return h.spell.form;
 }
 
-/// Tracks current form in dyn.u[7] on cast start; directional windup telegraphs emit in tick() once h.cast.at is populated.
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     _ = g;
     _ = e;
@@ -412,7 +405,6 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     d.u[7] = h.spell.form;
 }
 
-/// When Mini Gnar hits 100 Rage, casting any leveled ability immediately transforms to Mega Gnar and casts its Mega version.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     if (h.spell.form != 0 or h.mp < max_rage or slot >= 4) return false;
     if (h.rank[slot] == 0 or h.spell.alt_cd[slot] > 0) return false;
@@ -425,7 +417,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return true;
 }
 
-/// Manages Rage initialization, Rage Gen/decay, Mega transform timers, boomerang/boulder catches, Hyper decay, Hop/Crunch landings, and R wall-slam impact.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[0] == 0) {
@@ -433,7 +424,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (h.spell.form == 0 and d.f[1] == 0) h.mp = 0;
     }
 
-    // Emit Mega Q/W/R windup telegraphs once h.cast.at is populated.
     if (h.spell.form == 1 and h.cast.slot < 4 and h.cast.t > 0) {
         if (d.f[10] <= 0) {
             d.f[10] = 1;
@@ -507,7 +497,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     d.u[7] = h.spell.form;
 
-    // Track Hyper 3s stack timers and clear expired marker buffs.
     for (0..3) |i| {
         if (d.f[4 + i] <= 0) continue;
         d.f[4 + i] -= c.dt;
@@ -519,7 +508,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Track Boomerang Throw catch (u[1] == 1) and Mega Boulder Toss landing/pickup (u[1] == 2).
     if (d.u[1] == 1) {
         if (g.w.get(d.ent[0], .proj)) |p| {
             if (p.mode == .boomerang_out and p.nhits > 0 and p.left > 250.0) {
@@ -544,7 +532,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.w.get(d.ent[0], .pos)) |pp| {
             d.pt[0] = pp.p;
         } else {
-            // Check whether projectile.zig already emitted the explosion area on unit collision; if not, detonate at end position.
             var exploded = false;
             for (g.events.items) |ev| {
                 if (ev == .area and ev.area.src.eql(e) and c.std.mem.eql(u8, ev.area.a.name, def.alt_abilities.?[0].name)) {
@@ -567,7 +554,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Mega Q boulder pickup refund.
     if (d.f[8] <= 0) {
         for (&g.fields.list) |*f| {
             if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 0) {
@@ -580,7 +566,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Mega R wall-slam impact VFX beat when thrown target hits the terrain wall.
     if (d.f[9] > 0) {
         d.f[9] -= c.dt;
         if (d.f[9] <= 0) {
@@ -590,7 +575,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Resolve Mini Hop / Mega Crunch landing impacts.
     if (d.u[6] != 0) {
         const m = g.w.get(e, .mover) orelse return;
         if (m.dash_t <= 0) {
@@ -619,7 +603,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-/// Builds Rage when dealing damage in Mini Gnar and applies Hyper stacks.
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     _ = dealt;
     if (flags.proc or h.spell.form != 0) return;
@@ -629,7 +612,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!tu.kind.structure() and h.rank[1] > 0) applyHyperStack(g, src, dst, h, tu);
 }
 
-/// Builds Rage when taking damage in Mini Gnar.
 pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, max_hp: f32, dealt: f32, dtype: data.DamageType) void {
     _ = g;
     _ = e;
@@ -639,7 +621,6 @@ pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, max_hp: f32, dealt: f32, dtype
     addRage(h, 2.5);
 }
 
-/// Executes Mini Gnar and Mega Gnar abilities.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     if (ctx.spell.def == &c.data.hero(ctx.spell.owner_kind).abilities[ctx.spell.origin_slot]) {
         castMini(ctx);
@@ -788,7 +769,6 @@ fn castGnarUlt(ctx: c.kit_api.CastCtx, pos: Vec2, dir: Vec2) void {
     }
 }
 
-/// Custom bot combo: Mini Gnar kites with Q/E and unleashes Mega R -> W -> Q -> E engage at 100 Rage.
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const g = ctx.g;
     const e = ctx.e;
@@ -862,7 +842,6 @@ test "gnar kit" {
         const ehp = g.w.get(enemy, .health).?;
         const before = ehp.hp;
 
-        // Verify Mini castVariant, Hyper 1-stack / 2-stack marker buffs, and 3-hit proc.
         try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.42);
@@ -873,13 +852,11 @@ test "gnar kit" {
         try std.testing.expect(h.mp > 0);
         g.command(g.player, .stop);
 
-        // Mini Hop uses 3D parabolic arc_h.
         g.command(g.player, .{ .cast = .{ .slot = 2, .at = p.add(.{ .x = 350, .y = 0 }) } });
         c.runSim(g, 0.05);
         try std.testing.expect(g.w.get(g.player, .mover).?.dash_arc_h > 1.0);
         c.runSim(g, 1.0);
 
-        // Full Rage transforms to Mega Gnar on next ability cast and emits Mega W telegraph_rect.
         h.mp = max_rage;
         const mp_p = c.posOf(g, g.player);
         g.teleport(enemy, mp_p.add(.{ .x = 200, .y = 0 }));
@@ -899,7 +876,6 @@ test "gnar kit" {
         c.runSim(g, 0.5);
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.stun));
 
-        // Mega Q Boulder Toss fires vfx_variant=1 projectile and leaves pickable boulder field in slot 0.
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = mp_p.add(.{ .x = 0, .y = 500 }) } });
         c.runSim(g, 0.45);
         var saw_boulder_proj = false;
@@ -917,7 +893,6 @@ test "gnar kit" {
         };
         try std.testing.expect(saw_boulder_field);
 
-        // Mega E Crunch sets high dash_arc_h and Mega R throws enemy with dash_arc_h.
         g.command(g.player, .{ .cast = .{ .slot = 2, .at = mp_p.add(.{ .x = 300, .y = 0 }) } });
         c.runSim(g, 0.25);
         try std.testing.expect(g.w.get(g.player, .mover).?.dash_arc_h > 2.0);
@@ -934,12 +909,10 @@ test "gnar kit" {
         h.kit.dyn.u[0] = 1;
         h.mp = 0;
 
-        // Verify stats scaling for Mini (500 at lv18) vs Mega (175).
         var st_mini = def.base;
         stats(h, &st_mini);
         try std.testing.expectEqual(@as(f32, 500), st_mini.range);
 
-        // Verify 3-stack Hyper proc deals magic damage and grants MS.
         const eu = g.w.get(enemy, .unit).?;
         applyHyperStack(g, g.player, enemy, h, eu);
         applyHyperStack(g, g.player, enemy, h, eu);
@@ -947,7 +920,6 @@ test "gnar kit" {
         applyHyperStack(g, g.player, enemy, h, eu);
         try std.testing.expect(g.w.get(g.player, .buffs).?.has(.ms));
 
-        // Verify Mega transform, Rage drain, and Tired revert.
         h.mp = max_rage;
         transformToMega(g, g.player, h);
         try std.testing.expectEqual(@as(u8, 1), h.spell.form);

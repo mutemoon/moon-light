@@ -1,4 +1,3 @@
-//! 砺 (Grit): 渗裂五层流血与沸势、Q 旋斧内外圈回血、W 沉劈返蓝减冷、E 拽斧拉扯、R 断坯真伤重施。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");

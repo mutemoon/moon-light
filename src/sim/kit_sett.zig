@@ -1,4 +1,3 @@
-//! 魁 (Brawl): 蓄劲物理蓄盾、Q 连拳最大生命伤、W 轰劲护盾真伤拳、E 夹撞双侧眩晕、R 抱砸开团。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");

@@ -1,5 +1,3 @@
-//! Aphelios (The Weapon of the Faithful): 5-weapon Moonlight cycle (Calibrum, Severum,
-//! Gravitum, Infernum, Crescendum), Phase swap (W), Queue Preview (E), and Moonlight Vigil (R).
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -361,7 +359,6 @@ fn hasGravitumSlowedEnemy(g: *Game, src: Entity) bool {
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    // Weapon Master bonus stats scaling with Q/W/E allocations.
     s.ad += 4.0 * @as(f32, @floatFromInt(h.rank[0]));
     s.as_pct += 0.09 * @as(f32, @floatFromInt(h.rank[1]));
     s.lethality += 4.5 * @as(f32, @floatFromInt(h.rank[2]));
@@ -389,7 +386,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     ensureInit(h);
     const d = c.dyn(h);
 
-    // W Phase swaps mainhand and offhand weapons at any rank once CD/assemble allow.
     if (slot == 1) {
         if (h.cd[1] > 0 or d.f[0] > 0 or h.cast_lock > 0) return false;
         const m = g.w.get(e, .mover) orelse return false;
@@ -423,7 +419,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         .vfx_variant = weaponVariant(d.u[0]),
     };
 
-    // Consume Calibrum mark on direct basic attack for bonus offhand-infused damage.
     if (!d.ent[0].isNone() and d.f[1] > 0 and target.eql(d.ent[0])) {
         clearCalibrumMark(g, e, h);
         mod.bonus += 15.0 + 15.0 * @as(f32, @floatFromInt(@max(1, h.rank[0]))) + 0.20 * bonusAd(h, st);
@@ -463,7 +458,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Weapon-specific Moonlight skill (costs 10 ammo + level-scaled 10..8s CD).
             h.cd[0] = qCooldown(h, st);
             h.cd_max[0] = h.cd[0];
             const active_w = d.u[0];
@@ -551,7 +545,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         }
                     }
                 },
-                else => { // Crescendum - Sentry turret firing offhand weapon attacks
+                else => {
                     const delta = ctx.cursor.sub(pos);
                     const place = if (delta.len() > crescendum_q_ab.range) pos.add(dir.mul(crescendum_q_ab.range)) else ctx.cursor;
                     const turret_ad = c.effect.levelLerp(h.level, 35.0, 125.0) +
@@ -581,7 +575,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Passive Queue Preview / Minor Buff (AS + Lethality pulse; rotates reserve queue in sandbox).
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             if (g.w.get(e, .buffs)) |b| {
                 b.add(.{
@@ -604,7 +597,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.fx(pos, .{ .kind = .burst, .dur = 0.3, .radius = 100, .color = color });
         },
         3 => {
-            // R: Moonlight Vigil
             d.f[8] = 0;
             const explode_r: f32 = if (h.level >= 11) 350.0 else 250.0;
             const dmg = r_ab.damage(ctx.spell.rank, .{ .ad = bad, .ap = st.ap });
@@ -666,7 +658,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - dt);
     if (d.f[8] > 0) d.f[8] = @max(0.0, d.f[8] - dt);
 
-    // Emit windup telegraphs & R levitation gate while winding up Q or R.
     if (h.cast.slot == 0) {
         if (d.f[9] == 0) {
             d.f[9] = 1;
@@ -728,11 +719,9 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[8] > 0) d.f[8] = 0;
     }
 
-    // Clear resolved projectile trackers at end of tick (after damageSystem ran).
     if (!d.ent[1].isNone() and g.w.get(d.ent[1], .proj) == null) d.ent[1] = .none;
     if (!d.ent[2].isNone() and g.w.get(d.ent[2], .proj) == null) d.ent[2] = .none;
 
-    // Calibrum mark timer & 1800-range follow-up snipe when targeting marked enemy.
     if (d.f[1] > 0) {
         d.f[1] -= dt;
         if (d.f[1] <= 0 or g.aliveUnit(d.ent[0]) == null) {
@@ -768,7 +757,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Severum Q (Onslaught) rapid alternating hits + visible alternating bolts.
     if (d.f[2] > 0) {
         d.f[2] -= dt;
         d.f[3] -= dt;
@@ -813,7 +801,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Crescendum Sentry turrets apply their stored offhand weapon effect on each shot.
     var sq = g.w.query(&.{ .summon, .attack, .order, .unit });
     while (sq.next()) |r| {
         const s = r.get(.summon);
@@ -832,7 +819,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     const d = c.dyn(h);
     const st = g.w.get(src, .stats).?.*;
 
-    // Calibrum Q Moonshot projectile marks the struck enemy & emits teal impact burst.
     if (flags.ability and !flags.proc and !d.ent[2].isNone()) {
         const near_q = if (g.w.get(d.ent[2], .pos)) |qp| c.posOf(g, dst).dist(qp.p) <= 240 + tu.radius else false;
         if (near_q) {
@@ -843,7 +829,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // R Moonlight Vigil impact triggers active mainhand weapon bonus effect & weapon-tinted .area.
     if (flags.ability and !flags.proc and !d.ent[1].isNone()) {
         const near_r = if (g.w.get(d.ent[1], .pos)) |rp| c.posOf(g, dst).dist(rp.p) <= 320 + tu.radius else false;
         if (near_r) {
@@ -886,7 +871,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Basic attacks trigger the current mainhand weapon's passive on-hit effect.
     if (flags.basic and !flags.proc and !tu.kind.structure()) {
         if (d.u[0] == @intFromEnum(Weapon.severum)) {
             const heal_pct = c.effect.levelLerp(h.level, 0.02, 0.07);
@@ -1007,14 +991,12 @@ test "aphelios kit" {
         c.runSim(g, 0.1);
         mh.mp = g.w.get(me, .stats).?.mp;
 
-        // Initial state: Calibrum (+100 range) mainhand, Severum offhand, 50/50 ammo.
         try std.testing.expectEqual(@as(u8, 0), mainWeapon(mh));
         try std.testing.expectEqual(@as(u8, 1), offWeapon(mh));
         try std.testing.expectEqual(@as(f32, calibrum_extra_range), extraRange(mh));
         try std.testing.expectEqual(@as(u8, 50), mh.kit.dyn.u[4]);
         try std.testing.expectEqual(@as(u8, 50), mh.kit.dyn.u[5]);
 
-        // W Phase swaps Calibrum <-> Severum, clears +100 range bonus, and emits swap area event.
         g.events.clearRetainingCapacity();
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
         try std.testing.expectEqual(@as(u8, 1), mainWeapon(mh));
@@ -1026,7 +1008,6 @@ test "aphelios kit" {
         }
         try std.testing.expect(saw_w_area);
 
-        // Swap back to Calibrum, fire Moonshot Q (0.40s windup telegraph, spends 10 ammo -> 40), mark enemy.
         c.runSim(g, 0.9);
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
         try std.testing.expectEqual(@as(u8, 0), mainWeapon(mh));
@@ -1046,7 +1027,6 @@ test "aphelios kit" {
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
 
-        // Burn remaining 40 Calibrum ammo via Q casts -> cycles automatically to Gravitum (2).
         for (0..4) |_| {
             c.runSim(g, 8.5);
             g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
@@ -1055,7 +1035,6 @@ test "aphelios kit" {
         try std.testing.expectEqual(@as(u8, 2), mainWeapon(mh));
         try std.testing.expectEqual(@as(u8, 50), mh.kit.dyn.u[4]);
 
-        // Gravitum basic attack slows foe, then Binding Eclipse Q roots foe.
         c.runSim(g, 1.2);
         const fhp = g.w.get(foe, .health).?;
         fhp.hp = fhp.max;
@@ -1067,13 +1046,11 @@ test "aphelios kit" {
         c.runSim(g, 0.5);
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-        // E Queue Preview rotates reserve queue in sandbox and grants AS/lethality buff.
         const q_next_before = mh.kit.dyn.u[2];
         g.command(me, .{ .cast = .{ .slot = 2, .at = c.posOf(g, me) } });
         c.runSim(g, 0.2);
         try std.testing.expect(mh.kit.dyn.u[2] != q_next_before);
 
-        // R Moonlight Vigil levitates during 0.60s windup, emits telegraph_rect, and damages foe.
         g.command(me, .stop);
         fhp.hp = fhp.max;
         const hp_before_r = fhp.hp;

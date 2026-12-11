@@ -1,4 +1,3 @@
-//! `.zon` effects that change how a unit is drawn: overrides, marked-enemy extras, summons.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -27,7 +26,6 @@ const liveRuleActive = kit.liveRuleActive;
 const findSummonDef = kit.findSummonDef;
 const drawPropOpt = kit.drawPropOpt;
 
-/// Does a live rule of whoever applied `kind` to `target` draw that buff itself (so the stock icon steps aside)?
 fn sourceDrawsBuff(g: *Game, target: game.Entity, kind: game.comp.BuffKind, comptime drawsIt: fn (*const zon.LiveRule) bool) bool {
     const m = ensureMgr() orelse return false;
     const bf = g.w.get(target, .buffs) orelse return false;

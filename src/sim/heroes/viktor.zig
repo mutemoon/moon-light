@@ -1,4 +1,3 @@
-//! Clean-room implementation of Viktor (维克托) from `docs/wiki/viktor.md`.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;

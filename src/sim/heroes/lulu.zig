@@ -1,4 +1,3 @@
-//! Lulu — The Fae Sorceress: enchanter mage with Pix 3-bolt passive, Q dual Glitterlance, W Whimsy polymorph/haste, E shield/damage Pix tether, and R Wild Growth.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -418,7 +417,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 ahp.hp = @min(ahp.max, ahp.hp + bonus_hp);
             }
 
-            // Enlarge ally radius and spawn Wild Growth aura field.
             var orig_rad: f32 = 65.0;
             if (g.w.get(ally, .unit)) |au| {
                 var already = false;
@@ -435,7 +433,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
 
-            // Clear any prior Wild Growth field on same target before spawning fresh one.
             for (&g.fields.list) |*f| {
                 if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_wild_growth and f.target.eql(ally)) {
                     f.* = .{};
@@ -463,7 +460,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
 
-    // Resolve Whimsy homing projectile arrival (polymorph + burst) if not intercepted far away.
     const w_proj = h.kit.dyn.ent[idx_w_proj];
     if (!w_proj.isNone()) {
         const w_tgt = h.kit.dyn.ent[idx_w_tgt];
@@ -481,7 +477,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Sync Pix host position and assist shielded ally basic attacks.
     if (findPixField(g, e)) |pf| {
         if (g.aliveUnit(pf.target)) |tu| {
             pf.p = c.posOf(g, pf.target);
@@ -506,7 +501,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[idx_pix_away] = 0;
     }
 
-    // Maintain Wild Growth slowing aura and restore ally radius on expiry.
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.tag != tag_wild_growth) continue;
         const alive = g.aliveUnit(f.target) != null;
@@ -609,12 +603,10 @@ test "lulu W polymorphs enemy and grants AS + MS to ally" {
     c.runSim(g, 0.05);
     g.tick();
 
-    // Enemy mode: polymorph.
     g.command(g.player, .{ .cast = .{ .slot = slot_w, .at = .{ .x = 6750, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.polymorph));
 
-    // Reset W cooldown and test ally mode: +AS and +MS.
     g.w.get(g.player, .hero).?.cd[slot_w] = 0;
     const base_as = g.w.get(ally, .stats).?.as_pct;
     const base_ms = g.w.get(ally, .stats).?.ms;
@@ -636,7 +628,6 @@ test "lulu E shields ally and damages enemy with Pix tether" {
     g.w.get(g.player, .hero).?.mp = 1000;
     g.tick();
 
-    // Ally shield + src tag + slot_e Pix field.
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 6250, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 150.0);
@@ -646,7 +637,6 @@ test "lulu E shields ally and damages enemy with Pix tether" {
     try std.testing.expect(has_src_shield);
     try std.testing.expectEqual(slot_e, findPixField(g, g.player).?.slot);
 
-    // Enemy damage + Pix attachment.
     g.w.get(g.player, .hero).?.cd[slot_e] = 0;
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 6850, .y = 7000 } } });

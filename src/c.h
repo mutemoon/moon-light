@@ -1,4 +1,4 @@
-#define VK_ENABLE_BETA_EXTENSIONS // portability-subset feature struct
+#define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
 #if !defined(__APPLE__) || !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 #ifndef MOON_IOS

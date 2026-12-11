@@ -227,7 +227,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.mp = 0;
     }
 
-    // Recent damage taken buckets (4 x 0.5s = 2.0s window)
     d.f[4] += c.dt;
     while (d.f[4] >= 0.5) {
         d.f[4] -= 0.5;
@@ -235,13 +234,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[d.u[6]] = 0;
     }
 
-    // Ferocity decay out of combat
     if (h.mp > 0) {
         d.f[6] -= c.dt;
         if (d.f[6] <= 0) spendAllFerocity(h);
     }
 
-    // Q empowered-attack and AS buff timers
     if (d.f[7] > 0) {
         d.f[7] -= c.dt;
         if (d.f[7] <= 0) {
@@ -260,7 +257,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const pos = g.w.get(e, .pos).?;
 
-    // Emit E windup telegraph during cast
     if (h.cast.slot == 2) {
         if ((d.u[7] & 0x01) == 0) {
             d.u[7] |= 0x01;
@@ -280,7 +276,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[7] &= ~@as(u8, 0x01);
     }
 
-    // R fade -> camouflage -> reveal nearest enemy
     if (d.u[3] == 1) {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
@@ -304,14 +299,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Leap readiness from brush or R camouflage
     if (u.brush != 0 or d.u[3] == 2) {
         d.f[10] = leap_linger;
     } else if (d.f[10] > 0) {
         d.f[10] = @max(0.0, d.f[10] - c.dt);
     }
 
-    // Trigger leap dash onto basic-attack target when outside melee range
     const at = g.w.get(e, .attack).?;
     const m = g.w.get(e, .mover).?;
     if (d.u[5] != 0 and m.dash_t <= 0 and at.windup <= 0) {
@@ -651,7 +644,6 @@ test "rengar kit" {
         const ph = g.w.get(p, .hero).?;
         try c.std.testing.expectEqual(@as(f32, 0), ph.mp);
 
-        // Q builds Ferocity, emits .area VFX on strike, and deals bonus damage on basic attack
         const hp0 = g.w.get(foe, .health).?.hp;
         g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
@@ -666,7 +658,6 @@ test "rengar kit" {
         try c.std.testing.expect(saw_q_area);
         g.command(p, .{ .stop = {} });
 
-        // W heals 50% of recent damage taken and builds Ferocity
         g.hit(.{ .src = foe, .dst = p, .amount = 400, .dtype = .true_damage });
         c.runSim(g, 0.1);
         const php_before_w = g.w.get(p, .health).?.hp;
@@ -674,7 +665,6 @@ test "rengar kit" {
         c.runSim(g, 0.4);
         try c.std.testing.expect(g.w.get(p, .health).?.hp > php_before_w);
 
-        // E emits telegraph_rect during windup, spawns vfx_slot=2 projectile, slows and builds Ferocity
         g.teleport(foe, .{ .x = 6850, .y = 7000 });
         g.tick();
         const hp_before_e = g.w.get(foe, .health).?.hp;
@@ -698,7 +688,6 @@ test "rengar kit" {
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-        // 4 Ferocity Empowered W cleanses stun and emits variant=1 area
         ph.mp = 4.0;
         _ = c.effect.applyCc(g, foe, p, .stun, 2.0, 1.0);
         try c.std.testing.expect(g.w.get(p, .buffs).?.has(.stun));
@@ -713,7 +702,6 @@ test "rengar kit" {
         };
         try c.std.testing.expect(saw_emp_w_area);
 
-        // 4 Ferocity Empowered E spawns vfx_variant=1 projectile and roots 1.75s
         ph.mp = 4.0;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.05);
@@ -727,7 +715,6 @@ test "rengar kit" {
         c.runSim(g, 0.6);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-        // R grants camouflage, MS, marks nearest hero, leaps with arc_h, emits R area, and shreds armor
         g.command(p, .{ .move = c.posOf(g, p) });
         g.teleport(foe, .{ .x = 6950, .y = 7000 });
         g.tick();
@@ -759,7 +746,6 @@ test "rengar kit" {
         }
         try c.std.testing.expect(hunt_mark_cleared);
 
-        // Bonetooth Necklace unique hero takedowns grant % AD
         const ad0 = g.w.get(p, .stats).?.ad;
         onHeroTakedown(g, p, foe);
         g.tick();

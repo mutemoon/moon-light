@@ -1,4 +1,3 @@
-//! 克烈 (Kled) — 暴脾气骑士，骑乘/下马双形态、捕熊陷阱、暴力倾向、二段跃击与全军冲锋。
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -234,14 +233,12 @@ fn dismount(g: *Game, e: Entity, h: *comp.Hero) void {
     h.spell.form = 1;
     d.f[0] = 0;
 
-    // Save mounted Q cooldown, arm Pocket Pistol charges.
     h.spell.alt_cd[0] = h.cd[0];
     h.spell.alt_cd_max[0] = h.cd_max[0];
     h.cd[0] = 0;
     h.cd_max[0] = 1;
     c.spellbook.initCharges(h, 0, 2, 12.0, 2);
 
-    // Cancel E2 recast / R charge cleanly when dismounting.
     if (d.recast.active()) {
         clearStatsMark(g, e, d.ent[2], 1.0);
         h.cd[2] = d.recast.full_cd;
@@ -376,13 +373,11 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const d = c.dyn(h);
     const b = g.w.get(e, .buffs) orelse return false;
 
-    // E cancels Q recover lock cleanly.
     if (slot == 2 and mounted(h) and h.cast.slot == 255 and h.cast_lock > 0 and !d.recast.active() and h.cd[2] <= 0 and h.rank[2] > 0) {
         h.cast_lock = 0;
         return false;
     }
 
-    // E2 recast toward marked E1 target.
     if (slot == 2 and mounted(h) and d.recast.active()) {
         if (h.cast_lock > 0 or h.cd[2] > 0 or c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
         const mark = d.ent[2];
@@ -434,7 +429,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => if (mounted(h)) {
-            // Bear Trap on a Rope
             const rank = ctx.spell.rank;
             const proj_e = c.projectile.spawnLinear(g, .{
                 .src = e,
@@ -458,7 +452,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.pt[0] = pos.add(dir.mul(u_rad));
             d.f[1] = 30.0 + 20.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.45 * ctx.stats.ad;
         } else {
-            // Pocket Pistol (dismounted Q)
             const pellet_dmg = ctx.dmg / 3.0;
             const base_ang = dir.angle();
             const offsets = [_]f32{ -0.16, -0.08, 0.0, 0.08, 0.16 };
@@ -608,7 +601,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!flags.ability or flags.proc) return;
     const d = c.dyn(h);
 
-    // Mounted Q Bear Trap projectile hit detection.
     if (mounted(h) and d.u[0] == 1 and !d.ent[0].isNone()) {
         if (tu.kind == .hero and g.aliveUnit(dst) != null) {
             const dp = c.posOf(g, dst);
@@ -631,7 +623,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Dismounted Q Pocket Pistol hit restores Courage.
     if (!mounted(h)) {
         addCourage(g, src, h, if (tu.kind == .hero) courage_q_hero else courage_q_unit);
     }
@@ -676,7 +667,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Emit Q windup telegraph once on the first active cast tick.
     if (h.cast.slot == 0) {
         if (d.u[7] == 0) {
             d.u[7] = 1;
@@ -707,17 +697,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[7] = 0;
     }
 
-    // Passive courage growth when dismounted.
     if (!mounted(h)) {
         addCourage(g, e, h, courage_passive_rate * c.dt);
     }
 
-    // Q Bear Trap projectile & tether tracking.
     if (d.u[0] == 1) {
         if (g.w.get(d.ent[0], .pos)) |pp| {
             d.pt[0] = pp.p;
         } else {
-            // Projectile expired or hit a non-hero unit.
             d.u[0] = 0;
             d.ent[0] = .none;
         }
@@ -752,7 +739,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W window expiration.
     if (d.u[2] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
@@ -764,7 +750,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[4] = @max(0.0, d.f[4] - c.dt);
     }
 
-    // E2 recast window expiration.
     if (d.recast.tick(c.dt)) |cd_rem| {
         clearStatsMark(g, e, d.ent[2], 1.0);
         h.cd[2] = cd_rem;
@@ -772,7 +757,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.ent[2] = .none;
     }
 
-    // E dash wake timer.
     if (d.f[9] > 0) {
         const dashing = if (g.w.get(e, .mover)) |mv| mv.dash_t > 0 else false;
         if (!mounted(h) or !dashing) {
@@ -782,7 +766,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R charge & ally trail.
     if (d.u[5] == 1) {
         if (!mounted(h)) {
             clearStatsMark(g, e, d.ent[3], 2.0);
@@ -909,8 +892,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ---------------------------------------------------------------------- tests
-
 fn setupFoe(g: *Game, at: Vec2) Entity {
     const foe = g.heroes[1][0];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
@@ -930,7 +911,6 @@ test "kled P: skaarl absorbs dismount damage and courage remounts" {
     const mounted_max = hp.max;
     const kled_only_max = mounted_max - skaarlMaxHp(h.level);
 
-    // Lethal Skaarl damage dismounts without killing Kled.
     const big_hit = hp.hp - kled_only_max + 300;
     g.hit(.{ .src = foe, .dst = p, .amount = big_hit, .dtype = .true_damage });
     g.tick();
@@ -941,7 +921,6 @@ test "kled P: skaarl absorbs dismount damage and courage remounts" {
     try std.testing.expect(hp.max < mounted_max);
     try std.testing.expect(hp.hp >= kled_only_max - 5);
 
-    // Basic attacks while dismounted build courage and remount at 100.
     g.command(p, .{ .attack = foe });
     c.runSim(g, 6.0);
     g.command(p, .stop);
@@ -979,7 +958,6 @@ test "kled Q: mounted bear trap tethers and yanks, blocked by minions" {
     };
     try std.testing.expect(saw_tether_field);
 
-    // Wait past 1.5s tether for yank & pull damage + area yank burst.
     g.events.clearRetainingCapacity();
     c.runSim(g, 1.4);
     try std.testing.expect(foe_hp.hp < hp_after_hit);
@@ -995,7 +973,6 @@ test "kled Q: mounted bear trap tethers and yanks, blocked by minions" {
     };
     try std.testing.expect(tether_cleared);
 
-    // Minion blocks Q before reaching hero behind it.
     g.w.get(p, .hero).?.cd[0] = 0;
     g.teleport(foe, .{ .x = 7000, .y = 7000 });
     const minion = g.spawnMinion(.melee, 1, 1, .{ .x = 6650, .y = 7000 }, false);
@@ -1093,7 +1070,6 @@ test "kled E: jousting dashes, damages, grants MS and recasts to marked target" 
     }
     try std.testing.expect(saw_e1_mark);
 
-    // Move target slightly away, then recast E2 back onto marked target.
     g.teleport(foe, .{ .x = 7100, .y = 7000 });
     g.tick();
     g.events.clearRetainingCapacity();

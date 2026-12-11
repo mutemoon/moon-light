@@ -1,4 +1,3 @@
-//! What every event looks like, written only with the vfx.zig vocabulary. One hue per hero + moon + gold. Rules: docs/art.md.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -35,7 +34,6 @@ const m3 = vfx.m3;
 const pi = std.math.pi;
 const moon = style.moon;
 const gold = style.gold;
-/// Sim positions and sizes are in units; everything here is drawn in metres.
 const toM: f32 = 1.0 / map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
@@ -224,8 +222,6 @@ fn onKill(v: *Vfx, k: anytype) void {
     }
 }
 
-// --------------------------------------------------------------- per frame
-
 pub fn frame(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     projectiles(v, g, b, alpha, dt);
     zones(v, g, b);
@@ -336,7 +332,6 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         const face = if (ps.p.dist(ps.prev) > 0.01) ps.p.sub(ps.prev).angle() else ps.face;
         const u = g.w.get(pr.src, .unit);
         const is_tower = if (u) |x| x.kind == .tower else false;
-        // Homing shots leave a tall muzzle and drop onto the target.
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
             const left = p.dist(wm(tp.prev.lerp(tp.p, alpha)));
@@ -456,8 +451,7 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         if (m.dash_t > 0 and m.dash_slot == 254) {
             v.emit(.{ .kind = .spark, .n = v.rate(64, dt), .p = at(p, 0.95), .dir = vfx.dir3(m.dash_vel.angle() + pi), .speed = .{ 1.5, 3.8 }, .stretch = 0.10, .life = .{ 0.14, 0.24 }, .s0 = 0.16, .s1 = 0.04, .col = k3(moon, 1.35) });
         }
-        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) { // plates of gilded ware orbit the bearer
-            // One big sherd, two scraps: never an even ring.
+        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) {
             const plates = [_][3]f32{ .{ 0, 0.66, 1.05 }, .{ 2.2, 0.30, 1.30 }, .{ 3.4, 0.22, 0.85 } };
             for (plates) |pl| {
                 const an = v.time * 1.4 + pl[0];
@@ -523,16 +517,14 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
     for (0..2) |t| {
         const p = wm(map.forTeam(map.fountain, @intCast(t)));
         if (!v.visible(p)) continue;
-        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, state.color(@intCast(t)), 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
-        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius * toM, state.color(@intCast(t)), 0.9);
+        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, state.color(@intCast(t)), 0.035, .dial, 0, 1, 0.04, 1, 0, 1);
+        v.motes(at(p, 0.1), v.rate(5, dt), map.fountain_radius * toM, state.color(@intCast(t)), 0.65);
     }
 }
 
-/// Drifting motes and river glints keep the night alive.
 fn ambient(v: *Vfx, dt: f32) void {
     const o = v.focus.add(.{ .x = (v.rnd() - 0.5) * v.range * 1.5, .y = (v.rnd() - 0.4) * v.range });
     v.emit(.{ .kind = .glow, .n = v.rate(7, dt), .p = at(o, 0.5 + v.rnd() * 2.5), .speed = .{ 0.1, 0.4 }, .up = 0.1, .drag = 0, .life = .{ 2, 4 }, .s0 = 0.05, .s1 = 0.05, .col = moon, .alpha = 0.6 });
-    // Glints wherever the map says there is water.
     const q = v.focus.add(.{ .x = (v.rnd() - 0.5) * v.range * 1.4, .y = (v.rnd() - 0.5) * v.range * 1.2 });
     if (map.terrain.water(q) < -0.6 and map.terrain.wall(q) > 0) v.emit(.{ .kind = .star, .n = v.rate(40, dt), .p = at(q, 0.04), .life = .{ 0.4, 0.9 }, .s0 = 0.12, .col = moon });
 }

@@ -1,5 +1,3 @@
-// Obsidian Tactical Client UI primitives (ui.frag modes 13, 14, 15).
-
 float chamferDist(vec2 local, vec2 size, float cut) {
     vec2 hc = local - size * 0.5;
     float c = min(cut, min(size.x, size.y) * 0.45);
@@ -8,8 +6,6 @@ float chamferDist(vec2 local, vec2 size, float cut) {
     return max(max(e.x, e.y), dc);
 }
 
-// Mode 13: chamfered obsidian slate. param.y = chamfer px, param.w = hover/active lit (0..1).
-// uv.x = accent rail side (0 none, 1 left, 2 right, 3 bottom). border = rim/accent color.
 void obsidianSlate() {
     float d = chamferDist(v_local, v_size, v_param.y);
     float cover = clamp(0.5 - d, 0.0, 1.0);
@@ -17,10 +13,8 @@ void obsidianSlate() {
     float lit = clamp(v_param.w, 0.0, 1.0);
     vec3 top_c = mix(srgb(ST_ui_obs_top), srgb(ST_ui_obs_hi), 0.35);
     vec3 base_c = mix(srgb(v_color.rgb), top_c, (1.0 - qy) * 0.45 + lit * 0.25);
-    // Subtle 1px top inner specular highlight.
     float top_hl = smoothstep(2.2, 0.5, v_local.y) * smoothstep(-2.0, -0.5, d) * (0.14 + 0.16 * lit);
     base_c += srgb(ST_ui_obs_rim_hi) * top_hl;
-    // Optional 3px team/selection accent rail.
     int rail = int(v_uv.x + 0.5);
     float on_rail = 0.0;
     if (rail == 1) on_rail = smoothstep(3.5, 2.5, v_local.x);
@@ -33,7 +27,6 @@ void obsidianSlate() {
     o_color = vec4(col, v_color.a * cover);
 }
 
-// Mode 14: directional gradient scrim. uv.x: 0 L->R, 1 R->L, 2 B->T, 3 T->B, 4 edge vignette.
 void gradientScrim() {
     vec2 uv = clamp(v_local / max(v_size, vec2(1.0)), 0.0, 1.0);
     int dir = int(v_uv.x + 0.5);
@@ -49,7 +42,6 @@ void gradientScrim() {
     o_color = vec4(srgb(v_color.rgb), v_color.a * f);
 }
 
-// Mode 15: chamfered tactical CTA with accent sheen. param.y = chamfer px, param.w = hover lit (0..1).
 void tacticalCta() {
     float d = chamferDist(v_local, v_size, v_param.y);
     float cover = clamp(0.5 - d, 0.0, 1.0);
@@ -59,7 +51,6 @@ void tacticalCta() {
     vec3 lo = srgb(v_color.rgb);
     vec3 hi = mix(lo, srgb(ST_ui_obs_accent), 0.34 + 0.24 * lit);
     vec3 fill = mix(hi, lo, uv.y * 0.85);
-    // Subtle diagonal sheen sweep.
     float sweep_pos = fract(frame.sun.w * 0.22) * 2.4 - 0.7;
     float sheen = exp(-pow((uv.x * 0.75 + uv.y * 0.25 - sweep_pos) * 5.0, 2.0)) * (0.14 + 0.14 * lit) * enabled;
     fill += srgb(ST_ui_obs_accent_hi) * sheen;

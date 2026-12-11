@@ -1,4 +1,3 @@
-//! Braum — The Heart of the Freljord: frontline warden with Concussive Blows, ice bolt, ally leap, directional shield, and glacial fissure.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -215,7 +214,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const my_team = c.teamOf(g, e);
 
-    // Emit windup telegraph_rect for Q and R once cast begins.
     if (d.u[3] != 0) {
         const cast_slot = d.u[3] - 1;
         d.u[3] = 0;
@@ -236,7 +234,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Emit W landing impact burst when leap finishes.
     if (d.u[4] == 1) {
         const dash_done = if (g.w.get(e, .mover)) |m| (m.dash_t <= 0 or m.dash_slot != 1) else true;
         if (dash_done) {
@@ -247,7 +244,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick Concussive Blows mark/immunity timers and allow allied hero basic attacks to add stacks.
     for (0..max_mark_slots) |i| {
         if (d.u[i] == 0) continue;
         d.f[i] -= c.dt;
@@ -274,7 +270,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Track Q bolt position for collision disambiguation.
     if (!d.ent[3].isNone()) {
         if (g.w.get(d.ent[3], .pos)) |ppos| {
             d.pt[0] = ppos.p;
@@ -283,7 +278,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick Unbreakable shield duration and emit intercept burst when blocking a projectile.
     if (d.f[4] > 0) {
         d.f[4] = @max(0.0, d.f[4] - c.dt);
         for (g.fields.list) |f| {
@@ -299,7 +293,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[5] = 0;
     }
 
-    // Apply slowing aura from Braum's Glacial Fissure ground zones.
     d.f[3] += c.dt;
     if (d.f[3] >= 0.25) {
         d.f[3] -= 0.25;
@@ -375,7 +368,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const my_team = c.teamOf(ctx.g, ctx.e);
 
     switch (ctx.slot) {
-        0 => { // Q: Winter's Bite
+        0 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const base = if (ctx.dmg > 0) ctx.dmg else q_base[idx];
             const total_dmg = base + ctx.stats.hp * 0.025;
@@ -385,7 +378,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.ent[3] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, total_dmg, speed, range, width, false);
             d.pt[0] = my_pos;
         },
-        1 => { // W: Stand Behind Me
+        1 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const range = if (a.range > 0) a.range else 650;
             var ally = c.nearestAlly(ctx.g, ctx.e, my_team, ctx.cursor, range, true);
@@ -424,7 +417,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 addBastionBuff(ctx.g, ctx.e, ally, flat + bonus_ar * 0.12, flat + bonus_mr * 0.12);
             }
         },
-        2 => { // E: Unbreakable
+        2 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const dur = e_dur[idx];
             const dir = c.dirTo(my_pos, ctx.cursor);
@@ -440,7 +433,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 b.add(.{ .kind = .ms, .value = 0.10, .time = dur, .src = ctx.e });
             }
         },
-        3 => { // R: Glacial Fissure
+        3 => {
             const idx = c.rankIdx(ctx.spell.rank, 3);
             const dmg = if (ctx.dmg > 0) ctx.dmg else r_base[idx] + ctx.stats.ap * 0.60;
             const range = if (a.range > 0) a.range else 1200;
@@ -472,7 +465,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .vfx_slot = 3,
             });
 
-            // Spawn persistent slowing Glacial Fissure segment along the path.
             ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
             const seg_end = my_pos.add(dir.mul(range));
             if (ctx.g.fields.spawnGroundZone(ctx.e, my_team, slam_p, half_w, 4.0, 0.25, 0, .magic)) |fidx| {
@@ -503,7 +495,6 @@ test "braum kit" {
         const e_hp = g.w.get(enemy, .health).?;
         const init_hp = e_hp.hp;
 
-        // Q emits windup telegraph_rect, slows and applies 1 Concussive Blows stack.
         g.command(braum, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.12);
         var saw_q_telegraph = false;
@@ -518,7 +509,6 @@ test "braum kit" {
         try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
         try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stats));
 
-        // 3 more basic attacks reach 4 stacks -> stun + bonus burst, then bonus magic on immunity.
         for (0..3) |_| {
             g.command(braum, .{ .attack = enemy });
             c.runSim(g, 1.15);
@@ -527,7 +517,6 @@ test "braum kit" {
         const mod = modifyBasicAttack(g, braum, g.w.get(braum, .hero).?, enemy);
         try c.std.testing.expect(mod.magic_bonus > 0);
 
-        // W leaps in parabolic arc and grants armor/MR buff to Braum and ally.
         const ally = g.heroes[0][1];
         g.teleport(ally, bpos.add(.{ .x = 0, .y = 300 }));
         g.command(braum, .{ .cast = .{ .slot = 1, .at = c.posOf(g, ally) } });
@@ -537,7 +526,6 @@ test "braum kit" {
         try c.std.testing.expect(g.w.get(ally, .buffs).?.has(.stats));
         c.runSim(g, 0.35);
 
-        // E raises slot-2 shield wall, grants MS + ghost, and reduces incoming damage.
         g.command(braum, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.10);
         const bh = g.w.get(braum, .hero).?;
@@ -551,7 +539,6 @@ test "braum kit" {
         };
         try c.std.testing.expect(has_e_wall);
 
-        // R emits windup telegraph_rect, knocks up enemy along wave, and spawns slot-3 segment slow zone.
         g.teleport(enemy, c.posOf(g, braum).add(.{ .x = 300, .y = 0 }));
         g.command(braum, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.20);

@@ -1,4 +1,3 @@
-//! Runtime layered SDF texture generator (O(1) compile cost for all 160 heroes + live hot-reload).
 const std = @import("std");
 const root = @import("root.zig");
 const F = @import("field.zig");
@@ -38,7 +37,6 @@ pub const Prim = union(enum) {
     veil: struct { cells: i32 = 0, crack_w: f32 = 0.035, streaks: i32 = 9, base: f32 = 0.6, film: f32 = 0.1 },
     pan: struct { kind: m.Pan = .licks, nx: i32 = 8, ny: i32 = 3, sharp: f32 = 2.5, width: f32 = 0.05 },
     swing: struct { fibres: u32 = 10, edge: f32 = 0.1, reach: f32 = 0.8, teeth: f32 = 0, hollow: f32 = 0, ragged: f32 = 0.3 },
-    // Bespoke hero emblem & elemental SDFs
     fox_flame: struct { tails: u32 = 3, curl: f32 = 0.55, spread: f32 = 0.75, core: f32 = 0.34 },
     heart_charm: struct { size: f32 = 0.68, hollow: f32 = 0.18, rim: f32 = 0.08, pulse: f32 = 0.3 },
     wind_spiral: struct { arms: u32 = 4, tight: f32 = 2.4, blades: u32 = 3, gap: f32 = 0.25 },
@@ -303,7 +301,6 @@ pub fn evalPrim(prim: Prim, p: P) Px {
             cov = @max(cov, edge);
             return px4(cov, edge * 0.95 + cov * sstep(0.35, 0, p.u) * 0.4, clamp01(p.u * 0.85), m.flowTile(p.u, p.v, 3, 18, sd));
         },
-        // --------------------------------------------------- Unique Emblem SDFs
         .fox_flame => |o| {
             const tn: usize = @max(o.tails, 1);
             var cov: f32 = 0;
@@ -498,7 +495,6 @@ pub fn evalPrim(prim: Prim, p: P) Px {
     }
 }
 
-/// Paints all pixels + mip levels for one TexDef into a layer slice across mips.
 pub fn paintDef(def: *const TexDef, out_mip0: []u8) void {
     const n = root.size;
     const g: u32 = @max(def.grid, 1);
@@ -571,7 +567,6 @@ fn downLayer(src: []const u8, dst: []u8, s: u32) void {
     };
 }
 
-/// Computes mip-level byte offsets for a contiguous `max_per_hero` slot upload buffer.
 pub fn slotMipOffsets(offsets: *[root.mips]usize) usize {
     var total: usize = 0;
     for (0..root.mips) |m_i| {
@@ -608,7 +603,6 @@ const SlotJob = struct {
     }
 };
 
-/// Paints `defs` (up to `max_per_hero`) in parallel across CPU cores into a mip-grouped slot buffer.
 pub fn buildSlotMips(defs: []const TexDef, buf: []u8, offsets: [root.mips]usize) void {
     var next = std.atomic.Value(u32).init(0);
     const nt = @min(@min(std.Thread.getCpuCount() catch 4, 8), max_per_hero);

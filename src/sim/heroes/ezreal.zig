@@ -1,4 +1,3 @@
-//! Ezreal — The Prodigal Explorer (Clean-room hero kit).
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -218,7 +217,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Mystic Shot — linear physical bolt applying on-hit effects (.basic + .ability).
             const start = pos.add(dir.mul(u.radius));
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
@@ -236,7 +234,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .color = ctx.spell.def.color,
                 .size = 34,
             });
-            // Paired visual-only projectile so .zon Q .proj renders while keeping flags.basic on hit.
             const vis_q = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
@@ -262,7 +259,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Essence Flux — orb passing through minions to mark heroes, monsters, or structures.
             clearProj(g, &h.kit.dyn.ent[1]);
             const start = pos.add(dir.mul(u.radius));
             h.kit.dyn.pt[0] = start;
@@ -288,7 +284,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         2 => {
-            // E: Arcane Shift — blink across terrain + homing magic bolt onto W mark or nearest enemy.
             const raw_len = ctx.cursor.sub(pos).len();
             const blink_dist = @min(ctx.spell.def.range, raw_len);
             const dest = g.nav.snap(pos.add(dir.mul(blink_dist)));
@@ -321,7 +316,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Trueshot Barrage — global piercing magic wave.
             const r_dmg = 350.0 + 200.0 * r_f + bad * 1.00 + ctx.stats.ap * 0.90;
             const start = pos.add(dir.mul(u.radius));
             g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = r_width, .a = ctx.spell.def, .src = e } });
@@ -397,7 +391,6 @@ fn stepWOrb(g: *Game, e: Entity, h: *comp.Hero) void {
     while (q.next()) |r| {
         const tu = r.get(.unit);
         if (!g.targetable(r.e, u.team) or c.kits.realmIsolated(g, e, r.e)) continue;
-        // Essence Flux passes through minions/summons and sticks to heroes, monsters, and structures.
         if (!(tu.kind == .hero or tu.kind.wild() or tu.kind.structure())) continue;
         const up = r.get(.pos).p;
         if (Vec2.segDist(up, from, to) > w_width + tu.radius) continue;
@@ -431,18 +424,15 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, _: *cons
     const d = &h.kit.dyn;
 
     if (flags.basic and flags.ability) {
-        // Mystic Shot hit: reduce all ability cooldowns by 1.5s and add Rising Spell Force stack.
         for (&h.cd) |*cd| cd.* = @max(0.0, cd.* - q_cd_refund);
         _ = d.stacks.add(passive_cap, passive_dur);
         const dst_pos = c.posOf(g, dst);
         clearVisualQ(g, h, dst_pos);
         g.emit(.{ .area = .{ .p = dst_pos, .dir = c.dirTo(c.posOf(g, src), dst_pos).angle(), .radius = 85, .a = &def.abilities[0], .src = src } });
     } else if (flags.ability) {
-        // E or R hit: add Rising Spell Force stack.
         _ = d.stacks.add(passive_cap, passive_dur);
     }
 
-    // Pop Essence Flux mark on next basic attack or ability hit.
     if (!d.ent[0].isNone() and d.f[0] > 0 and dst.eql(d.ent[0])) {
         d.ent[0] = .none;
         d.f[0] = 0;
@@ -482,13 +472,11 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         g.teleport(foe, foe_pos);
         g.tick();
 
-        // Put E on cooldown to observe Q's 1.5s CDR.
         const h = g.w.get(p, .hero).?;
         h.cd[2] = 10.0;
         const hp0 = g.w.get(foe, .health).?.hp;
         const stacks0 = h.kit.dyn.stacks.count;
 
-        // Cast W then Q toward foe; verify W stick area (variant 1) + Q impact + W pop (variant 2).
         g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
         c.runSim(g, 0.5);
@@ -523,7 +511,6 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         }
         try std.testing.expect(saw_q_hit and saw_w_pop);
 
-        // Cast E blink + homing bolt and verify destination area + bolt hit.
         h.cd[2] = 0;
         h.cast_lock = 0;
         g.events.clearRetainingCapacity();
@@ -538,7 +525,6 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         }
         try std.testing.expect(saw_e_area);
 
-        // Cast R wave and verify 1.0s windup -> launch area + piercing damage.
         h.cd[3] = 0;
         h.cast_lock = 0;
         g.events.clearRetainingCapacity();

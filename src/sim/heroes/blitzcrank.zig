@@ -1,4 +1,3 @@
-//! Blitzcrank (The Great Steam Golem): Catcher / Support with Mana Barrier, Rocket Grab pull, Overdrive AS/decaying-MS->slow, Power Fist crit-able knockup reset, and Static Field passive lightning + active shield-break silence.
 const c = @import("common.zig");
 const std = c.std;
 const style = @import("../../style.zig");
@@ -31,17 +30,6 @@ const e_knockup_dur: f32 = 1.0;
 const r_radius: f32 = 600;
 const r_silence_dur: f32 = 0.75;
 const r_mark_interval: f32 = 1.0;
-
-// dyn.u layout:
-// u[0..1]: passive Mana Barrier cooldown ticks (u16 big-endian)
-// u[2..3]: W Overdrive active ticks (u16 big-endian)
-// u[4]: low nibble = W rank (1..5), 0x10 = Q projectile flying, 0x20 = Q hit enemy
-// u[5..6]: Q post-hit self-lock ticks (u16 big-endian)
-// u[7]: telegraph emitted flags (0x01 = Q windup telegraph, 0x02 = R windup telegraph)
-// dyn.f layout:
-// f[0]: W Overdrive remaining active seconds (live_vfx exhaust & speed lines)
-// f[1]: W Overdrive end-slow remaining seconds (live_vfx sputter & ground arcs)
-// f[2]: 1.0 when R Passive is off cooldown & ranked (live_vfx static hum)
 
 pub const def: data.HeroDef = .{
     .name = "布里茨",
@@ -226,7 +214,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         }
     }
 
-    // R Passive: when Static Field is off cooldown, apply a 1s lightning mark on-hit
     if (h.rank[3] > 0 and h.cd[3] <= 0 and !tu.kind.structure() and tu.alive) {
         if (g.w.get(target, .buffs)) |tb| {
             for (&tb.list) |*x| {
@@ -335,11 +322,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Passive static cooldown
     const p_cd = readU16(h, 0);
     if (p_cd > 0) writeU16(h, 0, p_cd - 1);
 
-    // Emit Q rect / R ring telegraphs during windup
     if (h.cast.slot == 0) {
         if ((h.kit.dyn.u[7] & 0x01) == 0) {
             h.kit.dyn.u[7] |= 0x01;
@@ -375,7 +360,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[7] &= ~@as(u8, 0x02);
     }
 
-    // W Overdrive countdown and end slow
     const w_ticks = readU16(h, 2);
     if (w_ticks > 0) {
         writeU16(h, 2, w_ticks - 1);
@@ -397,7 +381,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     h.kit.dyn.f[2] = if (h.rank[3] > 0 and h.cd[3] <= 0) 1.0 else 0.0;
 
-    // Clean up Q visual pull tether once displacement completes
     for (g.fields.list) |f| {
         if (f.kind == .tether and f.owner.eql(e) and f.slot == 0 and f.tag == 1) {
             const pulling = if (g.w.get(f.target, .mover)) |dm| dm.dash_t > 0 and dm.dash_slot == 254 else false;
@@ -408,7 +391,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q flight and post-hit self-lock
     if ((h.kit.dyn.u[4] & 0x10) != 0) {
         var flying = false;
         var pq = g.w.query(&.{.proj});
@@ -440,7 +422,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.w.get(e, .attack)) |at| at.windup = 0;
     }
 
-    // R passive lightning marks
     if (h.rank[3] > 0) {
         const r_rank = @max(@as(u8, 1), @min(@as(u8, 3), h.rank[3]));
         const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
@@ -499,8 +480,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ===================================================================== tests
-
 test "blitzcrank passive mana barrier triggers once at <=30% HP with 90s cooldown" {
     const g = try c.testDuel(.blitzcrank);
     defer g.destroy();
@@ -538,7 +517,7 @@ test "blitzcrank Q rocket grab pulls enemy, stuns, and locks movement during fli
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     const foe_x_before = c.posOf(g, foe).x;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.10); // during 0.25s windup -> telegraph_rect active
+    c.runSim(g, 0.10);
     var saw_q_telegraph = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
@@ -546,10 +525,10 @@ test "blitzcrank Q rocket grab pulls enemy, stuns, and locks movement during fli
     };
     try std.testing.expect(saw_q_telegraph);
 
-    c.runSim(g, 0.20); // past 0.25s windup; projectile in flight
+    c.runSim(g, 0.20);
     try std.testing.expect(qSelfLocked(ph));
 
-    c.runSim(g, 0.80); // projectile hits and pulls
+    c.runSim(g, 0.80);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(c.posOf(g, foe).x < foe_x_before - 200);
     try std.testing.expect(g.w.get(foe, .unit).?.reveal > 0);
@@ -630,7 +609,6 @@ test "blitzcrank R passive marks target for delayed lightning; active breaks her
     g.teleport(foe, .{ .x = 6490, .y = 7000 });
     g.tick();
 
-    // Basic attack while R is off CD applies passive lightning mark
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.8);
     g.command(p, .{ .move = c.posOf(g, p) });
@@ -649,7 +627,6 @@ test "blitzcrank R passive marks target for delayed lightning; active breaks her
     try std.testing.expect(saw_sky_bolt);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_aa - 50);
 
-    // Shield foe hero and static wild monster; R active breaks hero shield only and silences
     c.effect.shieldUnit(g, foe, 400, 5.0);
     const wild_p = Vec2{ .x = 6550, .y = 7000 };
     const wild_e = g.w.spawnWith(.{
@@ -664,7 +641,7 @@ test "blitzcrank R passive marks target for delayed lightning; active breaks her
 
     const foe_hp_pre_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.10); // during 0.25s windup -> telegraph_ring active
+    c.runSim(g, 0.10);
     var saw_r_telegraph = false;
     var fq_r = g.w.query(&.{.fx});
     while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
@@ -672,7 +649,7 @@ test "blitzcrank R passive marks target for delayed lightning; active breaks her
     };
     try std.testing.expect(saw_r_telegraph);
 
-    c.runSim(g, 0.40); // past 0.25s windup + 0.15s recover
+    c.runSim(g, 0.40);
 
     try std.testing.expectEqual(@as(f32, 0), g.w.get(foe, .health).?.shield);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_pre_r - 200);

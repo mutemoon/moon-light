@@ -1,4 +1,3 @@
-//! Unit and integration tests for the 8 special-ability architecture pillars.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
@@ -44,17 +43,12 @@ fn putFoe(g: *Game, idx: usize, p: Vec2) game.Entity {
     return e;
 }
 
-// ===================================================================
-// 1. Sylas-style Spell Steal (Hijack)
-// ===================================================================
-
 test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use, triggers warden R reassemble, and expires" {
     const g = try sandboxDuel(.ash);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = putFoe(g, 0, at(52, 53));
 
-    // Grant AP via .stats buff and steal darius's AD true-damage R with convert_ad_to_ap = true.
     g.w.get(g.player, .buffs).?.add(.{ .kind = .stats, .stats = .{ .ap = 600 }, .time = 30 });
     g.tick();
 
@@ -69,7 +63,6 @@ test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use
     const st = g.w.get(g.player, .stats).?.*;
     const raw_no_ap = data.hero(.darius).abilities[3].damage(2, .{ .ad = st.ad });
     const converted_dmg = spellbook.computeDamage(sp, st);
-    // 600 AP * 0.6 ratio * 1.20 AD scaling = +432 true damage.
     try approx(raw_no_ap + 432.0, converted_dmg, 0.5);
 
     g.events.clearRetainingCapacity();
@@ -83,12 +76,10 @@ test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use
     };
     try approx(converted_dmg, true_dmg_seen, 1.0);
     try expect(hp0 - g.w.get(foe, .health).?.hp > raw_no_ap + 200.0);
-    // Single-use override clears after casting.
     try expect(!h.spell.overrides[3].active);
     try expect(!spellbook.resolveSlot(h, 3).is_override);
     try expect(spellbook.resolveSlot(h, 3).owner_kind == .ash);
 
-    // Warden R stolen onto ash triggers reassemble pull-back 3s later.
     h.cd[3] = 0;
     h.mp = 300;
     g.teleport(foe, at(54, 53));
@@ -111,7 +102,6 @@ test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use
     const dist_after = g.w.get(foe, .pos).?.p.dist(g.w.get(g.player, .pos).?.p);
     try expect(dist_after < dist_before - 50.0);
 
-    // Expire timer clears unused stolen spell.
     h.cd[3] = 0;
     spellbook.stealAbility(h, 3, .darius, 3, 1, 1.0, false);
     try expect(h.spell.overrides[3].active);
@@ -120,10 +110,6 @@ test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use
     try expect(spellbook.resolveSlot(h, 3).owner_kind == .ash);
 }
 
-// ===================================================================
-// 2. Viego-style Corpse & Possession (Morph)
-// ===================================================================
-
 test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R, expiry, and death" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
@@ -131,15 +117,13 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     const at_comp = g.w.get(g.player, .attack).?;
     const hp_comp = g.w.get(g.player, .health).?;
 
-    // Set distinctive original items, proj_speed, and CDs on warden.
     h.items[0] = .dorans_blade;
     at_comp.proj_speed = 900;
     h.cd = .{ 5.0, 4.0, 3.0, 0.0 };
     h.cd_max = .{ 7.0, 14.0, 13.0, 90.0 };
     hp_comp.hp = 400;
 
-    // Kill enemy aatrox and spawn its corpse with an item.
-    const foe = g.heroes[1][2]; // aatrox
+    const foe = g.heroes[1][2];
     const fp = at(52, 53);
     g.teleport(foe, fp);
     g.hit(.{ .src = g.player, .dst = foe, .amount = 99999, .dtype = .true_damage });
@@ -174,12 +158,10 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     };
     try expect(saw_morph_start);
 
-    // Casting Q uses possessed aatrox's kit.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     run(g, 0.45);
     try expect(h.kit.aatrox.q_stage == 1);
 
-    // Casting free slot 3 (original warden R) works even at 0 mana and ends morph, restoring original state.
     h.mp = 0;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.70);
@@ -190,7 +172,6 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     try expect(h.cd[0] > 4.5);
     try expect(!h.spell.overrides[3].active);
 
-    // Second morph: verify 10s duration expiry restores original state.
     h.cd = .{ 6.0, 0, 0, 0 };
     h.cd_max = .{ 7.0, 14.0, 13.0, 90.0 };
     const corpse2 = g.fields.spawnCorpse(g.heroes[1][3], 1, fp, .{
@@ -210,7 +191,6 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     try approx(@as(f32, 6.0), h.cd[0], 0.25);
     try expect(!h.spell.overrides[3].active);
 
-    // Third morph: verify dying while morphed restores original state.
     const killer = putFoe(g, 0, at(53, 53));
     const corpse3 = g.fields.spawnCorpse(g.heroes[1][1], 1, fp, .{
         .kind = .ash,
@@ -230,16 +210,11 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     try expect(!h.spell.overrides[3].active);
 }
 
-// ===================================================================
-// 3. Jayce-style 8-Ability Multi-Form
-// ===================================================================
-
 test "arch 3: toggleForm swaps form, cooldown arrays, decays alt_cd while transformed, and FormMod/alt_abilities types" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
 
-    // Put form 0 slot 0 on a 6s CD.
     h.cd[0] = 6.0;
     h.cd_max[0] = 6.0;
     h.spell.alt_cd[1] = 2.5;
@@ -259,17 +234,14 @@ test "arch 3: toggleForm swaps form, cooldown arrays, decays alt_cd while transf
     };
     try expect(saw_swap);
 
-    // Tick 3 seconds in form 1: alt_cd[0] must tick down too.
     run(g, 3.0);
     try approx(@as(f32, 3.0), h.spell.alt_cd[0], 0.12);
 
-    // Toggle back to form 0: h.cd[0] is ~3s.
     spellbook.toggleForm(g, g.player);
     try expect(h.spell.form == 0);
     try approx(@as(f32, 3.0), h.cd[0], 0.12);
     try approx(@as(f32, 6.0), h.cd_max[0], 0.001);
 
-    // Verify HeroDef alt_abilities / alt_form layout and spellbook form helpers on single-form fallback.
     const form_mod: data.FormMod = .{
         .range_delta = 350,
         .proj_speed = 1600,
@@ -290,10 +262,6 @@ test "arch 3: toggleForm swaps form, cooldown arrays, decays alt_cd while transf
     try expect(spellbook.activeFormStats(h).ad == 0);
 }
 
-// ===================================================================
-// 4. Yasuo Wind Wall (.block_proj) & Braum Shield (.intercept_first_proj)
-// ===================================================================
-
 test "arch 4: wind wall blocks enemy linear/homing projectiles while passing allied projectiles" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
@@ -301,7 +269,6 @@ test "arch 4: wind wall blocks enemy linear/homing projectiles while passing all
     const p_pos = g.w.get(g.player, .pos).?.p;
     const f_pos = g.w.get(foe, .pos).?.p;
 
-    // Wall normal points east (dir_angle = 0), so segment spans north-south between player and foe.
     _ = g.fields.spawnWindWall(g.player, 0, at(52.5, 53), 0, 250, 4.0);
 
     const p_hp0 = g.w.get(g.player, .health).?.hp;
@@ -327,7 +294,6 @@ test "arch 4: wind wall blocks enemy linear/homing projectiles while passing all
         .dmg = 200,
         .dtype = .true_damage,
     });
-    // Allied projectile crossing the same wall from player toward foe must NOT be blocked.
     _ = projectile.spawnLinear(g, .{
         .src = g.player,
         .team = 0,
@@ -361,7 +327,6 @@ test "arch 4: braum shield follows owner, absorbs first projectile for 0 dmg, an
     const shield_idx = g.fields.spawnShieldWall(g.player, 0, p_pos0, 0, 200, 5.0).?;
     const wall_y0 = (g.fields.list[shield_idx].p.y + g.fields.list[shield_idx].p2.y) * 0.5;
 
-    // Move owner north and verify shield follows.
     g.command(g.player, .{ .move = at(50, 56) });
     run(g, 0.40);
     const p_pos1 = g.w.get(g.player, .pos).?.p;
@@ -374,7 +339,6 @@ test "arch 4: braum shield follows owner, absorbs first projectile for 0 dmg, an
     g.teleport(foe, p_pos1.add(.{ .x = 400, .y = 0 }));
     g.tick();
 
-    // Freeze regen effect by comparing exact damage events + HP.
     const f_pos = g.w.get(foe, .pos).?.p;
     const hp_before_1 = g.w.get(g.player, .health).?.hp;
     g.events.clearRetainingCapacity();
@@ -401,7 +365,6 @@ test "arch 4: braum shield follows owner, absorbs first projectile for 0 dmg, an
     try expect(dmg_1 == 0);
     try expect(g.w.get(g.player, .health).?.hp >= hp_before_1);
 
-    // Second projectile deals 65% reduced damage (0.65x).
     g.events.clearRetainingCapacity();
     _ = projectile.spawnLinear(g, .{
         .src = foe,
@@ -425,10 +388,6 @@ test "arch 4: braum shield follows owner, absorbs first projectile for 0 dmg, an
     try expect(intercept_2 == 1);
     try approx(@as(f32, 65.0), dmg_2, 0.5);
 }
-
-// ===================================================================
-// 5. Mel Rebuttal (.reflect_proj)
-// ===================================================================
 
 const reflect_stun_ability: data.Ability = .{
     .name = "test_reflect_stun",
@@ -478,7 +437,6 @@ test "arch 5: reflect field rebounds linear CC skillshot and homing projectile w
         .dtype = .true_damage,
     });
 
-    // Advance until both projectiles enter the reflect field and flip ownership.
     var both_reflected = false;
     for (0..30) |_| {
         g.tick();
@@ -494,7 +452,6 @@ test "arch 5: reflect field rebounds linear CC skillshot and homing projectile w
     }
     try expect(both_reflected);
 
-    // Continue until reflected projectiles strike the original enemy caster.
     run(g, 0.70);
 
     var reflect_events: u32 = 0;
@@ -507,19 +464,14 @@ test "arch 5: reflect field rebounds linear CC skillshot and homing projectile w
     }
     try expect(reflect_events == 2);
     try expect(g.w.get(g.player, .health).?.hp >= p_hp0);
-    // (100 + 80) * 1.25 = 225 true damage.
     try approx(@as(f32, 225.0), foe_true_dmg, 1.0);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
 }
 
-// ===================================================================
-// 6. Boomerang & Orbit Projectiles
-// ===================================================================
-
 test "arch 6: boomerang hits once outbound (magic), tracks moved caster back, hits again (true), and despawns" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
-    const foe = putFoe(g, 0, at(53, 53)); // 300 units east of player at(50, 53)
+    const foe = putFoe(g, 0, at(53, 53));
     const p_pos = g.w.get(g.player, .pos).?.p;
 
     const b_proj = projectile.spawnBoomerang(g, .{
@@ -536,7 +488,6 @@ test "arch 6: boomerang hits once outbound (magic), tracks moved caster back, hi
         .return_dtype = .true_damage,
     });
 
-    // Outbound leg: crosses foe once.
     g.events.clearRetainingCapacity();
     run(g, 0.35);
     var magic_hits: u32 = 0;
@@ -546,7 +497,6 @@ test "arch 6: boomerang hits once outbound (magic), tracks moved caster back, hi
     try expect(magic_hits == 1);
     try expect(g.w.get(b_proj, .proj).?.mode == .boomerang_out);
 
-    // Move caster to a new position before return; return leg tracks new position through foe.
     g.teleport(g.player, at(49, 53.5));
     g.events.clearRetainingCapacity();
     run(g, 1.0);
@@ -565,7 +515,7 @@ test "arch 6: boomerang hits once outbound (magic), tracks moved caster back, hi
 test "arch 6: orbit projectile revolves around caster, acquires nearby enemy, transitions to homing, and hits" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
-    const foe = putFoe(g, 0, at(70, 53)); // far outside acquisition range
+    const foe = putFoe(g, 0, at(70, 53));
 
     const orb = projectile.spawnOrbit(g, .{
         .src = g.player,
@@ -584,8 +534,7 @@ test "arch 6: orbit projectile revolves around caster, acquires nearby enemy, tr
     try expect(orb_p.mode == .orbit);
     try expect(orb_p.orbit_angle > 0.5);
 
-    // Move enemy hero within 550 acquisition range.
-    g.teleport(foe, at(53, 53)); // 300 units away
+    g.teleport(foe, at(53, 53));
     g.tick();
     try expect(g.w.get(orb, .proj).?.mode == .homing);
     try expect(g.w.get(orb, .proj).?.target.eql(foe));
@@ -600,10 +549,6 @@ test "arch 6: orbit projectile revolves around caster, acquires nearby enemy, tr
     try expect(!g.w.has(orb, .proj));
 }
 
-// ===================================================================
-// 7. Expanded CC & Status Taxonomy
-// ===================================================================
-
 test "arch 7: silence, disarm, blind, and grounded enforcement" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
@@ -611,7 +556,6 @@ test "arch 7: silence, disarm, blind, and grounded enforcement" {
     const foe = putFoe(g, 0, at(51, 53));
     const pb = g.w.get(g.player, .buffs).?;
 
-    // .silence: blocks abilities.cast, allows .move.
     try expect(effect.applyCc(g, foe, g.player, .silence, 1.5, 0));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     try expect(h.cast.slot >= 4 and h.cd[0] == 0);
@@ -624,7 +568,6 @@ test "arch 7: silence, disarm, blind, and grounded enforcement" {
     g.teleport(g.player, at(50, 53));
     g.tick();
 
-    // .disarm: blocks basic attack damage, allows .move.
     try expect(effect.applyCc(g, foe, g.player, .disarm, 1.5, 0));
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .attack = foe });
@@ -639,7 +582,6 @@ test "arch 7: silence, disarm, blind, and grounded enforcement" {
     g.teleport(g.player, at(50, 53));
     g.tick();
 
-    // .blind: attack swings but misses (0 damage).
     try expect(effect.applyCc(g, foe, g.player, .blind, 1.5, 0));
     g.w.get(g.player, .attack).?.cd = 0;
     const foe_hp1 = g.w.get(foe, .health).?.hp;
@@ -651,7 +593,6 @@ test "arch 7: silence, disarm, blind, and grounded enforcement" {
     pb.* = .{};
     g.command(g.player, .stop);
 
-    // .grounded: blocks .blink and .dash ability (warden E), allows .move.
     try expect(effect.applyCc(g, foe, g.player, .grounded, 1.5, 0));
     const p_gnd0 = g.w.get(g.player, .pos).?.p;
     g.command(g.player, .{ .blink = at(53, 53) });
@@ -670,14 +611,12 @@ test "arch 7: fear, charm, taunt forced movement and targeting" {
     const foe = putFoe(g, 0, at(54, 53));
     const pb = g.w.get(g.player, .buffs).?;
 
-    // .fear: walks AWAY from src.
     const d_fear0 = g.w.get(g.player, .pos).?.p.dist(g.w.get(foe, .pos).?.p);
     try expect(effect.applyCc(g, foe, g.player, .fear, 0.8, 0));
     run(g, 0.40);
     try expect(g.w.get(g.player, .pos).?.p.dist(g.w.get(foe, .pos).?.p) > d_fear0 + 30.0);
     pb.* = .{};
 
-    // .charm: walks TOWARD src.
     g.teleport(g.player, at(50, 53));
     g.tick();
     const d_charm0 = g.w.get(g.player, .pos).?.p.dist(g.w.get(foe, .pos).?.p);
@@ -686,8 +625,7 @@ test "arch 7: fear, charm, taunt forced movement and targeting" {
     try expect(g.w.get(g.player, .pos).?.p.dist(g.w.get(foe, .pos).?.p) < d_charm0 - 30.0);
     pb.* = .{};
 
-    // .taunt: forces unit to attack src even when idle.
-    g.teleport(g.player, at(53, 53)); // 100 units from foe at(54, 53)
+    g.teleport(g.player, at(53, 53));
     g.tick();
     g.w.get(g.player, .attack).?.cd = 0;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
@@ -704,7 +642,6 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     const pb = g.w.get(g.player, .buffs).?;
     const pm = g.w.get(g.player, .mover).?;
 
-    // Equip high-tenacity items: merc_treads (30%) + steraks_gage (20%) => 44% tenacity.
     h.items[0] = .merc_treads;
     h.items[1] = .steraks_gage;
 
@@ -716,7 +653,6 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     try approx(@as(f32, 0.56), stun_t, 0.01);
     pb.* = .{};
 
-    // .knockup ignores tenacity and cancels an active dash.
     try expect(effect.dashUnit(g, g.player, .{ .cursor = at(56, 53), .range = 500, .speed = 600 }));
     try expect(pm.dash_t > 0.3);
     try expect(effect.applyCc(g, foe, g.player, .knockup, 1.0, 0));
@@ -729,7 +665,6 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     try expect(pm.dash_t == 0);
     pb.* = .{};
 
-    // .suppress ignores tenacity and cancels an active dash.
     g.teleport(g.player, at(50, 53));
     g.tick();
     try expect(effect.dashUnit(g, g.player, .{ .cursor = at(56, 53), .range = 500, .speed = 600 }));
@@ -744,7 +679,6 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     try expect(pm.dash_t == 0);
     pb.* = .{};
 
-    // .spell_shield absorbs one applyCc call, then subsequent CC lands.
     pb.add(.{ .kind = .spell_shield, .time = 5.0 });
     try expect(!effect.applyCc(g, foe, g.player, .stun, 1.0, 0));
     try expect(!pb.has(.stun));
@@ -753,7 +687,6 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     try expect(pb.has(.stun));
     pb.* = .{};
 
-    // .unstoppable ignores applyCc and displaceUnit.
     pb.add(.{ .kind = .unstoppable, .time = 5.0 });
     try expect(!effect.applyCc(g, foe, g.player, .stun, 1.0, 0));
     try expect(!pb.has(.stun));
@@ -761,17 +694,12 @@ test "arch 7: knockup/suppress ignore tenacity & cancel dashes; spell_shield & u
     try expect(pm.dash_t == 0);
 }
 
-// ===================================================================
-// 8. Determinism & Save/Load Snapshot Round-Trip
-// ===================================================================
-
 test "arch 8: save/load round-trip preserves hash immediately and after 30 ticks with active arch state" {
     const g = try sandboxDuel(.warden);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const p_pos = g.w.get(g.player, .pos).?.p;
 
-    // Populate wind wall, reflect field, corpse, boomerang projectile, stolen spell override, and morph.
     _ = g.fields.spawnWindWall(g.player, 0, at(52, 53), 0, 200, 5.0);
     _ = g.fields.spawnReflectField(g.player, 0, p_pos, 150, 5.0, 1.25);
     const corpse_idx = g.fields.spawnCorpse(g.heroes[1][2], 1, at(53, 53), .{

@@ -1,9 +1,3 @@
-//! Vulkan 1.3 GPU Compute L5 XPBD Elastic Skin Thin-Shell & Exact BVH Solver (`render/gpu_wrap.zig`).
-//!
-//! Keeps the 420k-triangle Bone+Muscle BVH resident in `DEVICE_LOCAL` VRAM (GDDR5X 320 GB/s!) across
-//! skin/fat edits, runs ALL XPBD substeps + Taubin fairing + strict per-shell ray/Voronoi barrier passes
-//! inside ONE single Vulkan CommandBuffer with ZERO CPU-GPU round-trips, and reads back only the final
-//! 40k solved positions (~640 KB).
 const std = @import("std");
 const c = @import("c");
 const ui_kit = @import("ui_kit");
@@ -16,7 +10,6 @@ const vk = ui_kit.vk;
 const PART_COUNT = spec.anat_part_count;
 const INVALID_IDX: u32 = 0xFFFF_FFFF;
 
-// GPU std430 / std140 mirror structs (100% 16-byte aligned with `studio/shaders/skin_wrap.comp`)
 const GpuBvhNode = extern struct {
     bmin_left: [4]f32,
     bmax_cnt: [4]f32,
@@ -107,7 +100,6 @@ const DevBuf = struct {
         if (self.cap >= need and self.buf != null) return false;
         self.destroy(dev);
 
-        // Grow with 1.25x headroom so parameter edits rarely reallocate VRAM!
         const alloc_sz = @max(need, (need * 5) / 4);
         var buf: c.VkBuffer = undefined;
         try vk.check(c.vkCreateBuffer(dev, &.{
@@ -166,7 +158,6 @@ pub const GpuSkinSolver = struct {
     dset: c.VkDescriptorSet,
     pipe: c.VkPipeline,
 
-    // Persistent VRAM (DEVICE_LOCAL) buffers
     b_nodes: DevBuf = .{},
     b_tris: DevBuf = .{},
     b_segs: DevBuf = .{},
@@ -179,14 +170,12 @@ pub const GpuSkinSolver = struct {
     b_pos_a: DevBuf = .{},
     b_pos_b: DevBuf = .{},
     b_vnorm: DevBuf = .{},
-    b_ubo: DevBuf = .{}, // HOST_VISIBLE small UBO
+    b_ubo: DevBuf = .{},
 
-    // Reusable host staging & readback buffers
     b_stage: DevBuf = .{},
     b_readback: DevBuf = .{},
     desc_dirty: bool = true,
 
-    // Cached primary BVH residency tracking in VRAM
     cached_bvh_gen: u64 = 0,
     cached_bvh_ptr: usize = 0,
     cached_base_nodes: u32 = 0,
@@ -312,7 +301,6 @@ pub const GpuSkinSolver = struct {
         return self;
     }
 
-    /// Creates a self-contained headless Vulkan 1.3 Compute device (for `--bench` or headless tooling).
     pub fn initStandalone(gpa: std.mem.Allocator) !GpuSkinSolver {
         const inst = try vk.createInstance("moon-studio-compute", &.{});
         errdefer c.vkDestroyInstance(inst, null);
@@ -526,7 +514,6 @@ pub const GpuSkinSolver = struct {
         const nv = inp.mesh.verts.items.len;
         if (nv == 0) return;
 
-        // 1. Check whether the primary 420k-triangle Bone+Muscle BVH is ALREADY resident in VRAM!
         const bvh_ptr_id = @intFromPtr(inp.bvh);
         const need_base_bvh = (inp.bvh_gen == 0) or (inp.bvh_gen != self.cached_bvh_gen) or (bvh_ptr_id != self.cached_bvh_ptr) or (self.b_nodes.buf == null);
 
@@ -547,14 +534,12 @@ pub const GpuSkinSolver = struct {
             self.cached_bone_roots = bone_roots;
             self.cached_soft_roots = soft_roots;
         }
-        // Optional lightweight fat-only BVH (~1k tris) appended at base_nodes / base_tris!
         var extra_nodes: std.ArrayList(GpuBvhNode) = .empty;
         defer extra_nodes.deinit(gpa);
         var extra_tris: std.ArrayList(GpuBvhTri) = .empty;
         defer extra_tris.deinit(gpa);
         if (inp.extra_bvh) |ex| {
             try packTreeArray(&ex.soft_parts, &extra_nodes, &extra_tris, gpa, &fat_roots);
-            // Offset extra BVH indices right after cached_base_nodes / cached_base_tris
             for (0..PART_COUNT) |pi| {
                 if (fat_roots[pi] != INVALID_IDX) fat_roots[pi] += self.cached_base_nodes;
             }
@@ -570,7 +555,6 @@ pub const GpuSkinSolver = struct {
         const total_tris = self.cached_base_tris + @as(u32, @intCast(extra_tris.items.len));
         if (total_nodes == 0 or total_tris == 0) return;
 
-        // 2. Pack lightweight TissueGrid (< 80 KB)
         const n_segs = @max(inp.grid.segs.items.len, 1);
         const gpu_segs = try gpa.alloc(GpuSdfSeg, n_segs);
         defer gpa.free(gpu_segs);
@@ -602,8 +586,6 @@ pub const GpuSkinSolver = struct {
         @memcpy(gpu_bands[32..64], inp.grid.band_counts[0..32]);
         if (inp.grid.band_items.len > 0) @memcpy(gpu_bands[64 .. 64 + inp.grid.band_items.len], inp.grid.band_items);
 
-        // 3. Morton Z-Order Spatial Sorting by `(part_mask, x, y, z)` so every 32-thread GPU Warp
-        //    clusters tightly on the same anatomical part & 5mm patch (eliminating >85% BVH Warp Divergence!)
         const MortonRec = struct { orig: u32, key: u64 };
         const m_recs = try gpa.alloc(MortonRec, nv);
         defer gpa.free(m_recs);
@@ -633,12 +615,10 @@ pub const GpuSkinSolver = struct {
             }
         }.lt);
 
-        // `orig_to_sorted[orig]` maps original vertex index -> spatially clustered GPU thread index!
         const orig_to_sorted = try gpa.alloc(u32, nv);
         defer gpa.free(orig_to_sorted);
         for (m_recs, 0..) |r, si| orig_to_sorted[r.orig] = @intCast(si);
 
-        // Build remapped 1-ring adj list + incident edges + incident quads in sorted GPU space!
         const sorted_adj = try gpa.alloc(u32, @max(inp.adj.len, 1));
         defer gpa.free(sorted_adj);
         const s_adj_off = try gpa.alloc(u32, nv);
@@ -722,7 +702,7 @@ pub const GpuSkinSolver = struct {
             const on = inp.orig_norm[oi];
             const bi = inp.bio[oi];
             const cp = inp.mesh.verts.items[oi].pos;
-            init_pos[si] = .{ cp.x, cp.y, cp.z, 1.0 }; // w=1.0 -> ray_needed = true on substep 0!
+            init_pos[si] = .{ cp.x, cp.y, cp.z, 1.0 };
             init_nrm[si] = .{ on.x, on.y, on.z, 0.0 };
             gpu_vstat[si] = .{
                 .orig_pos_act = .{ op.x, op.y, op.z, if (inp.active[oi]) 1.0 else 0.0 },
@@ -735,7 +715,6 @@ pub const GpuSkinSolver = struct {
             };
         }
 
-        // 4. Ensure VRAM buffers & check if BVH reallocation forces base BVH re-upload
         const ssbo_u = c.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | c.VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         const pos_u = ssbo_u | c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 
@@ -769,7 +748,6 @@ pub const GpuSkinSolver = struct {
         _ = try self.b_readback.ensure(self.dev, self.mp, pos_bytes, c.VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true);
         if (d_dirty) self.updateDescriptors();
 
-        // 5. Pack all dirty host -> VRAM copies into ONE staging buffer
         const CopyItem = struct { src_off: usize, dst: c.VkBuffer, dst_off: usize, size: usize };
         var copies: [14]CopyItem = undefined;
         var n_copies: usize = 0;
@@ -829,7 +807,6 @@ pub const GpuSkinSolver = struct {
         stageSlice(st_ptr, &cursor, &copies, &n_copies, pos_src, self.b_pos_a.buf, 0);
         stageSlice(st_ptr, &cursor, &copies, &n_copies, nrm_src, self.b_vnorm.buf, 0);
 
-        // 6. Write SimUBO directly
         const tight = std.math.clamp(inp.sp.skin_tightness, 0.0, 1.0);
         const laxity = std.math.clamp(inp.sp.skin_laxity, 0.0, 1.0);
         const bend_k = std.math.clamp(inp.sp.skin_bend_stiffness, 0.05, 1.0);
@@ -859,10 +836,9 @@ pub const GpuSkinSolver = struct {
         };
         @memcpy(self.b_ubo.ptr.?[0..@sizeOf(GpuSimUbo)], std.mem.asBytes(&ubo));
 
-        // 7. Split into short GPU command-buffer chunks (never risks Windows 2s TDR!)
         const groups: u32 = @intCast((nv + 127) / 128);
         const nv_u32: u32 = @intCast(nv);
-        var cur_is_b: u32 = 0; // starts in pos_a!
+        var cur_is_b: u32 = 0;
 
         const flushCmd = struct {
             fn submitWait(s: *GpuSkinSolver) !void {
@@ -890,7 +866,6 @@ pub const GpuSkinSolver = struct {
             }
         };
 
-        // Batch 0: DMA transfers into GDDR5X
         try vk.check(c.vkResetCommandPool(self.dev, self.cpool, 0));
         try vk.check(c.vkBeginCommandBuffer(self.cmd, &.{
             .sType = c.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -910,7 +885,6 @@ pub const GpuSkinSolver = struct {
         c.vkCmdBindPipeline(self.cmd, c.VK_PIPELINE_BIND_POINT_COMPUTE, self.pipe);
         c.vkCmdBindDescriptorSets(self.cmd, c.VK_PIPELINE_BIND_POINT_COMPUTE, self.layout, 0, 1, &self.dset, 0, null);
 
-        // Step 6: N Coupled XPBD Substeps (flushed every 4 substeps for smooth WDDM responsiveness!)
         const n_substeps = @max(inp.substeps, 1);
         const bend_rounds: usize = if (bend_k > 0.65) 3 else if (bend_k > 0.30) 2 else 1;
         for (0..n_substeps) |sub| {
@@ -938,7 +912,6 @@ pub const GpuSkinSolver = struct {
         }
         try flushCmd.submitWait(self);
 
-        // Step 7: Final High-Precision Contact Convergence + Dermal Fairing + Collar Relaxation + Readback
         try flushCmd.beginCompute(self);
         for (0..inp.polish_rounds) |it| {
             const decay = 1.0 - @as(f32, @floatFromInt(it)) * 0.14;
@@ -966,7 +939,6 @@ pub const GpuSkinSolver = struct {
         self.dispatchPass(.{ .pass_id = 0, .nv = nv_u32, .src_is_b = cur_is_b, .flags = 0, .p0 = 0, .p1 = 0, .p2 = 0, .p3 = 0 }, groups);
         self.dispatchPass(.{ .pass_id = 4, .nv = nv_u32, .src_is_b = cur_is_b, .flags = (1 << 17) | (1 << 16) | 12, .p0 = bone_min, .p1 = soft_min, .p2 = 0.036, .p3 = 0 }, groups);
 
-        // Read back ONLY the final solved positions (~640 KB!)
         memBarrier(
             self.cmd,
             c.VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
@@ -979,7 +951,6 @@ pub const GpuSkinSolver = struct {
         c.vkCmdCopyBuffer(self.cmd, final_buf, self.b_readback.buf, 1, &rb_reg);
         try flushCmd.submitWait(self);
 
-        // Scatter spatially sorted GPU positions back to original mesh vertex order!
         const out_pos: [*]const [4]f32 = @ptrCast(@alignCast(self.b_readback.ptr.?));
         for (0..nv) |si| {
             const p4 = out_pos[si];

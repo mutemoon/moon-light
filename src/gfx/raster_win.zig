@@ -1,4 +1,3 @@
-//! GDI glyphs (Windows): the first of `families` that has the character.
 const std = @import("std");
 const Metrics = @import("text.zig").Metrics;
 
@@ -17,9 +16,8 @@ extern "gdi32" fn GetGlyphOutlineW(Handle, u32, u32, *GlyphBox, u32, ?[*]u8, *co
 const W = std.unicode.utf8ToUtf16LeStringLiteral;
 const families = [_][*:0]const u16{ W("Microsoft YaHei UI"), W("SimSun"), W("Segoe UI Symbol"), W("Segoe UI") };
 const none = std.math.maxInt(u32);
-/// Glyphs are drawn this much larger and averaged down: at 11 px GDI alone drops thin strokes.
 const scale = 4;
-const gray: u32 = 6 | 0x100; // 65 levels, unhinted
+const gray: u32 = 6 | 0x100;
 
 pub const Faces = struct {
     dc: Handle,
@@ -38,7 +36,6 @@ pub const Faces = struct {
         f.fonts.deinit();
     }
 
-    /// Selects a font that has the character.
     fn select(f: *Faces, cp: u16, px: u16) void {
         const set = f.fonts.get(px) orelse make: {
             var s: [families.len]Handle = undefined;
@@ -61,15 +58,14 @@ pub const Faces = struct {
         const n = GetGlyphOutlineW(f.dc, cp, gray, &b, 0, null, &.{});
         if (n == none) return .{ .advance = 0 };
         const adv = @as(f32, @floatFromInt(b.adv_x)) / scale;
-        if (n == 0) return .{ .advance = adv }; // blank
+        if (n == 0) return .{ .advance = adv };
         const x0 = @divFloor(b.x, scale) - 1;
-        const y1 = -@divFloor(-b.y, scale) + 1; // up is positive
+        const y1 = -@divFloor(-b.y, scale) + 1;
         const x1 = -@divFloor(-(b.x + @as(i32, @intCast(b.w))), scale) + 1;
         const y0 = @divFloor(b.y - @as(i32, @intCast(b.h)), scale) - 1;
         return .{ .advance = adv, .left = @floatFromInt(x0), .top = @floatFromInt(y1), .w = @intCast(x1 - x0), .h = @intCast(y1 - y0) };
     }
 
-    /// Coverage, one byte a pixel, top row first.
     pub fn draw(f: *Faces, cp: u21, px: u16, m: Metrics, out: []u8) bool {
         f.select(@intCast(cp), px);
         var b: GlyphBox = .{};

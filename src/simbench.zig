@@ -1,10 +1,3 @@
-//! Simulation throughput: `zig build simbench -- [threads] [ticks_per_thread] [verify|-] [sight|path]`
-//! Each thread plays back-to-back bot matches (new seed on each end) with no rendering and reports ticks per second.
-//! `verify` instead plays fixed seeds and prints a digest of state hashes (it must not change when optimising), and
-//! checks the painted sight cells and `inSight` against the plain per-cell loop. `sight` / `path` time one piece alone;
-//! `fixed` times the verify matches without the checks (identical work every run: compare builds with it).
-//! `simbench -- [threads] 0 - roster` plays every hero kit (two passes: each kit on both sides, two seats) and prints
-//! one digest per match plus a roster digest; diff two outputs to see which kits changed behaviour.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const hash = @import("sim/hash.zig");
@@ -64,7 +57,6 @@ pub fn main(init: std.process.Init) !void {
     if (std.mem.eql(u8, sys, "stats")) return stats(init, threads, ticks, it.next());
     if (std.mem.eql(u8, sys, "roster")) return roster(init, threads);
     if (std.mem.eql(u8, sys, "fixed")) {
-        // The verify matches without hashing: identical work run to run, for timing small changes.
         var total: u64 = 0;
         const t0 = std.Io.Clock.awake.now(init.io);
         for ([_]u64{ 1, 2, 3 }) |seed| for ([_]game.data.HeroKind{ .warden, .ash }) |hero| {
@@ -102,7 +94,6 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (verify) {
-        // Three seeds, both hero mixes, hashed every 10 s of match time until the end.
         var digest: std.hash.Wyhash = .init(0);
         const t0 = std.Io.Clock.awake.now(init.io);
         var total: u64 = 0;
@@ -149,7 +140,6 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("{d} threads: {d} ticks in {d:.2} s = {d:.0} ticks/s ({d:.0} per thread, {d:.1} us/tick, {d:.0}x realtime), {d} matches\n", .{ threads, total, s, tps, tps / @as(f64, @floatFromInt(threads)), s * 1e6 / @as(f64, @floatFromInt(total)) * @as(f64, @floatFromInt(threads)), tps / 30, games });
 }
 
-/// The painted grid and `inSight` against the original per-cell sight loop.
 fn checkSight(g: *game.Game) !void {
     const n = game.Game.sight_n;
     var ref: [2]game.Game.Sight = std.mem.zeroes([2]game.Game.Sight);
@@ -158,7 +148,6 @@ fn checkSight(g: *game.Game) !void {
             return @intFromFloat(std.math.clamp(@floor(v / game.map.unit_per_m), 0, @as(f32, n - 1)));
         }
     }.of;
-    // From the eyes sightSystem recorded mid-tick (later systems move units again).
     for (&g.eyes, 0..) |*e, team| for (0..e.n) |i| {
         const range = e.range[i];
         const p = math.Vec2.init(e.x[i], e.y[i]);
@@ -197,7 +186,6 @@ fn statsRun(j: *StatsJob) void {
     }
 }
 
-/// `simbench -- threads seeds - stats [hero]`: whole matches over many seeds; win split and match length.
 fn stats(init: std.process.Init, threads: usize, seeds: u64, hero_arg: ?[]const u8) !void {
     const hero = if (hero_arg) |h| std.meta.stringToEnum(game.data.HeroKind, h) orelse return error.UnknownHero else .warden;
     const out = try init.gpa.alloc(Result, seeds);
@@ -234,7 +222,6 @@ const heroes = std.enums.values(game.data.HeroKind);
 const roster_matches = (heroes.len + 2 * game.team_size - 1) / (2 * game.team_size);
 const RosterJob = struct { roster: game.types.Roster, digest: u64 = 0, ticks: u64 = 0, winner: ?u8 = null, kills: [2]u16 = .{ 0, 0 } };
 
-/// Match `m` of pass 0 seats ten consecutive kits; pass 1 swaps the two halves' sides and shifts each one seat.
 fn rosterFor(pass: usize, m: usize) game.types.Roster {
     var r: game.types.Roster = undefined;
     for (0..2) |t| for (0..game.team_size) |i| {
@@ -268,7 +255,6 @@ fn rosterWorker(jobs: []RosterJob, next: *std.atomic.Value(usize)) void {
     }
 }
 
-/// Every kit for `roster_minutes` of bot play; matches run in parallel but fold into the digest in a fixed order.
 fn roster(init: std.process.Init, threads: usize) !void {
     var jobs: [2 * roster_matches]RosterJob = undefined;
     for (&jobs, 0..) |*j, n| j.* = .{ .roster = rosterFor(n / roster_matches, n % roster_matches) };

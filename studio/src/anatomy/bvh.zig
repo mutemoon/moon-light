@@ -1,10 +1,3 @@
-//! Part-Aware Exact Triangle BVH with Angle-Weighted Pseudo-Normal Signed Distance
-//! (Baerentzen & Aanaes 2005 + Ericson Voronoi Closest-Point-on-Triangle).
-//!
-//! Splits ALL rendered internal anatomy meshes (`bones_mesh`, `muscles_mesh`, `fat_mesh`)
-//! into 10 disjoint anatomical parts (`spec.AnatPart`), giving every skin vertex exact
-//! sub-millimeter signed distance to its own limb/region with ZERO cross-limb interference
-//! (no armpit, crotch, or wrist-vs-thigh tunneling) and ZERO skipped regions!
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -26,15 +19,15 @@ pub const BvhTri = struct {
     a: Vec3,
     b: Vec3,
     c: Vec3,
-    nf: Vec3, // unit outward face normal
-    na: Vec3, // angle-weighted unit vertex pseudo-normal at A
-    nb: Vec3, // angle-weighted unit vertex pseudo-normal at B
-    nc: Vec3, // angle-weighted unit vertex pseudo-normal at C
+    nf: Vec3,
+    na: Vec3,
+    nb: Vec3,
+    nc: Vec3,
     bmin: Vec3,
     bmax: Vec3,
     centroid: Vec3,
-    tri_id: u32, // globally unique triangle ID (100% exact dual-part deduplication!)
-    shell_id: u32, // closed connected-component shell ID (exact per-muscle/per-bone ray parity!)
+    tri_id: u32,
+    shell_id: u32,
     kind: TissueKind,
 };
 
@@ -42,7 +35,7 @@ pub const BvhNode = struct {
     bmin: Vec3,
     bmax: Vec3,
     left_or_first: u32,
-    count: u32, // > 0 => leaf [left_or_first .. left_or_first + count), 0 => internal (left = left_or_first, right = left_or_first + 1)
+    count: u32,
 };
 
 pub const TriHit = struct {
@@ -107,7 +100,6 @@ inline fn safeNorm(v: Vec3, fallback: Vec3) Vec3 {
     return if (l2 > 1e-12) v.mul(1.0 / @sqrt(l2)) else fallback;
 }
 
-/// Abramowitz & Stegun fast acos (< 0.00007 rad error, 6x faster than std.math.acos over 1.2M corners!)
 inline fn fastAcos(x_in: f32) f32 {
     const negate: f32 = if (x_in < 0.0) 1.0 else 0.0;
     const x = @abs(x_in);
@@ -128,8 +120,6 @@ inline fn cornerAngle(origin: Vec3, p1: Vec3, p2: Vec3) f32 {
     return fastAcos(c);
 }
 
-/// Exact Voronoi closest-point-on-triangle (Ericson, Real-Time Collision Detection §5.1.5)
-/// paired with Baerentzen & Aanaes (2005) exact feature-selected angle-weighted pseudo-normal!
 inline fn closestPointAndPseudoNormal(p: Vec3, tri: *const BvhTri) struct { q: Vec3, n: Vec3 } {
     const a = tri.a;
     const b = tri.b;
@@ -204,7 +194,6 @@ pub const PartTree = struct {
             .count = @intCast(self.tris.items.len),
         });
         try self.subdivide(gpa, 0, 0);
-        // Pack hot 24-byte AABB array aligned 1:1 with post-partition `tris` for 3x better CPU L1 cache density!
         try self.tri_bounds.ensureTotalCapacity(gpa, self.tris.items.len);
         for (self.tris.items) |*t| {
             self.tri_bounds.appendAssumeCapacity(.{ .bmin = t.bmin, .bmax = t.bmax });
@@ -288,8 +277,6 @@ pub const PartTree = struct {
         try self.subdivide(gpa, left_idx + 1, depth + 1);
     }
 
-    /// Single-tissue exact Voronoi closest-point query: prunes strictly with `out.abs_dist2`
-    /// (shrinks search sphere from 36mm -> ~2.5mm on the VERY FIRST leaf — 20x fewer triangle tests!).
     fn querySingle(self: *const PartTree, p: Vec3, n_skin: Vec3, max_r2: f32, out: *TriHit) void {
         if (self.nodes.items.len == 0) return;
         const root_d2 = aabbDist2(self.nodes.items[0].bmin, self.nodes.items[0].bmax, p);
@@ -366,9 +353,6 @@ pub const PartTree = struct {
         }
     }
 
-    /// Queries the closest cortical bone surface triangle within `max_r2`.
-    /// When `hint_dir` is provided, rejects back-facing opposite walls (`n·hint < -0.25`) so attachments
-    /// lock cleanly onto the intended anatomical face; falls back cleanly via a second unfiltered call if needed.
     fn queryBoneNearest(self: *const PartTree, p: Vec3, hint_dir: ?Vec3, max_r2: f32, out: *TriHit) void {
         if (self.nodes.items.len == 0) return;
         const root_d2 = aabbDist2(self.nodes.items[0].bmin, self.nodes.items[0].bmax, p);
@@ -440,7 +424,6 @@ pub const PartTree = struct {
         }
     }
 
-    /// Queries the closest bone OR muscle surface triangle within `max_r2` (used by L3 Fat `TissueSurfaceSnapper`).
     fn querySurfaceNearest(self: *const PartTree, p: Vec3, hint_dir: ?Vec3, max_r2: f32, out: *TriHit) void {
         if (self.nodes.items.len == 0) return;
         const root_d2 = aabbDist2(self.nodes.items[0].bmin, self.nodes.items[0].bmax, p);
@@ -521,9 +504,6 @@ pub const PartTree = struct {
         nf: Vec3,
     };
 
-    /// Ultra-fast Per-Shell Strict Net-Exit Outward Escape Ray (`orig + t * dir`, `t in [0, t_max]`):
-    /// Collects ALL entry (`nf·dir < 0`) and exit (`nf·dir > 0`) crossings along the ray so zero grazing
-    /// entries on curved bones/muscles are ever dropped, and tags each hit with `tri_id` + `shell_id`!
     fn collectOutwardRayHits(
         self: *const PartTree,
         orig: Vec3,
@@ -582,7 +562,6 @@ pub const PartTree = struct {
                         .is_bone = (tri.kind == .bone),
                         .nf = tri.nf,
                     };
-                    // Insertion-sort into bounded closest-hits buffer
                     if (hit_cnt.* < hits.len) {
                         var k = hit_cnt.*;
                         while (k > 0 and hits[k - 1].t > rec.t) : (k -= 1) {
@@ -618,11 +597,8 @@ pub const PartTree = struct {
 
 pub const PartBarrierBvh = struct {
     gpa: std.mem.Allocator,
-    /// Separate Bone and Soft-Tissue (Muscle/Fat) BVH trees per anatomical part so each nearest-neighbor
-    /// query prunes strictly against its OWN `abs_dist2` (15x-30x fewer triangle tests vs mixed trees!).
     bone_parts: [PART_COUNT]PartTree,
     soft_parts: [PART_COUNT]PartTree,
-    /// Optional ReleaseFast Host acceleration bridge (active ONLY inside Debug micro-DLL part plugins!).
     host_api: ?*const bvh_host.HostBvhApi = null,
     host_ctx: ?*anyopaque = null,
     host_handle: ?*anyopaque = null,
@@ -674,8 +650,6 @@ pub const PartBarrierBvh = struct {
         return self;
     }
 
-    /// Lightweight fat-only BVH (~1k tris, < 0.3ms) paired with a reused bone+muscle BVH so L5 skin wrap
-    /// NEVER rebuilds the 420k-triangle bone+muscle BVH a second time!
     pub fn buildSingle(gpa: std.mem.Allocator, mesh: *const QuadMesh, kind: TissueKind) !PartBarrierBvh {
         var self: PartBarrierBvh = .{
             .gpa = gpa,
@@ -691,7 +665,6 @@ pub const PartBarrierBvh = struct {
     }
 
     fn buildAllTrees(self: *PartBarrierBvh) !void {
-        // Pre-allocate node & hot-bounds capacities on main thread so 20 parallel tree builds have ZERO lock contention!
         for (&self.bone_parts) |*pt| {
             pt.nodes.clearRetainingCapacity();
             pt.tri_bounds.clearRetainingCapacity();
@@ -751,7 +724,6 @@ pub const PartBarrierBvh = struct {
         const nv = mesh.verts.items.len;
         if (nv == 0 or mesh.quads.items.len == 0) return;
 
-        // Label each disconnected watertight bone/muscle/fat component with a unique `shell_id`!
         const parent = try self.gpa.alloc(u32, nv);
         defer self.gpa.free(parent);
         for (0..nv) |vi| parent[vi] = @intCast(vi);
@@ -766,7 +738,6 @@ pub const PartBarrierBvh = struct {
         defer self.gpa.free(comp_shell);
         @memset(comp_shell, std.math.maxInt(u32));
 
-        // Compute exact angle-weighted vertex pseudo-normals (Baerentzen & Aanaes 2005)!
         const vnorm = try self.gpa.alloc(Vec3, nv);
         defer self.gpa.free(vnorm);
         @memset(vnorm, Vec3{});
@@ -777,7 +748,6 @@ pub const PartBarrierBvh = struct {
             const p2 = mesh.verts.items[q.v[2]].pos;
             const p3 = mesh.verts.items[q.v[3]].pos;
 
-            // Tri 0: (0, 1, 2)
             {
                 const n = p1.sub(p0).cross(p2.sub(p0));
                 const nl2 = n.dot(n);
@@ -788,7 +758,6 @@ pub const PartBarrierBvh = struct {
                     vnorm[q.v[2]] = vnorm[q.v[2]].add(nu.mul(cornerAngle(p2, p0, p1)));
                 }
             }
-            // Tri 1: (0, 2, 3)
             {
                 const n = p2.sub(p0).cross(p3.sub(p0));
                 const nl2 = n.dot(n);
@@ -802,7 +771,6 @@ pub const PartBarrierBvh = struct {
         }
         for (vnorm) |*vn| vn.* = safeNorm(vn.*, Vec3.init(0, 1, 0));
 
-        // Emit triangles into their tagged anatomical part BVH(s)
         for (mesh.quads.items) |q| {
             const root_v = ufFind(parent, q.v[0]);
             if (comp_shell[root_v] == std.math.maxInt(u32)) {
@@ -854,8 +822,6 @@ pub const PartBarrierBvh = struct {
         }
     }
 
-    /// Queries exact signed distance to ALL anatomical parts enabled in `part_mask` within `max_radius`,
-    /// filtered by outward skin normal `n_skin` so thin bones (wrist, ribs, phalanges, foot) never snap backward.
     pub fn queryParts(self: *const PartBarrierBvh, part_mask: u16, p: Vec3, n_skin: Vec3, max_radius: f32) DualHit {
         if (self.host_api) |api| {
             const r = api.layer_bvh_query_parts_soft(self.host_ctx, self.host_handle, part_mask, bvh_host.AbiVec3.from(p), bvh_host.AbiVec3.from(n_skin), max_radius);
@@ -873,7 +839,6 @@ pub const PartBarrierBvh = struct {
         return self.queryPartsWithExtra(null, part_mask, p, n_skin, max_radius);
     }
 
-    /// Queries exact signed distance across separate Bone & Soft-Tissue BVH trees + optional fat BVH!
     pub fn queryPartsWithExtra(self: *const PartBarrierBvh, extra: ?*const PartBarrierBvh, part_mask: u16, p: Vec3, n_skin: Vec3, max_radius: f32) DualHit {
         var out: DualHit = .{};
         const r2 = max_radius * max_radius;
@@ -896,9 +861,6 @@ pub const PartBarrierBvh = struct {
         normal: Vec3 = .{},
     };
 
-    /// Finds the OUTERMOST outward-facing (`nf·out_dir > 0.14`) soft-tissue surface hit along
-    /// `[p - t_back * out_dir, p + t_fwd * out_dir]`. Guaranteed to resolve superficial layer draping
-    /// whether `p` starts behind (deep to) a deep muscle sheet, inside it, or floating outside it!
     pub fn queryOutermostSurfaceHit(
         self: *const PartBarrierBvh,
         part_mask: u16,
@@ -941,12 +903,6 @@ pub const PartBarrierBvh = struct {
         return out;
     }
 
-    /// Queries outermost genuine escape distance along outward skin ray `p + t * n_skin` (`t in [0, t_max]`)
-    /// using exact PER-SHELL watertight parity (`sh.exits - sh.enters > sh.peak`):
-    ///   - Exact `tri_id` deduplication removes dual-part duplicates with zero cross-muscle `t` interference.
-    ///   - Independent per-shell parity catches 100% of sub-fascial pockets (outside deep muscle A, inside
-    ///     superficial muscle B) while guaranteeing ZERO false triggers across concave valleys (neck, jaw,
-    ///     occiput, supraclavicular fossa, armpit, ankle)!
     pub fn queryOutwardRayWithExtra(self: *const PartBarrierBvh, extra: ?*const PartBarrierBvh, part_mask: u16, p: Vec3, n_skin: Vec3, t_max: f32) RayBarrierHit {
         var out: RayBarrierHit = .{};
         const inv_dir = Vec3.init(
@@ -976,7 +932,6 @@ pub const PartBarrierBvh = struct {
         var n_shells: usize = 0;
 
         for (hits[0..hit_cnt], 0..) |h, hi| {
-            // 1. Exact dual-part triangle deduplication (`tri_id` match at identical `t`)
             var dup_tri = false;
             var back = hi;
             while (back > 0) {
@@ -989,7 +944,6 @@ pub const PartBarrierBvh = struct {
             }
             if (dup_tri) continue;
 
-            // 2. Locate or allocate independent parity tracker for this watertight bone/muscle shell
             var si: usize = n_shells;
             for (shells[0..n_shells], 0..) |st, k| {
                 if (st.shell_id == h.shell_id) {
@@ -1012,7 +966,6 @@ pub const PartBarrierBvh = struct {
 
             const sh = &shells[si];
             const di: usize = if (h.is_exit) 1 else 0;
-            // Shared-edge grazing deduplication strictly within the SAME closed shell!
             if (sh.prev_t[di] >= 0.0 and (h.t - sh.prev_t[di]) < 8.0e-5) continue;
             sh.prev_t[di] = h.t;
 
@@ -1023,8 +976,6 @@ pub const PartBarrierBvh = struct {
             }
 
             sh.net += if (h.is_exit) @as(i32, 1) else -1;
-            // Sub-fascial thin-sheet bridge ONLY on trunk (`t_max > 0.030`) when skin sits <= 4.5mm beneath
-            // a parallel muscle sheet (`enter_nd <= -0.78` and `exit_nd >= 0.78`) — NEVER across concave neck/ankle valleys!
             const subfascial_sheet = !h.is_bone and (t_max > 0.030) and h.is_exit and (h.t <= 0.020) and
                 (sh.first_enter_t >= 0.0 and sh.first_enter_t <= 0.0045) and
                 (sh.first_enter_nd <= -0.78) and (nd >= 0.78);
@@ -1051,9 +1002,6 @@ pub const PartBarrierBvh = struct {
         return out;
     }
 
-    /// Queries nearest cortical bone triangle in `part_mask` within `max_radius`.
-    /// Used by `BoneCortexSnapper` to lock muscle origins/insertions onto true bone mesh (<0.5mm gap)
-    /// and wrap mid-bellies around convex bony ridges without bowstringing!
     pub fn queryBoneNearest(self: *const PartBarrierBvh, part_mask: u16, p: Vec3, hint_dir: ?Vec3, max_radius: f32) TriHit {
         var out: TriHit = .{};
         const r2 = max_radius * max_radius;
@@ -1071,8 +1019,6 @@ pub const PartBarrierBvh = struct {
         return out;
     }
 
-    /// Queries nearest bone or muscle outer surface triangle in `part_mask` within `max_radius`.
-    /// Used by `TissueSurfaceSnapper` so L3 fat pads seat onto newly sculpted L2 muscles + L1 bones!
     pub fn querySurfaceNearest(self: *const PartBarrierBvh, part_mask: u16, p: Vec3, hint_dir: ?Vec3, max_radius: f32) TriHit {
         var out: TriHit = .{};
         const r2 = max_radius * max_radius;

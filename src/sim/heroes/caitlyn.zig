@@ -1,4 +1,3 @@
-//! Caitlyn (皮城女警): P Headshot, Q Piltover Peacemaker, W Yordle Snap Trap, E 90 Caliber Net, R Ace in the Hole.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -269,7 +268,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats).?.*;
     syncTrapCharges(h, st);
 
-    // Emit Q and E windup telegraphs and R windup target lock-on.
     if (h.cast.slot == 0) {
         if (h.kit.dyn.u[2] == 0) {
             h.kit.dyn.u[2] = 1;
@@ -349,7 +347,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.f[2] = @max(0.0, h.kit.dyn.f[2] - dt);
     }
 
-    // Detect enemies rooted by Caitlyn's Yordle Snap Trap and check active net marks.
     var has_net_mark = false;
     var bq = g.w.query(&.{ .buffs, .unit, .pos });
     while (bq.next()) |r| {
@@ -375,7 +372,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (!has_net_mark) h.kit.dyn.f[2] = 0;
 
-    // Widen Piltover Peacemaker after its first hit and scale subsequent damage to 60%.
     if (!h.kit.dyn.ent[2].isNone()) {
         if (g.w.get(h.kit.dyn.ent[2], .proj)) |qp| {
             if (qp.nhits > 0) {
@@ -400,7 +396,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Handle R channel: keep target revealed, face target, or refund to 5s on interrupt/loss.
     if (h.kit.dyn.u[6] == 1) {
         const ch = &h.kit.dyn.channel;
         if (!ch.active) {
@@ -485,7 +480,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 
     const dst_pos = c.posOf(g, dst);
 
-    // Check 90 Caliber Net projectile impact first to grant Net Headshot mark.
     if (!h.kit.dyn.ent[3].isNone()) {
         if (g.w.get(h.kit.dyn.ent[3], .proj)) |ep| {
             if (c.posOf(g, h.kit.dyn.ent[3]).dist(dst_pos) <= ep.width + tu.radius + 90.0) {
@@ -497,7 +491,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Trapped targets take full Piltover Peacemaker damage even after the bolt has widened.
     if (dst.eql(h.kit.dyn.ent[1]) and h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[2].isNone()) {
         if (g.w.get(h.kit.dyn.ent[2], .proj)) |qp| {
             const hit_by_q = for (qp.hits[0..qp.nhits]) |he| {
@@ -716,7 +709,6 @@ test "caitlyn kit" {
 
         const cait_h = g.w.get(g.player, .hero).?;
 
-        // W trap arms after 1.0s with telegraph_ring & slot 1, roots enemy for 1.5s, marks, and grants 1300 Headshot range.
         const epos = c.posOf(g, enemy);
         g.command(g.player, .{ .cast = .{ .slot = 1, .at = epos } });
         g.tick();
@@ -736,7 +728,6 @@ test "caitlyn kit" {
         try std.testing.expect(hasMarkBuff(g, g.player, enemy, trap_mark_val));
         try std.testing.expect(extraRange(cait_h) >= 650.0);
 
-        // Headshot from long range hits trapped enemy and consumes mark.
         g.teleport(g.player, .{ .x = 6350, .y = 6350 });
         g.tick();
         const hp_before_hs = g.w.get(enemy, .health).?.hp;
@@ -745,7 +736,6 @@ test "caitlyn kit" {
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_hs);
         try std.testing.expect(!hasMarkBuff(g, g.player, enemy, trap_mark_val));
 
-        // E 90 Caliber Net emits telegraph_rect during windup, fires bolt, back-dashes Caitlyn, slows & marks.
         g.teleport(g.player, .{ .x = 6750, .y = 6750 });
         g.tick();
         const x_before_e = c.posOf(g, g.player).x;
@@ -762,7 +752,6 @@ test "caitlyn kit" {
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
         try std.testing.expect(hasMarkBuff(g, g.player, enemy, net_mark_val));
 
-        // Q Piltover Peacemaker emits telegraph_rect during windup, pierces, widens (vfx_variant == 1), and damages enemy.
         const hp_before_q = g.w.get(enemy, .health).?.hp;
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.25);
@@ -775,7 +764,6 @@ test "caitlyn kit" {
         c.runSim(g, 1.0);
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_q);
 
-        // R Ace in the Hole locks on during 0.375s windup, channels 1.0s with ent[0] = enemy, then snipes up to 3500 units away.
         g.teleport(enemy, .{ .x = 8900, .y = 8900 });
         g.tick();
         const hp_before_r = g.w.get(enemy, .health).?.hp;

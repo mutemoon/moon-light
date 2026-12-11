@@ -1,4 +1,3 @@
-//! Icon ids; drawings live in shaders/icons.glsl.
 const data = @import("sim/data.zig");
 
 pub fn ability(s: data.Style) u8 {
@@ -17,7 +16,6 @@ pub fn ability(s: data.Style) u8 {
     };
 }
 pub const blink: u8 = 12;
-// Hero stat rows in the bottom panel (hud.zig); drawn in icons.glsl 35-42.
 pub const stat_attack: u8 = 35;
 pub const stat_power: u8 = 36;
 pub const stat_armor: u8 = 37;

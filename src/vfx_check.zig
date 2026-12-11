@@ -1,4 +1,3 @@
-//! `zig build check-vfx`: static validator & motif fingerprint deduplication check across `assets/vfx/*.zon`.
 const std = @import("std");
 const zon = @import("vfx_zon.zig");
 const data = @import("sim/data.zig");

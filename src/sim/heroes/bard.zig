@@ -1,4 +1,3 @@
-//! Bard — The Wandering Caretaker (clean-room implementation from docs/wiki/bard.md).
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -42,13 +41,11 @@ const r_range: f32 = 3400.0;
 const r_radius: f32 = 350.0;
 const r_stasis_dur: f32 = 2.5;
 
-// Buff tags
 const tag_chime_ms: f32 = 721.0;
 const tag_meep_recharge: f32 = 722.0;
 const tag_combat_recent: f32 = 723.0;
 const tag_e_cd: f32 = 724.0;
 
-// Field tags
 const tag_chime: u8 = 91;
 const tag_chime_spawner: u8 = 92;
 const tag_q_bolt: u8 = 93;
@@ -57,13 +54,6 @@ const tag_e_tunnel: u8 = 95;
 const tag_r_flight: u8 = 96;
 const tag_q_tether_flight: u8 = 97;
 const tag_q_tether_stun: u8 = 98;
-
-// dyn.u slots:
-// u[0]: chimes collected (0..255)
-// u[1]: current Meeps (0..9)
-// u[2]: synced W charge count
-// u[3]: chime OOC MS stacks (0..10)
-// u[4]: initialized flag (0/1)
 
 pub const def: data.HeroDef = .{
     .name = "巴德",
@@ -404,7 +394,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Cosmic Binding
             const dir = c.dirTo(pos, ctx.cursor);
             const start = pos.add(dir.mul(u.radius));
             const vis_proj = c.projectile.spawnLinear(g, .{
@@ -438,7 +427,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Caretaker's Shrine
             ensureWCharges(h);
             if (h.spell.charges[1].charges >= h.kit.dyn.u[2]) {
                 _ = c.spellbook.consumeCharge(h, 1);
@@ -465,7 +453,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = dst, .dir = 0, .radius = w_shrine_radius, .a = &def.abilities[1], .src = e, .variant = 2 } });
         },
         2 => {
-            // E: Magical Journey
             const tun = findTunnel(g, pos, ctx.cursor) orelse return;
             if (g.fields.spawnGroundZone(e, u.team, tun.entry, e_portal_radius, e_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_e_tunnel;
@@ -477,7 +464,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = tun.entry, .dir = tun.exit.sub(tun.entry).angle(), .radius = e_portal_radius, .a = &def.abilities[2], .src = e } });
         },
         3 => {
-            // R: Tempered Fate
             const delta = ctx.cursor.sub(pos);
             const dir = c.dirTo(pos, ctx.cursor);
             const len = @min(delta.len(), r_range);
@@ -577,7 +563,6 @@ fn stepQBolt(g: *Game, e: Entity, f: *c.field.Field) void {
             f.* = .{};
         }
     } else {
-        // Stage 2: continue 300 units behind primary target; stun if hitting terrain or second enemy
         if (!g.nav.walkable(next_p)) {
             if (g.aliveUnit(f.target) != null) {
                 _ = c.effect.applyCc(g, e, f.target, .stun, cc_dur, 0);
@@ -658,7 +643,6 @@ fn stepShrine(g: *Game, e: Entity, f: *c.field.Field) void {
             }
         }
     }
-    // Check enemy hero stepping on shrine -> destroys it
     for (g.heroes[1 - f.team]) |enemy| {
         if (g.aliveUnit(enemy) == null) continue;
         const eu = g.w.get(enemy, .unit).?;
@@ -667,7 +651,6 @@ fn stepShrine(g: *Game, e: Entity, f: *c.field.Field) void {
             return;
         }
     }
-    // Check allied hero (or Bard) stepping on shrine -> heal + MS
     for (g.heroes[f.team]) |ally| {
         if (g.aliveUnit(ally) == null) continue;
         const au = g.w.get(ally, .unit).?;
@@ -717,7 +700,6 @@ fn landTemperedFate(g: *Game, e: Entity, team: u8, center: Vec2) void {
             if (g.w.get(r.e, .tower)) |tw| tw.disabled = @max(tw.disabled, r_stasis_dur);
             if (g.w.get(r.e, .buffs)) |rb| rb.add(.{ .kind = .stasis, .time = r_stasis_dur, .src = e });
         } else if (g.w.get(r.e, .buffs)) |rb| {
-            // Bypasses CC immunity (epic monsters / unstoppable) for stasis
             rb.add(.{ .kind = .stasis, .time = r_stasis_dur, .src = e });
             if (ru.team != team) {
                 rb.add(.{ .kind = .stun, .time = r_stasis_dur, .src = e });
@@ -735,7 +717,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats) orelse return;
     const pos = c.posOf(g, e);
 
-    // First-tick init: start with 1 Meep + initial chime timer
     if (h.kit.dyn.u[4] == 0) {
         h.kit.dyn.u[4] = 1;
         h.kit.dyn.u[1] = 1;
@@ -745,7 +726,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W charges sync
     ensureWCharges(h);
     if (h.spell.charges[1].max > 1) {
         const ch = &h.spell.charges[1];
@@ -753,7 +733,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[2] = ch.charges + @intFromBool(will_recharge);
     }
 
-    // Meep recharge
     const chimes = h.kit.dyn.u[0];
     const cap_meeps = maxMeeps(chimes);
     if (h.kit.dyn.u[1] < cap_meeps) {
@@ -765,7 +744,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Chime OOC MS buff
     if (findMarker(b, e, tag_chime_ms) == null) {
         h.kit.dyn.u[3] = 0;
     } else if (h.kit.dyn.u[3] > 0) {
@@ -776,7 +754,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Process Bard fields
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
         switch (f.tag) {
@@ -843,14 +820,12 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     const foe = g.heroes[1][0];
     const h = g.w.get(p, .hero).?;
 
-    // 1. Passive Meeps empowered attack + Chime collection
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     try std.testing.expect(empoweredAttack(g, p, h));
     const mod = modifyBasicAttack(g, p, h, foe);
     try std.testing.expect(mod.magic_bonus >= 35.0);
 
-    // Spawn a chime at Bard's feet and verify collection restores MP and increments chimes
     h.mp = 100;
     const mp_before = h.mp;
     if (g.fields.spawnGroundZone(p, 0, c.posOf(g, p), chime_collect_radius, 60.0, 0, 0, .magic)) |idx| {
@@ -860,7 +835,6 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[0]);
     try std.testing.expect(h.mp > mp_before);
 
-    // 2. Q Cosmic Binding: hits first target + second minion behind -> stuns both!
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     const m = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6920, .y = 7000 }, .prev = .{ .x = 6920, .y = 7000 } },
@@ -883,7 +857,6 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     }
     try std.testing.expect(saw_q_tether);
 
-    // 3. W Caretaker's Shrine: charge_dur set on placement, heals injured Bard and grants MS
     c.runSim(g, 2.0);
     h.mp = g.w.get(p, .stats).?.mp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 5900, .y = 7000 } } });
@@ -902,7 +875,6 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     try std.testing.expect(g.w.get(p, .health).?.hp > p_hp_before_w);
     try std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // 4. R Tempered Fate: telegraph_ring in flight, then stasis on enemy & ally & dragon
     const dragon = g.spawnMonster(.dragon, .{ .x = 7400, .y = 7000 }, 0, 10);
     g.teleport(foe, .{ .x = 7350, .y = 7000 });
     g.tick();
@@ -920,7 +892,6 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(dragon, .buffs).?.has(.stasis));
 
-    // 5. E Magical Journey: find a nearby wall and open tunnel across it
     var wall_dir_pt: ?Vec2 = null;
     const p_pos = c.posOf(g, p);
     for (0..36) |ai| {

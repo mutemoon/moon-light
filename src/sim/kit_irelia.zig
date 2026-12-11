@@ -1,4 +1,3 @@
-//! 翎 (Plume): 瓷鸣 4 层攻速与满层魔法附伤、Q 掠瓷刷新、W 敛屏蓄力减伤、E 双引连线眩晕、R 千片阵领域。
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -27,6 +26,10 @@ pub const State = struct {
     e1_p: Vec2 = .{},
     e1_t: f32 = 0,
     e1_rank: u8 = 1,
+    e2_p: Vec2 = .{},
+    e_snap_t: f32 = 0,
+    e_snap_dmg: f32 = 0,
+    e_snap_rank: u8 = 1,
     mark_dst: [4]Entity = @splat(.none),
     mark_t: [4]f32 = @splat(0),
     cage_p: Vec2 = .{},
@@ -97,6 +100,24 @@ pub fn consumeMark(k: *State, dst: Entity) bool {
     return false;
 }
 
+pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
+    _ = cursor;
+    if (slot == 2) return h.kit.irelia.e_snap_t <= 0;
+    if (slot == 0) {
+        const pos = g.w.get(e, .pos).?.p;
+        const u = g.w.get(e, .unit).?;
+        const range = data.hero(.irelia).abilities[0].range;
+        var q = g.w.query(&.{ .unit, .pos, .health });
+        while (q.next()) |r| {
+            const tu = r.get(.unit);
+            if (tu.kind.structure() or !g.aimable(r.e, u.team) or kits.realmIsolated(g, e, r.e)) continue;
+            if (r.get(.pos).p.dist(pos) <= range + tu.radius) return true;
+        }
+        return false;
+    }
+    return true;
+}
+
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     if (slot == 0) return 20.0 + 5.0 * @as(f32, @floatFromInt(h.rank[0] -| 1));
     if (slot == 1) {
@@ -144,6 +165,13 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const st = g.w.get(e, .stats).?.*;
             h.cd[2] = a.cooldown(k.e1_rank, st);
             h.cd_max[2] = h.cd[2];
+        }
+    }
+    if (k.e_snap_t > 0) {
+        k.e_snap_t -= dt;
+        if (k.e_snap_t <= 0) {
+            k.e_snap_t = 0;
+            snapE(g, e, h);
         }
     }
     if (k.cage_t > 0) {
@@ -283,7 +311,6 @@ fn castE(ctx: kit_api.CastCtx) void {
     const a = ctx.spell.def;
     const k = &h.kit.irelia;
     const pos = g.w.get(e, .pos).?.p;
-    const u = g.w.get(e, .unit).?;
     const st = ctx.stats;
     const d = ctx.cursor.sub(pos);
     const pt = if (d.len() > a.range) pos.add(d.norm().mul(a.range)) else ctx.cursor;
@@ -301,10 +328,22 @@ fn castE(ctx: kit_api.CastCtx) void {
     const p1 = k.e1_p;
     const p2 = pt;
     k.e1_t = 0;
-    const ri = std.math.clamp(k.e1_rank, 1, 5) - 1;
-    h.cd[2] = a.cooldown(k.e1_rank, st);
+    k.e2_p = p2;
+    k.e_snap_rank = std.math.clamp(k.e1_rank, 1, 5);
+    k.e_snap_dmg = a.damage(k.e_snap_rank, st);
+    k.e_snap_t = tune.e_snap_delay;
+    h.cd[2] = a.cooldown(k.e_snap_rank, st);
     h.cd_max[2] = h.cd[2];
-    const dmg = a.damage(k.e1_rank, st);
+    g.emit(.{ .kit = .{ .src = e, .tag = .irelia_e, .p = p2, .to = p1, .seg = 1 } });
+}
+
+fn snapE(g: *Game, e: Entity, h: *comp.Hero) void {
+    const k = &h.kit.irelia;
+    const u = g.w.get(e, .unit) orelse return;
+    const a = &data.hero(.irelia).abilities[2];
+    const p1 = k.e1_p;
+    const p2 = k.e2_p;
+    const ri = std.math.clamp(k.e_snap_rank, 1, 5) - 1;
     const stun_dur = tune.e_stun[ri];
 
     const seg_d = p2.sub(p1);
@@ -312,14 +351,14 @@ fn castE(ctx: kit_api.CastCtx) void {
     const seg_ang = if (seg_len > 1e-5) seg_d.angle() else 0;
     const hits = effect.queryRect(g, e, u.team, p1, seg_ang, seg_len, a.radius, .{});
     for (hits.slice()) |dst| {
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .irelia_e });
+        g.hit(.{ .src = e, .dst = dst, .amount = k.e_snap_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .irelia_e });
         _ = effect.applyCc(g, e, dst, .stun, stun_dur, 1);
         if (g.w.get(dst, .unit)) |tu| {
             if (tu.kind == .hero or kits.aatrox.isBigWild(tu.kind)) markTarget(k, dst);
         }
     }
     if (hits.len > 0) addStack(h);
-    g.emit(.{ .kit = .{ .src = e, .tag = .irelia_e, .p = p1, .to = p2, .seg = 1 } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .irelia_e, .p = p1, .to = p2, .seg = 2 } });
 }
 
 pub fn onRStrike(g: *Game, src: Entity, dst: Entity, dmg: f32) void {

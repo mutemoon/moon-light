@@ -1,4 +1,3 @@
-//! Hears the match: turns simulation events and state changes into cues. Reads the game, never writes it.
 const std = @import("std");
 const math = @import("math");
 const game = @import("../sim/game.zig");
@@ -9,16 +8,67 @@ const Cue = cues.Cue;
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = game.Entity;
+const HeroKind = game.data.HeroKind;
 const terrain = game.map.terrain;
 
 pub const Ear = struct { at: Vec2 = .{}, side: u8 = 0 };
 
-/// What one hero was doing last frame.
 const Was = struct { p: Vec2 = .{}, alive: bool = true, windup: f32 = 0, walked: f32 = 0, known: bool = false };
-/// What the player's hero owned last frame.
 const Own = struct { items: u8 = 0, potions: u8 = 0, gold: f32 = 0, points: u8 = 0, level: u8 = 0, known: bool = false };
 
 pub const volumes = [_]f32{ 1, 0.55, 0.25, 0 };
+
+comptime {
+    @setEvalBranchQuota(200_000);
+    const suffixes = [4][]const u8{ "_q", "_w", "_e", "_r" };
+    for (std.enums.values(HeroKind)) |k| {
+        const idx: u16 = @intFromEnum(k);
+        if (idx == 0) continue;
+        const hero_name = @tagName(k);
+        for (suffixes, 0..) |suf, slot| {
+            const c: Cue = @enumFromInt(cues.hero_cue_base + (idx - 1) * 4 + @as(u16, @intCast(slot)));
+            const expected = hero_name ++ suf;
+            if (!std.mem.eql(u8, @tagName(c), expected)) {
+                @compileError("Cue enum misaligned for hero " ++ expected ++ ", got " ++ @tagName(c));
+            }
+        }
+    }
+}
+
+pub fn heroSkillCue(k: HeroKind, slot: u8) Cue {
+    const s = @min(slot, 3);
+    if (k == .warden) return switch (s) {
+        0 => .q_cast,
+        1 => .w_cast,
+        2 => .e_cast,
+        else => .r_cast,
+    };
+    return @enumFromInt(cues.hero_cue_base + (@as(u16, @intFromEnum(k)) - 1) * 4 + s);
+}
+
+fn matchAbilitySlot(hd: *const game.data.HeroDef, name: []const u8) u8 {
+    for (hd.abilities, 0..) |ab, i| if (std.mem.eql(u8, ab.name, name)) return @intCast(i);
+    if (hd.alt_abilities) |alts| {
+        for (alts, 0..) |ab, i| if (std.mem.eql(u8, ab.name, name)) return @intCast(i);
+    }
+    return 0;
+}
+
+const WeaponFamily = enum { hammer, blade, heavy, fist, bow, gun, magic, claw, chime };
+
+fn weaponFamily(k: HeroKind) WeaponFamily {
+    return switch (k) {
+        .warden => .hammer,
+        .ash, .riven, .fiora, .irelia, .camille, .yasuo, .viego, .zed, .akali, .diana, .ekko, .katarina, .pyke, .qiyana, .shaco, .talon, .yone, .gwen, .shen, .masteryi, .sivir, .draven, .nilah, .xayah, .kalista, .nidalee, .jarvan, .pantheon, .hecarim, .kayn, .wukong, .yorick, .briar, .fizz, .leona, .rell => .blade,
+        .aatrox, .darius, .mordekaiser, .jayce, .braum, .nautilus, .ornn, .sejuani, .sion, .drmundo, .garen, .gragas, .illaoi, .jax, .kayle, .kled, .nasus, .olaf, .renekton, .singed, .trundle, .tryndamere, .taric, .thresh, .gnar, .rumble => .heavy,
+        .volibear, .sett, .sylas, .alistar, .blitzcrank, .galio, .maokai, .rammus, .zac, .leesin, .vi, .amumu, .udyr => .fist,
+        .ashe, .quinn, .twitch, .varus, .vayne, .akshan, .teemo, .kindred => .bow,
+        .aphelios, .gangplank, .samira, .caitlyn, .corki, .graves, .jhin, .jinx, .lucian, .missfortune, .tristana, .zeri, .senna, .urgot, .renata => .gun,
+        .elise, .khazix, .naafiri, .rengar, .evelynn, .skarner, .belveth, .nocturne, .reksai, .shyvana, .warwick, .tahm_kench => .claw,
+        .bard, .seraphine, .sona, .orianna, .soraka, .lulu, .zoe, .yuumi, .rakan, .janna => .chime,
+        .ahri, .mel, .hwei, .ezreal, .kaisa, .smolder, .leblanc, .anivia, .annie, .aurora, .brand, .cassiopeia, .heimerdinger, .kennen, .lissandra, .lux, .malzahar, .neeko, .ryze, .syndra, .taliyah, .twisted_fate, .veigar, .velkoz, .vex, .viktor, .vladimir, .xerath, .ziggs, .zyra, .swain, .fiddlesticks, .ivern, .karma, .milio, .morgana, .nami, .zilean, .nunu => .magic,
+    };
+}
 
 pub const Sound = struct {
     on: bool = false,
@@ -27,12 +77,12 @@ pub const Sound = struct {
     out: Out = .{},
     rng: std.Random.DefaultPrng = .init(7),
     now: f32 = 0,
-    next: [cues.count]f32 = @splat(0), // earliest time each cue may play again
-    ends: [cues.count][4]f32 = @splat(@splat(0)), // when its running voices end
+    next: [cues.count]f32 = @splat(0),
+    ends: [cues.count][4]f32 = @splat(@splat(0)),
     last_take: [cues.count]u8 = @splat(255),
     loops: [cues.count]f32 = @splat(0),
-    plays: [cues.count]u32 = @splat(0), // for the offline report
-    volume: usize = 0, // index into `volumes`
+    plays: [cues.count]u32 = @splat(0),
+    volume: usize = 0,
     heroes: [2][game.team_size]Was = @splat(@splat(.{})),
     own: Own = .{},
     warned: Entity = .none,
@@ -41,7 +91,6 @@ pub const Sound = struct {
     shop: bool = false,
     hot: ?[2]f32 = null,
 
-    /// Load sounds.bin and open the device. Without either the game is silent.
     pub fn start(s: *Sound, gpa: std.mem.Allocator, io: std.Io) void {
         s.startAt(gpa, io, "");
     }
@@ -69,7 +118,6 @@ pub const Sound = struct {
         try s.load(s.blob);
         try s.out.start(&s.m);
     }
-    /// `blob` outlives the device.
     pub fn load(s: *Sound, blob: []align(4) const u8) !void {
         s.m = try .init(blob);
         s.on = true;
@@ -79,7 +127,6 @@ pub const Sound = struct {
         gpa.free(s.blob);
     }
 
-    /// A different match: forget the old one.
     pub fn reset(s: *Sound) void {
         s.heroes = @splat(@splat(.{}));
         s.own = .{};
@@ -105,7 +152,6 @@ pub const Sound = struct {
         return volumes[s.volume];
     }
 
-    /// Play unplaced.
     pub fn ui(s: *Sound, c: Cue) void {
         s.emit(c, 1, 0, 0);
     }
@@ -124,7 +170,6 @@ pub const Sound = struct {
         s.last_take[i] = @intCast(take);
         const pitch = 1 + (r.float(f32) * 2 - 1) * d.jitter;
         s.next[i] = s.now + d.gap;
-        // A tail may overlap; count a voice as busy for half of its length.
         slot.* = s.now + @as(f32, @floatFromInt(h.takes[take].len)) / cues.rate * 0.5;
         s.plays[i] += 1;
         s.m.post(.{ .op = .play, .cue = c, .take = @intCast(take), .gain = gain, .pan = pan, .pitch = pitch, .dull = dull });
@@ -145,7 +190,6 @@ pub const Sound = struct {
         s.m.post(.{ .op = .loop, .cue = c, .gain = gain });
     }
 
-    /// Menus. `hot` is where the pointer rests on a button.
     pub fn interface(s: *Sound, pressed: bool, hot: ?[2]f32, shop: bool) void {
         if (pressed) s.ui(.ui_click);
         if (hot) |h| {
@@ -156,7 +200,6 @@ pub const Sound = struct {
         s.shop = shop;
     }
 
-    /// Hero select: night ambience + gentle music bed.
     pub fn lobby(s: *Sound, dt: f32) void {
         s.now += dt;
         s.loop(.night, 0.8);
@@ -164,7 +207,6 @@ pub const Sound = struct {
         for ([_]Cue{ .river, .kiln_bed, .forest_bed, .heartbeat, .recall }) |c| s.loop(c, 0);
     }
 
-    /// Once per frame, before the events are drained.
     pub fn match(s: *Sound, g: *Game, ear: Ear, dt: f32) void {
         s.now += dt;
         if (!s.began) {
@@ -177,10 +219,8 @@ pub const Sound = struct {
         s.loop(.night, 1);
         s.loop(.music_bed, 0.72);
         const m = ear.at.mul(1 / game.map.unit_per_m);
-        // Distance to water in metres, negative inside.
         const riv = std.math.clamp(1 - terrain.water(m) / 10, 0, 1);
         s.loop(.river, riv);
-        // Kiln hearth near either base; forest breeze away from bases & river.
         const d_base = @min(ear.at.dist(game.map.core), ear.at.dist(game.map.forTeam(game.map.core, 1)));
         const kiln = std.math.clamp(1 - d_base / 3200, 0, 1);
         s.loop(.kiln_bed, kiln);
@@ -248,23 +288,31 @@ pub const Sound = struct {
         };
     }
 
-    fn heroSwingCue(k: game.data.HeroKind) Cue {
-        return switch (@intFromEnum(game.data.visualBase(k))) {
-            0 => .swing,
-            1, 3, 4, 5, 6 => .swing_blade,
-            2, 7, 8 => .swing_heavy,
-            9, 10 => .swing_fist,
-            else => .swing,
+    fn heroSwingCue(k: HeroKind) Cue {
+        return switch (weaponFamily(k)) {
+            .hammer => .swing,
+            .blade => .swing_blade,
+            .heavy => .swing_heavy,
+            .fist => .swing_fist,
+            .bow => .swing_bow,
+            .gun => .swing_gun,
+            .magic => .swing_magic,
+            .claw => .swing_claw,
+            .chime => .swing_chime,
         };
     }
 
-    fn heroHitCue(k: game.data.HeroKind) Cue {
-        return switch (@intFromEnum(game.data.visualBase(k))) {
-            0 => .hit,
-            1, 3, 4, 5, 6 => .hit_blade,
-            2, 7, 8 => .hit_fire,
-            9, 10 => .hit_thunder,
-            else => .hit,
+    fn heroHitCue(k: HeroKind) Cue {
+        return switch (weaponFamily(k)) {
+            .hammer => .hit,
+            .blade => .hit_blade,
+            .heavy => .hit_fire,
+            .fist => .hit_thunder,
+            .bow => .hit_arrow,
+            .gun => .hit_gun,
+            .magic => .hit_magic,
+            .claw => .hit_claw,
+            .chime => .hit_chime,
         };
     }
 
@@ -274,7 +322,10 @@ pub const Sound = struct {
             .gold => |x| if (x.hero.eql(g.player)) s.ui(.gold),
             .heal => {},
             .kill => |k| s.kill(g, ear, k),
-            .cast => |c| if (g.seen(c.src, ear.side)) s.at(ear, styleCastCue(c.a.style), c.p),
+            .cast => |c| if (g.seen(c.src, ear.side)) {
+                const cue = if (g.w.get(c.src, .hero)) |h| heroSkillCue(h.kind, c.slot) else styleCastCue(c.a.style);
+                s.at(ear, cue, c.p);
+            },
             .release => |c| if (g.seen(c.src, ear.side)) switch (c.a.style) {
                 .mend => s.at(ear, .w_hit, c.p),
                 .charge => s.at(ear, .e_dash, c.p),
@@ -290,13 +341,19 @@ pub const Sound = struct {
                 else => {},
             },
             .cancel => |c| if (g.seen(c.src, ear.side)) s.at(ear, .cancel, g.w.get(c.src, .pos).?.p),
-            .area => |a| s.at(ear, switch (a.a.style) {
-                .cleave => .q_hit,
-                .mend => .w_hit,
-                .charge => .e_hit,
-                .sunder => .r_burst,
-                else => styleCastCue(a.a.style),
-            }, a.p),
+            .area => |a| {
+                const cue: Cue = switch (a.a.style) {
+                    .cleave => .q_hit,
+                    .mend => .w_hit,
+                    .charge => .e_hit,
+                    .sunder => .r_burst,
+                    else => if (g.w.get(a.src, .hero)) |h|
+                        heroSkillCue(h.kind, matchAbilitySlot(game.data.hero(h.kind), a.a.name))
+                    else
+                        styleCastCue(a.a.style),
+                };
+                s.at(ear, cue, a.p);
+            },
             .kit => |k| switch (k.tag) {
                 .reassemble => s.at(ear, .r_return, k.p),
                 .vault, .launch => s.at(ear, .ash_e, k.p),
@@ -341,7 +398,13 @@ pub const Sound = struct {
             .ward => |w| if (w.team == ear.side or g.inSight(ear.side, w.p)) s.at(ear, .ward_place, w.p),
             .objective => |o| s.ui(if (o.spawn) .boss_spawn else .boss_slain),
             .level_up => |l| if (l.hero.eql(g.player)) s.ui(.level_up) else if (g.seen(l.hero, ear.side)) s.atGain(ear, .level_up, g.w.get(l.hero, .pos).?.p, 0.3),
-            .proj_interact, .form_swap, .morph => {},
+            .proj_interact => |pi| s.at(ear, switch (pi.kind) {
+                .block => .proj_block,
+                .intercept => .proj_intercept,
+                .reflect => .proj_reflect,
+            }, pi.p),
+            .form_swap => |fs| if (g.seen(fs.src, ear.side)) if (g.w.get(fs.src, .pos)) |p| s.at(ear, .form_swap, p.p),
+            .morph => {},
         }
     }
 
@@ -351,7 +414,7 @@ pub const Sound = struct {
         if (!me and g.w.get(d.dst, .unit) != null and !g.seen(d.dst, ear.side)) return;
         const mx = if (g.w.get(d.dst, .health)) |h| h.max else 1000;
         if (me and d.amount > mx * 0.03) s.ui(.struck);
-        const k: f32 = if (mine or me) 1 else 0.6; // your own fight stands out
+        const k: f32 = if (mine or me) 1 else 0.6;
         if (!d.basic) {
             if (d.amount > mx * 0.03) s.atGain(ear, .skill_hit, d.p, k);
             return;
@@ -437,7 +500,6 @@ pub const Sound = struct {
             if (o.gold < was.gold - 20) s.ui(.buy) else if (o.items < was.items) s.ui(if (o.potions < was.potions and o.gold < was.gold + 15) .potion else .sell);
             if (o.points < was.points and o.level == was.level) s.ui(.learn);
         }
-        // A tower has just turned on you.
         var by: Entity = .none;
         var q = g.w.query(&.{ .tower, .unit });
         while (q.next()) |r| if (alive and r.get(.unit).alive and r.get(.unit).team != ear.side and r.get(.tower).target.eql(g.player)) {
@@ -448,7 +510,6 @@ pub const Sound = struct {
     }
 };
 
-/// Loudness, side and dullness of a point heard from above the camera's focus.
 fn place(ear: Ear, p: Vec2, far: f32) struct { gain: f32, pan: f32, dull: f32 } {
     const d = p.sub(ear.at);
     const near: f32 = 500;
@@ -462,6 +523,17 @@ test "sounds fade with distance and follow the viewer's side" {
     try std.testing.expect(a.gain == 1 and a.pan > 0 and a.dull == 0);
     try std.testing.expect(place(.{ .side = 1 }, .{ .x = 400, .y = 0 }, 2000).pan < 0);
     try std.testing.expect(place(.{}, .{ .x = 2100, .y = 0 }, 2000).gain == 0);
+}
+test "every hero and skill slot resolves to a unique cue" {
+    var seen: [cues.count]bool = @splat(false);
+    for (std.enums.values(HeroKind)) |k| {
+        for (0..4) |slot| {
+            const c = heroSkillCue(k, @intCast(slot));
+            const idx = @intFromEnum(c);
+            try std.testing.expect(!seen[idx]);
+            seen[idx] = true;
+        }
+    }
 }
 test "a match with sound attached stays identical" {
     const hash = @import("../sim/hash.zig");

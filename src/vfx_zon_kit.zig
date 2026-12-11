@@ -1,4 +1,3 @@
-//! Shared state and drawing helpers for the `.zon` effect player (vfx_zon_play.zig).
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -92,7 +91,6 @@ pub const BeamFX = struct {
     no_white_core: bool = false,
 };
 
-/// Where a beat list plays: the caster (or the unit hit), the point and facing, and the ability's sim size.
 pub const BeatCtx = struct {
     e: game.Entity = .none,
     p: Vec2 = .{},
@@ -105,7 +103,6 @@ pub const BeatCtx = struct {
     variant: u8 = 0,
 };
 
-/// A beat with `at > 0` waiting its turn; dropped if its `.zon` was hot-reloaded meanwhile.
 const PendingBeat = struct {
     kind: data.HeroKind = .warden,
     mtime: i96 = 0,
@@ -129,7 +126,6 @@ pub const DashWake = struct {
     active_this_frame: bool = false,
 };
 
-/// A fixed-capacity list: `push` drops the item when full, `swapRemove` moves the last item into the gap.
 fn Pool(comptime T: type, comptime cap: usize) type {
     return struct {
         items: [cap]T = @splat(.{}),
@@ -146,7 +142,6 @@ fn Pool(comptime T: type, comptime cap: usize) type {
         pub fn live(p: *Self) []T {
             return p.items[0..p.n];
         }
-        /// Removes item `i`; the last item takes its place, so visit `i` again.
         pub fn swapRemove(p: *Self, i: usize) void {
             p.n -= 1;
             p.items[i] = p.items[p.n];
@@ -162,7 +157,6 @@ pub var beams: Pool(BeamFX, 16) = .{};
 pub var pending: Pool(PendingBeat, 256) = .{};
 var proj_trails: [64]ProjTrailState = @splat(.{});
 
-/// Drops every live effect (not the loaded `.zon` slots).
 pub fn reset() void {
     afterimages = .{};
     dash_wakes = .{};
@@ -180,13 +174,11 @@ pub fn heroPrimary(s: *const zon.Slot, kind: data.HeroKind) [3]f32 {
     return if (s.def.primary) |pp| zon.palRgb(pp) else data.hero(kind).color;
 }
 
-/// Team colour of `e` (team 0 when it has no unit).
 pub fn teamColor(g: *Game, e: game.Entity) [3]f32 {
     const u = g.w.get(e, .unit);
     return state.color(@intCast(if (u) |uu| uu.team else 0));
 }
 
-/// The three colours a `.zon` colour slot resolves against.
 pub const Pal = struct {
     hue: [3]f32,
     accent: [3]f32,
@@ -195,44 +187,36 @@ pub const Pal = struct {
     pub fn of(s: *const zon.Slot, kind: data.HeroKind, team: [3]f32) Pal {
         return .{ .hue = heroPrimary(s, kind), .accent = zon.palRgb(s.def.accent), .team = team };
     }
-    /// A fixed palette colour wins over the slot.
     pub fn pick(p: Pal, slot: zon.ColSlot, pal: ?zon.PalColor) [3]f32 {
         return if (pal) |pl| zon.palRgb(pl) else zon.pickCol(slot, p.hue, p.accent, p.team);
     }
-    /// An optional override colour (`over` slot or `pal`), else `fallback`.
     pub fn pickOr(p: Pal, base: zon.ColSlot, over: ?zon.ColSlot, pal: ?zon.PalColor, fallback: [3]f32) [3]f32 {
         return if (over != null or pal != null) p.pick(over orelse base, pal) else fallback;
     }
-    /// The second colour of a rule: explicit `col2`/`pal2`, else `first` cooled.
     pub fn second(p: Pal, base: zon.ColSlot, over: ?zon.ColSlot, pal: ?zon.PalColor, first: [3]f32) [3]f32 {
         return p.pickOr(base, over, pal, vfx.cool(first));
     }
 };
 
-/// Radius of a radial ring: `ring_r` + `ring_r_mul` x sim radius when either is set, else `fallback`.
 pub fn ringRadius(ring_r: f32, ring_r_mul: f32, sim_r: f32, fallback: f32) f32 {
     return if (ring_r > 0 or ring_r_mul > 0) ring_r + @min(sim_r, 8.5) * ring_r_mul else fallback;
 }
 
-/// Angle of item `i` of `n` spaced evenly round a circle, starting at `base`.
 pub fn ringAngle(base: f32, i: usize, n: usize) f32 {
     return base + @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n)) * std.math.tau;
 }
 
-/// Does a buff's value pass a rule's `mark_val` (exact) / `mark_val_max` (ceiling) filter?
 pub fn markValOk(lr: *const zon.LiveRule, value: f32) bool {
     if (lr.mark_val > 0) return @abs(value - lr.mark_val) < 0.02;
     if (lr.mark_val_max > 0) return value > 0.01 and value <= lr.mark_val_max;
     return true;
 }
 
-/// The hero's current kit target: its first stored entity, else its channel target.
 pub fn kitTarget(h: *const game.comp.Hero) game.Entity {
     if (!h.kit.dyn.ent[0].isNone()) return h.kit.dyn.ent[0];
     return h.kit.dyn.channel.target;
 }
 
-/// Texture with no mask, scroll or distortion.
 pub fn plainTex(s: *const zon.Slot, name: []const u8, flow: f32, erode: f32, toon: bool) ?vfx.Tex {
     return zon.resolveTex(s, name, flow, erode, toon, "", .{ 0, 0 }, 1, false);
 }
@@ -255,16 +239,13 @@ pub fn findOrInitProjTrail(e: game.Entity, p: Vec2, now: f32) *ProjTrailState {
     return free;
 }
 
-/// How a phantom copy of a hero moves and trails; the defaults give a plain fading copy in place.
 pub const Phantom = struct {
-    /// Stays put for `hold_dur`, then flies back to its owner over `return_dur`.
     hold_dur: f32 = 0,
     return_dur: f32 = 0,
     wake_tex: ?vfx.Tex = null,
     hold_strip_a: f32 = 0.75,
     return_only_wake: bool = false,
     pos: ?Vec2 = null,
-    /// With `inward_dash`, glides from `pos` to `dest`.
     dest: ?Vec2 = null,
     face: ?f32 = null,
     tint_override: bool = false,
@@ -374,7 +355,7 @@ pub fn drawDashArcRibbon(b: Builder, start_p: Vec2, end_p: Vec2, cur_u: f32, pea
             .d = .{ cur3.x, cur3.y - hh1, cur3.z, uv1 },
             .color = .{ col[0], col[1], col[2], a },
             .fx = fx_pk,
-            .sh = .{ 0.25, 0, 0, 1 }, // lint:ok ribbon params, not a colour
+            .sh = .{ 0.25, 0, 0, 1 }, // lint:ok
             .ctr = .{ ctr.x, ctr.y, ctr.z, 0.35 },
             .m = m_pk,
         }) catch {};

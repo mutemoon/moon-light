@@ -1,4 +1,3 @@
-//! Yone (永恩) — 封魔剑魂：双倍暴击与双刃混伤、Q 积风穿刺旋风击飞、W 锥形百分比混伤护盾、E 灵体标记真伤回归、R 封命拉回击飞。
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -264,13 +263,11 @@ fn snapBackE(g: *Game, e: Entity, h: *comp.Hero, full_cd: f32) void {
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    // Way of the Hunter: double crit chance; excess > 100% converts to AD
     s.crit *= 2.0;
     if (s.crit > 1.0) {
         s.ad += (s.crit - 1.0) * 50.0;
         s.crit = 1.0;
     }
-    // Soul Unbound: ramping 10% -> 30% bonus MS over 5s
     const dyn = c.dynConst(h);
     if (dyn.recast.active()) {
         const ramp = 0.10 + 0.20 * std.math.clamp(dyn.recast.elapsed / e_dur, 0.0, 1.0);
@@ -476,7 +473,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
 
-    // Scale Q windup down with bonus attack speed
     if (dyn.u[0] == 1) {
         dyn.u[0] = 0;
         if (h.cast.slot == 0) {
@@ -488,7 +484,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Emit ground telegraphs during Q, W, and R windup once per cast
     if (h.cast.slot < 4 and h.cast.t > 0) {
         if (dyn.u[4] == 0) {
             dyn.u[4] = 1;
@@ -550,7 +545,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     if (dyn.recast.tick(c.dt)) |full_cd| {
-        // Restore active state briefly so snapBackE runs cleanly on expiry
         dyn.recast.stage = 1;
         dyn.recast.timer = c.dt;
         snapBackE(g, e, h, full_cd);
@@ -581,9 +575,8 @@ test "yone kit" {
 
     const h = g.w.get(p, .hero).?;
 
-    // 1. Passive Way of the Hunter: double crit & excess -> AD + 2nd attack alternating
     g.giveGold(p, 5000, null);
-    g.command(p, .{ .buy = .infinity_edge }); // 25% crit -> doubled to 50%
+    g.command(p, .{ .buy = .infinity_edge });
     g.tick();
     try std.testing.expect(g.w.get(p, .stats).?.crit >= 0.49);
 
@@ -591,7 +584,6 @@ test "yone kit" {
     c.runSim(g, 1.5);
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
 
-    // 2. Q Mortal Steel: 2 hits build Gathering Storm -> Q3 dashes & tornado knocks up!
     g.teleport(p, spot);
     g.teleport(foe, spot.add(.{ .x = 220, .y = 0 }));
     g.tick();
@@ -620,7 +612,6 @@ test "yone kit" {
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).stacks.count);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 
-    // 3. W Spirit Cleave: telegraph_cone during windup, damages foe, and grants doubled hero shield
     g.teleport(p, spot);
     g.teleport(foe, spot.add(.{ .x = 250, .y = 0 }));
     g.tick();
@@ -638,7 +629,6 @@ test "yone kit" {
     try std.testing.expect(g.w.get(p, .health).?.shield > 100.0);
     try std.testing.expect(c.dynConst(h).f[6] > 0.0);
 
-    // 4. E Soul Unbound: spawns anchor + tether, marks foe, recast snaps back & pops true dmg
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.35);
     try std.testing.expect(c.dynConst(h).recast.active());
@@ -667,7 +657,6 @@ test "yone kit" {
         try std.testing.expect(!(bx.kind == .stats and bx.src.eql(p)));
     }
 
-    // 5. R Fate Sealed: telegraph_rect during windup -> blinks along line pulling & knocking up enemy
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
     g.teleport(p, spot);
     g.teleport(foe, spot.add(.{ .x = 400, .y = 0 }));

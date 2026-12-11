@@ -1,4 +1,3 @@
-//! Rumble (兰博) — The Mechanized Menace. Clean-room implementation from `docs/wiki/rumble.md`.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -39,29 +38,6 @@ const r_slow_amt: f32 = 0.35;
 
 const r_rocket_count: u8 = 5;
 const r_rocket_stagger: f32 = 0.09;
-
-// DynState layout:
-// f[0] = current heat (0..150)
-// f[1] = overheat remaining duration (>0 means skills disabled & basic attacks empowered)
-// f[2] = heat decay delay timer
-// f[3] = Q remaining flame duration
-// f[4] = Q tick accumulator
-// f[5] = Q danger zone damage multiplier (1.0 or 1.5)
-// f[6..8] = E projectile danger zone multipliers (slots 6, 7)
-// f[8] = R Equalizer remaining duration
-// f[9] = R tick accumulator
-// f[10] = R snapshot damage per tick
-// f[11] = W movement speed remaining duration (for live thruster sparks)
-// u[0] = initialized flag (0 -> resets h.mp to 0 and initializes E 2-charge bank)
-// u[1] = Q snapshot rank
-// u[2..4] = E projectile snapshot ranks (slots 2, 3)
-// u[4] = W Scrap Shield orbiting cog count (4 when shielded, 0 otherwise)
-// u[5] = R Equalizer packed counters: low nibble (0x0F) rockets launched, high nibble (0xF0) landed (0..5)
-// u[6] = bitmask (0x01 = E telegraph, 0x02 = R telegraph, 0x04 = next E projectile ring-buffer index)
-// u[7] = Danger Zone active flag (1 when heat >= 50)
-// ent[0..2] = active E projectile entities
-// pt[0] = R Equalizer line start position
-// pt[1] = R Equalizer direction unit vector
 
 pub const def: data.HeroDef = .{
     .name = "兰博",
@@ -369,7 +345,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const has_shield = if (g.w.get(e, .health)) |hp| hp.shield > 0 else false;
     d.u[4] = if (has_shield) 4 else 0;
 
-    // Emit windup telegraphs for E (harpoon line) and R (Equalizer bombardment corridor).
     if (h.cast.slot == 2) {
         if ((d.u[6] & 0x01) == 0) {
             d.u[6] |= 0x01;
@@ -596,7 +571,6 @@ test "Rumble heat Danger Zone empowers Q/W and 150 heat triggers Overheat" {
 
     try std.testing.expectApproxEqAbs(@as(f32, 0), h.mp, 0.1);
 
-    // W (+20 heat) -> E (+20 heat) -> E (+20 heat = 60, Danger Zone!)
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = my_pos } });
     c.runSim(g, 0.25);
     const shield_normal = g.w.get(g.player, .health).?.shield;
@@ -609,7 +583,6 @@ test "Rumble heat Danger Zone empowers Q/W and 150 heat triggers Overheat" {
     c.runSim(g, 0.4);
     try std.testing.expect(h.mp >= 50);
 
-    // W in Danger Zone gives 50% bigger shield (keep heat >= 50 via Q before W CD finishes).
     c.runSim(g, 3.5);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 2.7);
@@ -618,7 +591,6 @@ test "Rumble heat Danger Zone empowers Q/W and 150 heat triggers Overheat" {
     const shield_dz = g.w.get(g.player, .health).?.shield;
     try std.testing.expect(shield_dz > shield_normal * 1.4);
 
-    // R (+100 heat) pushes to 150 -> triggers Overheat.
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
 
@@ -649,7 +621,6 @@ test "Rumble Q cone burns and E dual charges slow and shred MR" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(g.w.get(foe, .stats).?.mr < mr_before);
 
-    // Second E charge fires within 0.6s, then Q burns over 3s.
     c.runSim(g, 0.2);
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);

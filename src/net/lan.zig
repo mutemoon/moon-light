@@ -1,10 +1,8 @@
-//! Finding games on the local network. A probe goes out by broadcast; a host that wants to be found answers with its
-//! room code. Nothing here is secret: whoever is on the network may join.
 const std = @import("std");
 const wire = @import("wire.zig");
 
 pub const port = 27600;
-pub const probe_len = 64; // an answer is never longer than the question
+pub const probe_len = 64;
 const ask = "MOONLAN?";
 const say = "MOONLAN!";
 pub const max_code = 24;
@@ -18,7 +16,6 @@ pub fn isProbe(b: []const u8) bool {
     return b.len == probe_len and std.mem.startsWith(u8, b, ask);
 }
 
-/// say, protocol (u64), humans (u8), code length (u8), code
 pub fn answer(buf: *[probe_len]u8, code: []const u8, humans: u8) []const u8 {
     std.debug.assert(code.len <= max_code);
     buf[0..8].* = say.*;

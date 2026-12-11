@@ -1,4 +1,3 @@
-//! Aurora — The Witch Between Worlds.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -374,7 +373,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[10] > 0) d.f[10] = @max(0.0, d.f[10] - c.dt);
 
-    // Windup telegraphs + R leap initiation
     if (h.cast.slot < 4) {
         if (d.u[1] != h.cast.slot + 1) {
             d.u[1] = h.cast.slot + 1;
@@ -430,7 +428,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[1] = 0;
     }
 
-    // W invisibility sync
     if (d.f[6] > 0) {
         if (u.stealth != .invisible or h.cast.slot < 4) {
             breakStealth(g, e, h);
@@ -440,7 +437,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Active Spirit healing over 4s (max 4 spirits)
     var active_spirits: f32 = 0;
     for (d.f[1..5]) |*t| {
         if (t.* > 0) {
@@ -453,7 +449,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         _ = c.effect.healUnit(g, e, e, active_spirits * per_sec * c.dt);
     }
 
-    // Track Q1 projectile hits and mark cursed targets
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .proj)) |qp| {
             const start: usize = @min(@as(usize, d.u[0]), qp.nhits);
@@ -477,7 +472,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q2 auto-recast when mark window ends
     if (d.f[5] > 0) {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
@@ -489,7 +483,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Process Q2 return missiles hitting enemies and arrival flash at Aurora
     const q_def = &data.hero(h.kind).abilities[0];
     const my_q2_pos = c.posOf(g, e);
     var pq = g.w.query(&.{ .proj, .pos });
@@ -523,7 +516,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R dimensional ring edge slow + opposite boundary warp
     if (d.f[7] > 0) {
         d.f[7] -= c.dt;
         if (d.f[9] > 0) d.f[9] = @max(0.0, d.f[9] - c.dt);
@@ -553,7 +545,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[7] <= 0) endRRing(g, e, h);
     }
 
-    // Cleanup dead-target tracking fields
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.owner.eql(e) and f.tag >= tag_passive_mark and f.tag <= tag_q2_hit) {
             if (g.aliveUnit(f.target) == null) f.* = .{};

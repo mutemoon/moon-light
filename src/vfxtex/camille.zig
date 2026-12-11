@@ -1,4 +1,3 @@
-//! 弦：银丝剪锋。丝线、剪口、弧扫、悬索、月牢禁区。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

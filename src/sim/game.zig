@@ -1,4 +1,3 @@
-//! Match state, fixed-step scheduler, spawning, orders and economy.
 const std = @import("std");
 const math = @import("math");
 const ecs = @import("../ecs.zig");
@@ -36,9 +35,7 @@ pub const Command = types.Command;
 pub const HeroPick = types.HeroPick;
 pub const Roster = types.Roster;
 
-/// Default lane of each team slot: one mid, two on each side lane.
 const slot_lanes = [team_size]u8{ 1, 0, 2, 0, 2 };
-/// The bot in this slot clears the jungle instead (its lane is where it joins the late push).
 const jungler = 3;
 
 pub const first_wave: f32 = 12;
@@ -48,19 +45,12 @@ pub const blink_range: f32 = 500;
 
 pub const Options = struct {
     seed: u64 = 1,
-    /// the player's hero (slot 0 of `side`)
     player: data.HeroKind = .warden,
-    /// team of the player's hero (0 = bottom-left)
     side: u8 = 0,
-    /// when false a human controls the player's hero
     autoplay: bool = false,
-    /// no waves, no bots; used by training and look.zig
     sandbox: bool = false,
-    /// fog of war: units show only inside a side's sight (off in sandbox matches and in tests that are not about sight)
     fog: bool = true,
-    /// Networked and recorded matches: overrides player/side/autoplay for control and hero picks.
     roster: ?types.Roster = null,
-    /// Lanes that send waves, one bit per lane (map.lanes order); 1v1 training sends mid only.
     lanes: u8 = 0b111,
 };
 
@@ -73,7 +63,6 @@ pub const Game = struct {
     next_wave: f32 = first_wave,
     lanes: u8 = 0b111,
     wave: u32 = 0,
-    /// The current wave's next doll (`wave_kinds` index; past the end once all are out) and when it leaves.
     file: u8 = wave_kinds.len,
     file_at: f32 = 0,
     damage: std.ArrayList(DamageEvent) = .empty,
@@ -83,13 +72,10 @@ pub const Game = struct {
     cores: [2]Entity = undefined,
     team_kills: [2]u16 = .{ 0, 0 },
     towers_lost: [2]u8 = .{ 0, 0 },
-    /// barracks broken per [team][lane]
     lane_open: [2][map.lane_count]bool = @splat(@splat(false)),
     winner: ?u8 = null,
     surrender: [2]surrender.Vote = @splat(.{}),
-    /// Seats nobody plays.
     absent: [2][team_size]bool = @splat(@splat(false)),
-    /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
     no_tower_attack: bool = false,
     arena_radius: f32 = 0, arena_min: f32 = 0, arena_rate: f32 = 0, arena_delay: f32 = 0,
@@ -144,7 +130,7 @@ pub const Game = struct {
             });
             for (map.barracks, 0..) |b, l| {
                 const p = map.forTeam(b, team);
-                nav.circle(p, map.barracks_radius, true); // the ruin keeps blocking
+                nav.circle(p, map.barracks_radius, true);
                 _ = w.spawnWith(.{
                     .pos = comp.Position{ .p = p, .prev = p },
                     .unit = comp.Unit{ .kind = .barracks, .team = team, .radius = map.barracks_radius, .gold = 120, .xp = 100 },
@@ -153,7 +139,6 @@ pub const Game = struct {
                     .tower = comp.Tower{ .lane = map.laneFor(@intCast(l), team), .tier = 0 },
                 });
             }
-            // Roster: slots cycle through the hero list, the player's pick goes mid.
             for (0..team_size) |i| {
                 const base: usize = if (t == opt.side) @backingInt(opt.player) else 0;
                 const seat: ?types.Seat = if (opt.roster) |ro| ro[t][i] else null;
@@ -188,12 +173,8 @@ pub const Game = struct {
         g.gpa.destroy(g);
     }
 
-    /// Hero of a flat seat index: team 0's slots first, then team 1's.
-    /// Fields a snapshot leaves out: handles, transient output, the sight cache (repainted from `eyes` on demand), and
-    /// `player`, which only says whose eyes the screen uses.
     const unsaved = [_][]const u8{ "gpa", "w", "nav", "damage", "events", "remote", "tap", "sealed", "ticking", "sight_cells", "sight_painted", "player" };
 
-    /// Appends the whole match state as bytes, between ticks. `load` on any Game puts it back exactly.
     pub fn save(g: *Game, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
         @setEvalBranchQuota(4000);
         inline for (comptime std.meta.fieldNames(Game)) |name| {
@@ -302,7 +283,6 @@ pub const Game = struct {
         g.flashLight(p, kind);
         g.emit(.{ .flash = .{ .p = p, .src = src, .kind = kind } });
     }
-    /// Only the light; mirrored matches call this when the event arrives.
     pub fn flashLight(g: *Game, p: Vec2, kind: types.Flash) void {
         g.fx(p, switch (kind) {
             .blink => .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold },
@@ -317,7 +297,6 @@ pub const Game = struct {
     }
 
     pub fn emit(g: *Game, e: Event) void {
-        // Nobody may be draining events (tests); cap the backlog.
         if (g.events.items.len > 512) g.events.clearRetainingCapacity();
         g.events.append(g.gpa, e) catch {};
     }
@@ -331,7 +310,6 @@ pub const Game = struct {
         return if (u.alive) u else null;
     }
 
-    /// A living enemy of `team` that is currently allowed to take damage.
     pub fn targetable(g: *Game, e: Entity, team: u8) bool {
         const u = g.aliveUnit(e) orelse return false;
         if (u.team == team or kits.untargetable(g, e)) return false;
@@ -339,7 +317,6 @@ pub const Game = struct {
         return true;
     }
 
-    /// A hero nobody plays.
     pub fn hollow(g: *const Game, e: Entity) bool {
         const h = g.w.get(e, .hero) orelse return false;
         return g.absent[g.w.get(e, .unit).?.team][h.slot];
@@ -352,7 +329,6 @@ pub const Game = struct {
     pub fn sightSystem(g: *Game) void {
         sight.record(g);
     }
-    /// Both sides' sight as cells (255 = in sight now), painted from this tick's eyes on first ask.
     pub fn sightGrid(g: *Game) *const [2]Sight {
         if (!g.sight_painted) sight.paint(g);
         return &g.sight_cells;
@@ -361,14 +337,12 @@ pub const Game = struct {
         return sight.inSight(g, team, p);
     }
 
-    /// Whether `team` can see a unit. Outside its sight nothing shows, not even after an attack.
-    /// Inside it, high ground shelters its owners; brush hides a unit unless an enemy shares the patch or it just acted.
     pub fn seen(g: *Game, e: Entity, team: u8) bool {
         const u = g.w.get(e, .unit) orelse return false;
         if (!u.alive and u.kind == .hero and g.hollow(e)) return false;
         if (u.team == team) return true;
         if (!g.inSight(team, g.w.get(e, .pos).?.p)) return false;
-        if (u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide in brush
+        if (u.team == jungle.neutral or u.reveal > 0) return true;
         if (u.stealth == .invisible) return false;
         if (u.stealth == .camouflage) {
             const pos = g.w.get(e, .pos).?.p;
@@ -385,7 +359,6 @@ pub const Game = struct {
         for (g.w.items(.unit)) |o| if (o.brush == u.brush and o.team == team and o.alive) return true;
         return false;
     }
-    /// Targetable and visible: what a player or bot may aim an attack at.
     pub fn aimable(g: *Game, e: Entity, team: u8) bool {
         return g.targetable(e, team) and g.seen(e, team);
     }
@@ -396,15 +369,12 @@ pub const Game = struct {
         return g.w.get(e, .pos).?.p.dist(map.forTeam(map.fountain, u.team)) < map.fountain_radius;
     }
 
-    // ------------------------------------------------------------- commands
-
     pub fn command(g: *Game, e: Entity, c: Command) void {
         const h = g.w.get(e, .hero) orelse return;
         const u = g.w.get(e, .unit).?;
         if (g.winner != null or (g.sealed and !g.ticking)) return;
         if (g.tap) |t| t.see(t.ctx, e, c);
         if (g.remote) |r| return r.send(r.ctx, c);
-        // Shopping and skilling work while dead.
         switch (c) {
             .buy => |id| return shop.buy(g, e, id),
             .sell => |i| return shop.sell(g, e, i),
@@ -465,8 +435,6 @@ pub const Game = struct {
         }
     }
 
-    // ------------------------------------------------------------- schedule
-
     pub fn tick(g: *Game) void {
         g.ticking = true;
         defer g.ticking = false;
@@ -514,7 +482,6 @@ pub const Game = struct {
         g.w.flush();
     }
 
-    /// Seconds between two dolls of a wave: each lane's wave leaves its kiln in single file.
     pub const file_gap: f32 = 0.5;
     const wave_kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
 
@@ -533,10 +500,10 @@ pub const Game = struct {
             const k = wave_kinds[i];
             for (0..2) |ord| for (0..map.lane_count) |l| {
                 if ((g.lanes >> @intCast(l)) & 1 == 0) continue;
-                const t = (ord + g.wave) % 2; // neither side always acts first
+                const t = (ord + g.wave) % 2;
                 const team: u8 = @intCast(t);
                 const breached = g.lane_open[1 - t][l];
-                if (i == 0 and g.lane_open[t][l]) continue; // a cold kiln fires one doll fewer
+                if (i == 0 and g.lane_open[t][l]) continue;
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
                 const start = map.waypoint(l, team, 0);
                 const back = start.sub(map.waypoint(l, team, 1)).norm();
@@ -592,7 +559,6 @@ pub const Game = struct {
         g.flash(dst, e, .teleport);
     }
 
-    /// Hot-swaps a hero's kind inside sandbox/training while preserving level, gold, and items.
     pub fn switchHero(g: *Game, e: Entity, kind: data.HeroKind) void {
         if (!g.sandbox) return;
         const h = g.w.get(e, .hero) orelse return;
@@ -635,9 +601,6 @@ pub const Game = struct {
         }
     }
 
-    // -------------------------------------------------------------- economy
-
-    /// Awards gold to `e`; when `at` is set, emits a pickup event at that world position (the slain unit).
     pub fn giveGold(g: *Game, e: Entity, amount: f32, at: ?Vec2) void {
         const h = g.w.get(e, .hero) orelse return;
         h.gold += amount;

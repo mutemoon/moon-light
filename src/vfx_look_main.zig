@@ -1,5 +1,3 @@
-//! Standalone VFX + character stage renderer: only assets.bin and 3D/VFX/bloom shaders (no ground/ui/terrain/audio).
-//! `zig build look-vfx -- <hero>:<A|Q|W|E|R|hit> [mp4|png]` -> zig-out/look/vfx_<hero>_<skill>.<mp4|png>
 const std = @import("std");
 const c = @import("c");
 const math = @import("math");
@@ -20,6 +18,7 @@ const vk = @import("gfx/vk.zig");
 const offscreen = @import("gfx/offscreen.zig");
 const vfx_pass = @import("gfx/vfx_pass.zig");
 const VfxTex = @import("gfx/vfxtex_gpu.zig").Gpu;
+const ArchTex = @import("gfx/archtex_gpu.zig").Gpu;
 const skin_pass = @import("gfx/skin_pass.zig");
 const png = @import("gfx/png.zig");
 const Video = @import("gfx/video.zig").Video;
@@ -193,6 +192,7 @@ const Gpu = struct {
     fog: vk.Image,
     font: vk.Image,
     vfxtex: VfxTex,
+    archtex: ArchTex,
     geo: vk.Buffer,
     heads: [assets.named * 2]sk.Header,
     stage_head: sk.Header,
@@ -228,11 +228,12 @@ const Gpu = struct {
         const col_u8 = [4]u8{ u8c(sv[0]), u8c(sv[1]), u8c(sv[2]), 0 };
         const fam_porcelain: u8 = @intFromEnum(style.Family.porcelain);
         const mat_u8 = [4]u8{ 0, 230, 255, 128 };
+        const up_n = sk.packNormal(0, 1, 0);
         const quad_verts = [_]sk.Vertex{
-            .{ .p = .{ -20, 0, 20 }, .n = .{ 0, 1, 0 }, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
-            .{ .p = .{ 170, 0, 20 }, .n = .{ 0, 1, 0 }, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
-            .{ .p = .{ 170, 0, -170 }, .n = .{ 0, 1, 0 }, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
-            .{ .p = .{ -20, 0, -170 }, .n = .{ 0, 1, 0 }, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
+            .{ .p = .{ -20, 0, 20 }, .n = up_n, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
+            .{ .p = .{ 170, 0, 20 }, .n = up_n, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
+            .{ .p = .{ 170, 0, -170 }, .n = up_n, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
+            .{ .p = .{ -20, 0, -170 }, .n = up_n, .color = col_u8, .mat = mat_u8, .bones = .{ 0, 0, 0, fam_porcelain }, .weights = .{ 255, 0, 0, 0 } },
         };
         const quad_idx = [_]u32{ nv + 0, nv + 1, nv + 2, nv + 0, nv + 2, nv + 3 };
         g.stage_head = .{ .first_index = ni, .index_count = 6, .first_vertex = nv, .vertex_count = 4 };
@@ -275,7 +276,8 @@ const Gpu = struct {
         try vk.check(c.vkCreateSampler(dev, &si, null, &g.shadow_smp));
 
         g.vfxtex = try VfxTex.init(gpa, dev, mp);
-        var binds: [7]c.VkDescriptorSetLayoutBinding = undefined;
+        g.archtex = try ArchTex.init(gpa, dev, mp, off.max_aniso);
+        var binds: [8]c.VkDescriptorSetLayoutBinding = undefined;
         for (&binds, 0..) |*b, i| b.* = .{
             .binding = @intCast(i),
             .descriptorType = if (i == 0) c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else if (i == 4) c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER else c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -293,7 +295,7 @@ const Gpu = struct {
 
         const sizes = [_]c.VkDescriptorPoolSize{
             .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = 1 },
-            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 5 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 6 },
             .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = 1 },
         };
         try vk.check(c.vkCreateDescriptorPool(dev, &.{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 1, .poolSizeCount = sizes.len, .pPoolSizes = &sizes }, null, &g.dpool));
@@ -319,8 +321,9 @@ const Gpu = struct {
             .{ .sampler = g.smp, .imageView = g.font.view, .imageLayout = ro },
             .{ .sampler = g.smp, .imageView = g.fog.view, .imageLayout = ro },
             g.vfxtex.info(),
+            g.archtex.info(),
         };
-        var ws: [7]c.VkWriteDescriptorSet = undefined;
+        var ws: [8]c.VkWriteDescriptorSet = undefined;
         for (&ws, 0..) |*w, i| w.* = .{
             .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .dstSet = g.dset,
@@ -328,9 +331,9 @@ const Gpu = struct {
             .descriptorCount = 1,
             .descriptorType = binds[i].descriptorType,
             .pBufferInfo = if (i == 0) &bi else if (i == 4) &bb else null,
-            .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else if (i == 6) &ii[4] else null,
+            .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else if (i == 6) &ii[4] else if (i == 7) &ii[5] else null,
         };
-        c.vkUpdateDescriptorSets(dev, 7, &ws, 0, null);
+        c.vkUpdateDescriptorSets(dev, 8, &ws, 0, null);
         skin_pass.updatePostSets(dev, g.smp, g.hdr, &g.bloom, &g.post_sets);
 
         g.vfx = try vfx_pass.createPipelines(dev, g.layout, skin_pass.hdr_format, skin_pass.depth_format, samples, .{
@@ -351,7 +354,6 @@ const Gpu = struct {
             .composite_fs = @embedFile("composite.frag"),
         });
 
-        // Upload flat y=0 ground height field (64,0 -> 0x4000 -> 0.0m) + full-sight fog + 1x1 dummy font.
         const g_st = try vk.createBuffer(dev, mp, ground_w * ground_h * 4, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         defer vk.destroyBuffer(dev, g_st);
         const half = ground_w * ground_w * 4;
@@ -375,9 +377,11 @@ const Gpu = struct {
         sync.copyToImage(cmd, fnt_st.buf, g.font.img, 1, 0, 1);
         sync.toRead(cmd, g.font.img);
         g.vfxtex.record(cmd);
+        g.archtex.record(cmd);
         try off.submit();
         _ = c.vkDeviceWaitIdle(dev);
         g.vfxtex.dropStaging(dev);
+        g.archtex.dropStaging(dev);
         return g;
     }
 
@@ -390,6 +394,7 @@ const Gpu = struct {
         for ([_]vk.Image{ g.shadow, g.msaa, g.hdr, g.depth, g.ground, g.fog, g.font }) |im| vk.destroyImage(dev, im);
         for (g.bloom) |im| vk.destroyImage(dev, im);
         g.vfxtex.deinit(dev);
+        g.archtex.deinit(dev);
         c.vkDestroySampler(dev, g.smp, null);
         c.vkDestroySampler(dev, g.shadow_smp, null);
         c.vkDestroyDescriptorPool(dev, g.dpool, null);
@@ -761,7 +766,7 @@ pub fn main(init: std.process.Init) !void {
     const up0: f32 = 0.6;
     var cam_at = if (opt.cam) |cp| u(arena + cp.x, 39 + cp.y) else u(arena + 1.6, 39);
 
-    for (0..90) |_| { // let initial teleport markers and spawn settle cleanly
+    for (0..90) |_| {
         time += dt;
         acc += dt;
         while (acc >= game.dt) : (acc -= game.dt) {

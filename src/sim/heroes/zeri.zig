@@ -577,7 +577,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const hp_comp = g.w.get(enemy, .health).?;
     const init_hp = hp_comp.hp;
 
-    // 1. Living Battery charge & shield MS
     g.command(g.player, .{ .move = .{ .x = 6600, .y = 7000 } });
     c.runSim(g, 1.0);
     const h = g.w.get(g.player, .hero).?;
@@ -590,7 +589,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const ms_shielded = g.w.get(g.player, .stats).?.ms;
     try c.std.testing.expect(ms_shielded > ms_base);
 
-    // Force full charge and basic attack
     c.dyn(h).f[f_charge] = 100.0;
     try c.std.testing.expect(empoweredAttack(g, g.player, h));
     g.teleport(enemy, .{ .x = 6850, .y = 7000 });
@@ -599,13 +597,11 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     try c.std.testing.expect(hp_comp.hp < init_hp);
     try c.std.testing.expect(c.dynConst(h).f[f_charge] < 100.0);
 
-    // 2. Q Burst Fire + excess AS->AD
     const pre_q_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(hp_comp.hp < pre_q_hp);
 
-    // 3. R Overcharge + chain lightning + arc_bolt VFX
     const pre_r_hp = hp_comp.hp;
     g.teleport(enemy, .{ .x = c.posOf(g, g.player).x + 300, .y = c.posOf(g, g.player).y });
     g.tick();
@@ -621,7 +617,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     };
     try c.std.testing.expect(saw_r_arc);
 
-    // 4. E Spark Surge empowers Q (piercing variant) & shaves CD on attack
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.4);
     try c.std.testing.expect(c.dynConst(h).f[f_e_emp] > 0);
@@ -637,7 +632,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     };
     try c.std.testing.expect(saw_q_var);
 
-    // 5. W Wall Laser: 0.42s windup -> bolt hits wall -> 0.70s telegraph_rect + telegraph_laser -> delayed beam hit
     var wall_cast_from: ?Vec2 = null;
     var wall_aim: ?Vec2 = null;
     var wy: f32 = 4000;
@@ -664,7 +658,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const pre_w_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = wall_aim.? } });
     c.runSim(g, 0.75);
-    // During wall charge telegraph, enemy on far side is not hit yet, and both telegraphs are active
     try c.std.testing.expectEqual(pre_w_hp, hp_comp.hp);
     var saw_rect = false;
     var saw_laser = false;
@@ -677,7 +670,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     c.runSim(g, 0.80);
     try c.std.testing.expect(hp_comp.hp < pre_w_hp);
 
-    // 6. E wall vault lifts Zeri over terrain with arc_h > 1.5 and wall_contour
     h.cd[2] = 0;
     h.mp = 500;
     h.cast_lock = 0;

@@ -53,7 +53,6 @@ test "handshake: a client from another build is told so, and takes no seat" {
     const c = try client_mod.Client.init(gpa, wire.sealGrant(key, grant, @splat(2)), prng.random());
     defer c.deinit();
     var buf: [wire.mtu]u8 = undefined;
-    // The bytes a different build would produce.
     h.receive(here, wire.sealConnectAs(&buf, &c.ticket, c.crand, wire.proto ^ 1), 0, 0, .{ .ctx = &dummy, .send = Reply.send });
     try expect(Reply.len > 0 and h.seat[0].ident[0] == 0);
     c.receive(Reply.buf[0..Reply.len], 0);
@@ -130,7 +129,7 @@ test "room: an abandoned match resets, frees its seats and waits for people agai
     h.control(3, true);
     try h.step(1, out);
     try expect(h.started and h.g.time > 0);
-    try h.step(10, out); // silent past the takeover limit: a bot plays, the seat is kept
+    try h.step(10, out);
     try expect(h.started and h.humans() == 0 and h.seat[3].ident[0] == 9);
     const match = h.match;
     try h.step(75, out);
@@ -145,7 +144,6 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     for (0..10) |i| h.control(@intCast(i), true);
     var dummy: u8 = 0;
     const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
-    // Any brush will do, but deep in its patch: a bot's first step must not carry the hero out of it.
     const T = game.map.terrain;
     const bush = blk: {
         var y: f32 = 5;
@@ -164,7 +162,6 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     };
     const hero = h.g.seatHero(9);
     h.g.teleport(hero, bush);
-    // Team 0 sees the bush from a spot outside its patch: one of ours a dozen metres off.
     const id = T.brushAt(bush.mul(0.01));
     for ([_][2]f32{ .{ 1200, 0 }, .{ -1200, 0 }, .{ 0, 1200 }, .{ 0, -1200 } }) |o| {
         const q = bush.add(.{ .x = o[0], .y = o[1] });
@@ -177,7 +174,6 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     const slot = h.track.id(hero).slot;
     const f = &h.frames[h.tick % rep.ring];
     try expect(!f.seen[0].isSet(slot) and f.seen[1].isSet(slot));
-    // The raw position must not appear in what team 0 receives, body or event.
     const got = try gpa.create(rep.Frame);
     defer gpa.destroy(got);
     var buf: [8000]u8 = undefined;
@@ -277,7 +273,7 @@ test "prediction: the hero starts walking on the next step despite 200 ms of lag
         const drawn = if (c.mirror) |m| m.g.w.get(m.g.player, .pos).?.p else start;
         if (i == 89) start = drawn;
         if (i == 90) c.command(.{ .move = start.add(.{ .x = 900, .y = 900 }) });
-        if (i == 92) try expect(drawn.dist(start) > 10); // long before any answer could be back
+        if (i == 92) try expect(drawn.dist(start) > 10);
         var buf: [wire.mtu]u8 = undefined;
         if (c.poll(t, &buf)) |b| Pipe.put(&Pipe.up, b);
     }
@@ -298,10 +294,10 @@ test "arranged match: one play, its own tickets only, done after the result or w
     var buf: [wire.mtu]u8 = undefined;
     var grant: wire.Grant = .{ .match = @splat(5), .ident = @splat(7), .seat = 6, .humans = 10, .expires_ms = 1000, .key = @splat(9), .empty = 0 };
     h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 0, out);
-    try expect(h.seat[6].ident[0] == 0); // another match's ticket
+    try expect(h.seat[6].ident[0] == 0);
     grant.match = id;
     h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 2000, out);
-    try expect(h.seat[6].ident[0] == 0); // out of date
+    try expect(h.seat[6].ident[0] == 0);
     h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 0, out);
     try expect(h.seat[6].ident[0] == 7);
     h.control(6, true);
@@ -358,7 +354,6 @@ test "gate: nothing starts before the host says so; only chosen seats have heroe
     var m: rep.Mirror = .init(g, 0);
     m.apply(f);
     try expect(g.absent[0][2] and !g.w.get(g.seatHero(2), .unit).?.alive and g.w.get(g.seatHero(1), .unit).?.alive);
-    // Nobody can take an empty seat afterwards, but a bot's seat is free.
     h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(8), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9), .empty = 0 }, @splat(2)), @splat(8)), 2, 0, out);
     try expect(h.seat[1].ident[0] == 8);
 }

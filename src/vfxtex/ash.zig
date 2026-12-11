@@ -1,4 +1,3 @@
-//! 隙：竹林刀客。细长刀光、竹叶、落灰、回风旋、借壁尘、过林竹影。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

@@ -1,4 +1,3 @@
-//! Graves — The Outlaw (Clean-room hero kit).
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -35,19 +34,6 @@ const r_cone_range: f32 = 800.0;
 const r_cone_half: f32 = 0.45;
 const r_recoil_range: f32 = 300.0;
 const r_recoil_speed: f32 = 1200.0;
-
-// DynState layout (u[7] & f[11] reserved by combat.zig for ammo/reload):
-// u[0]: Q phase (0 idle, 1 outbound flight, 2 T-powder fuse delay)
-// u[1]: Q rank
-// u[2]: R phase (0 idle, 1 heavy shell flight)
-// u[3]: R rank
-// u[4]: windup telegraph flags (0x01=Q, 0x02=W, 0x04=R)
-// u[5]: E Quickdraw dash active flag (1 while dashing from E)
-// u[6]: True Grit stack count mirror for live_vfx
-// f[0]: Q distance along dir, f[1]: Q stopped dist, f[2]: Q delay timer
-// f[3]: W canister flight timer, f[4]: R shell distance, f[5..6]: W center, f[7]: W dmg
-// pt[0..1]: Q origin/dir, pt[2..3]: R origin/dir
-// ent[0]: Q outbound visual projectile, ent[1]: R visual projectile
 
 pub const def: data.HeroDef = .{
     .name = "格雷福斯",
@@ -301,7 +287,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: End of the Line — linear shot that returns & detonates in a T-shape after terrain hit or max range.
             const start = pos.add(dir.mul(u.radius));
             const travel = @max(100.0, q_range - u.radius);
             h.kit.dyn.u[0] = 1;
@@ -315,7 +300,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.ent[0] = spawnVisualProj(g, e, u.team, start, dir, q_speed, travel, q_width, 0, 0, 0.0, hero_col);
         },
         1 => {
-            // W: Smoke Screen — lobs arcing smoke canister that bursts on impact into a blinding smoke field.
             const w = clampWCenter(pos, ctx.cursor);
             h.kit.dyn.f[3] = w.flight;
             h.kit.dyn.f[5] = w.center.x;
@@ -329,7 +313,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Quickdraw — short dash, +1 shell in dyn.u[7], attack reset, True Grit stack.
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = e_range,
@@ -345,7 +328,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             _ = h.kit.dyn.stacks.add(grit_cap, grit_dur);
         },
         3 => {
-            // R: Collateral Damage — backward recoil dash + heavy piercing shell exploding into cone shrapnel.
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = pos.sub(dir.mul(r_recoil_range)),
                 .range = r_recoil_range,
@@ -391,7 +373,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const hero_col = data.hero(h.kind).color;
     const my_pos = c.posOf(g, e);
 
-    // Emit windup telegraphs once per cast.
     if (h.cast.slot == 0) {
         if ((d.u[4] & 0x01) == 0) {
             d.u[4] |= 0x01;
@@ -730,7 +711,6 @@ test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W 
         const h = g.w.get(p, .hero).?;
         try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[7]);
 
-        // Fire 2 basic attacks to empty shells and trigger reload; basic attack windup is 0 (fires on first tick).
         g.command(p, .{ .attack = foe });
         g.tick();
         try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .attack).?.windup);
@@ -747,7 +727,6 @@ test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W 
         try std.testing.expect(h.kit.dyn.u[6] >= 1);
         try std.testing.expect(g.w.get(p, .stats).?.armor > armor0);
 
-        // W smoke screen emits telegraph_ring during windup/lob, then lands slot 1 field and slows/blinds foe.
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
         c.runSim(g, 0.15);
         var saw_w_ring = false;
@@ -765,7 +744,6 @@ test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W 
         };
         try std.testing.expect(saw_w_field);
 
-        // Q windup telegraph_rect + outbound + T-shape delay telegraphs + detonation.
         const hp_before_q = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
         c.runSim(g, 0.15);
@@ -778,7 +756,6 @@ test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W 
         c.runSim(g, 1.6);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_q);
 
-        // R windup telegraph_rect + recoil + shell + cone.
         const pos_before_r = c.posOf(g, p);
         const hp_before_r = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });

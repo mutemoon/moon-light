@@ -1,4 +1,3 @@
-//! What a blow does to whoever takes it: damage-type base plus each hero's attack/skill hit signature. Rules: docs/art.md 受击, docs/heroes.md.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -28,7 +27,6 @@ const warden_col = style.hue[@intFromEnum(data.HeroKind.warden)];
 const ash_col = style.hue[@intFromEnum(data.HeroKind.ash)];
 const aatrox_col = style.hue[@intFromEnum(data.HeroKind.aatrox)];
 
-/// Small blows closer together than this share one shape.
 const merge = 0.07;
 
 pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
@@ -47,7 +45,6 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     }
     if (!v.visible(p)) return;
 
-    // Pushed away from the source; with none (fountain, own burn) straight back off its feet.
     const face = if (g.w.get(d.dst, .pos)) |ps| ps.face else 0;
     var push = face + pi;
     var gap: f32 = 1e9;
@@ -56,12 +53,10 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
         gap = w.dist(.{});
         if (gap > 0.05) push = w.angle();
     }
-    // A tenth of the bar is already a solid blow.
     const share = d.amount / @max(max, 1);
     const power = std.math.clamp(@sqrt(share / 0.16), 0.12, 1) * (if (d.crit) @as(f32, 1.15) else 1);
     s.hit.take(if (built) 0.35 else power * 0.42, push, d.dtype);
 
-    // Crits and heavy blows hang for a moment, on both sides if they are touching.
     const heavy = by_hero and !built and (d.crit or ((!d.basic or d.style != null) and (share > 0.06 or d.dtype == .true_damage)));
     if (heavy) {
         const hang: f32 = if (d.crit) 0.045 else std.math.clamp(0.03 + share * 0.2, 0.04, 0.07);
@@ -79,7 +74,6 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     const tall: f32 = if (is_hero) 1.25 else if (u.kind == .core) 2.2 else if (built) 1.7 else @max(0.65, surface * 1.15);
     const fwd = dir3(push);
     const has_dir = g.w.get(d.src, .pos) != null and gap > 0.05;
-    // Anchor on the side facing the attacker by the target's visual radius, clamped so overlapping dashes stay between them.
     const reach: f32 = if (has_dir) @min(surface * 0.92, gap * 0.55) else 0;
     const hit_p = p.sub(Vec2.fromAngle(push).mul(reach));
     const hit = at(hit_p, tall);
@@ -115,7 +109,7 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
             1 => ashBasic(v, hit, hit_p, push, size, power, d.crit, big),
             2 => aatroxBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
             3 => fx_riven.hit(v, .riven_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
-            4 => fx_fiora.hit(v, .fiora_q, hit, fwd, push, size * 0.85, d.crit),
+            4 => fx_fiora.hit(v, .fiora_w, hit, fwd, push, size * 0.85, d.crit),
             5 => {
                 fx_irelia.hit(v, .irelia_q, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
@@ -147,7 +141,6 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
             if (full) v.emit(.{ .kind = .star, .n = 4, .p = hit, .jitter = 0.4 * size, .up = 1.3, .drag = 2, .life = .{ 0.25, 0.55 }, .s0 = 0.17 * size, .col = k3(style.moon, 1.3), .col2 = style.ui.magic });
         },
         .true_damage => {
-            // Moon cut tinted toward gold: true damage reads pale, never a white flash.
             slashCut(v, hit, push + 0.65, 0.72, 1.95 * size, 0.24 * size, k3(m3(style.moon, style.gold, 0.7), 0.95), 0.26);
             slashCut(v, hit, push - 0.85, -0.58, 1.45 * size, 0.14 * size, k3(style.gold, 1.25), 0.22);
             v.flash(hit, 0.6 * size, k3(style.gold, 0.7), 0.14);
@@ -155,7 +148,6 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     }
 }
 
-/// Every hero's blow leaves its own textured mark on the target (src/vfxtex/<hero>.zig `.hit`).
 const hit_tex = blk: {
     var t: [data.core_hero_count]vfx.Tex = undefined;
     for (0..data.core_hero_count) |i| {
@@ -164,7 +156,6 @@ const hit_tex = blk: {
     }
     break :blk t;
 };
-/// Each hero's basic-attack silhouette (crescent, claw, needle, fist...), flashed where the blow lands.
 const strike_tex = blk: {
     var t: [data.core_hero_count]vfx.Tex = undefined;
     for (0..data.core_hero_count) |i| {
@@ -180,7 +171,6 @@ fn signature(v: *Vfx, k: data.HeroKind, hit: Vec3, size: f32, crit: bool, basic:
     const big: f32 = if (crit) 1.4 else 1;
     if (basic) v.sprite(hit, strike_tex[base], 0.6 * size * big, 1.3 * size * big, 0.16, k3(col, 1.1), 0.85, (v.rnd() - 0.5) * 2);
     v.sprite(hit, hit_tex[base], 0.45 * size * big, 1.15 * size * big, 0.17, k3(col, 1.15), 0.95, 0.3);
-    // A crit shatters a skin of light around the point of impact.
     if (crit) v.shell(.{ .kind = .sphere, .c = hit, .r = 0.62 * size, .h = 0, .dur = 0.24, .col = k3(col, 1.1), .tex = vfx.tex(vfx.vt.shared, .veil, .{ .erode = 0.6, .flow = 1.2 }).masked(vfx.tex(vfx.vt.shared, .pan_grain, .{}), .{ .scroll = .{ 0.4, 0.8 } }), .ramp = &vfx.ramp.strike, .s0 = 0.3, .spin = 0.6, .wrap = 2, .rim = 1.4, .seed = v.rnd() });
     v.emit(.{ .kind = .smoke, .n = 1, .p = hit, .up = 0.3, .drag = 3, .life = .{ 0.3, 0.45 }, .s0 = 0.25 * size, .s1 = 0.7 * size, .col = k3(style.mist, 0.7), .alpha = 0.3, .add = 0, .spin = 1, .over = false, .tex = vfx.tex(vfx.vt.shared, .dust, .{ .erode = 0.6 }) });
 }
@@ -259,7 +249,6 @@ fn critBurst(v: *Vfx, hit: Vec3, p: Vec2, push: f32, lean: f32, size: f32) void 
 
 fn physical(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, full: bool, crit: bool, big: bool) void {
     const col = k3(style.ui.physical, 1.2);
-    // One long, the rest short and uneven; the fan leans to one side, chosen per blow.
     const lean: f32 = if (v.rnd() < 0.5) -1 else 1;
     const fan = [_][3]f32{ .{ 0.45, 1.00, 0.55 }, .{ -1.25, 0.62, 0.30 }, .{ 2.10, 0.42, 0.50 }, .{ -2.6, 0.30, 0.90 } };
     const n: usize = if (!full) 1 else if (power > 0.45) 4 else 2;
@@ -369,7 +358,6 @@ fn ashE(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32) void {
 fn ashR(v: *Vfx, hit: Vec3, p: Vec2, push: f32, size: f32, seg: u8) void {
     const sk: f32 = 1.0 + 0.22 * @as(f32, @floatFromInt(@min(seg, 2)));
     const lean: f32 = if (seg % 2 == 0) 1 else -1;
-    // Signature: a diagonal cut-seam right across the struck body, heavier on each leg.
     slashCut(v, hit, push + lean * 0.75, 0.85, 2.25 * size * sk, 0.20 * size * sk, k3(style.moon, 1.6 + 0.2 * sk), 0.26);
     slashCut(v, hit, push + lean * 0.78, 0.85, 2.50 * size * sk, 0.28 * size * sk, k3(ash_col, 1.5 + 0.2 * sk), 0.30);
     v.halo(hit, 1.05 * size * sk, k3(ash_col, 1.4), 0.22);
@@ -396,16 +384,13 @@ fn aatroxPassive(v: *Vfx, g: *game.Game, src: game.Entity, hit: Vec3, p: Vec2, f
     const orange_fire = style.vfx_pal.orange_fire;
     const emerald = style.vfx_pal.emerald;
     const jade = style.vfx_pal.jade;
-    // Crimson-black deathbringer stab + fiery impact flash.
     slashCut(v, hit, push + 0.15, 0.35, 2.35 * size, 0.30 * size, k3(style.ink, 0.95), 0.24);
     slashCut(v, hit, push + 0.15, 0.35, 2.25 * size, 0.22 * size, k3(blood, 1.75), 0.22);
     slashCut(v, hit, push - 0.55, -0.35, 1.65 * size, 0.14 * size, k3(orange_fire, 1.6), 0.18);
     v.flash(hit, 1.1 * size, orange_fire, 0.18);
-    // Dark crimson blood splatter sprayed behind victim along strike direction.
     v.emit(.{ .kind = .sliver, .n = 7, .p = hit, .jitter = 0.22, .dir = fwd, .speed = .{ 4.5, 8.5 }, .spread = 0.48, .grav = 9.0, .drag = 2.0, .life = .{ 0.22, 0.38 }, .s0 = 0.085, .col = k3(dark_red, 1.4), .col2 = blood, .stretch = 0.04, .add = 0 });
     v.flecks(hit, fwd, 8, blood, 7.5);
     v.emit(.{ .kind = .smoke, .n = 3, .p = hit, .dir = fwd, .speed = .{ 1.5, 3.0 }, .spread = 0.4, .drag = 2.8, .life = .{ 0.24, 0.45 }, .s0 = 0.26, .s1 = 0.68, .col = k3(style.ink, 0.95), .alpha = 0.45, .add = 0 });
-    // Emerald heal siphon orb + wisps flying from victim back to Aatrox.
     if (g.w.get(src, .pos)) |sp| {
         const dst_p = at(sp.p.mul(toM), 1.25);
         const to_src = dst_p.sub(hit);
@@ -446,7 +431,6 @@ fn pyreW(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32) void {
     chips(v, p, push, 2, style.soot, 0.12);
 }
 
-/// Ware knocked off in the direction of the blow.
 fn chips(v: *Vfx, p: Vec2, push: f32, n: usize, col: [3]f32, size: f32) void {
     for (0..n) |_| {
         const a = push + (v.rnd() - 0.5) * 1.5;

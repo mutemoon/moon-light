@@ -1,4 +1,3 @@
-//! 霆 (Storm): 双持 3D 雷爪丝带、奔雷电弧、重啮裂爪印记与狂噬回血、落霆垂直天雷柱、天倾震撼熄塔。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -24,12 +23,9 @@ const T = vfx.vt.volibear;
 const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
 const Ramp = vfx.Ramp;
-/// Lightning: strikes, gutters, restrikes twice weaker, then the charge bleeds off into deep blue.
 const flicker: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .s = 0.97 }, .{ .t = 0.05, .k = 0.45, .a = 0.6 }, .{ .t = 0.1, .k = 1.35, .a = 1, .s = 1 }, .{ .t = 0.17, .k = 0.55, .a = 0.7 }, .{ .t = 0.26, .k = 1.15, .a = 1 }, .{ .t = 0.5, .k = 0.75, .h = 0.4, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0, .s = 1.02 } } };
-/// A crater that keeps arcing: decays, then two late crackles run through it.
 const aftershock: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.92 }, .{ .t = 0.05, .k = 1.4, .a = 1, .s = 1 }, .{ .t = 0.25, .k = 0.75, .h = 0.3 }, .{ .t = 0.34, .k = 1.15, .h = 0.15 }, .{ .t = 0.45, .k = 0.65, .h = 0.5 }, .{ .t = 0.6, .k = 0.95, .h = 0.4 }, .{ .t = 0.72, .k = 0.5, .h = 0.8, .a = 0.8 }, .{ .t = 1, .k = 0.3, .h = 1, .a = 0 } } };
 const e_r = data.hero(.volibear).abilities[2].radius / game.map.unit_per_m;
-/// E 落霆 landing: the bolt, the cage and the crater arrive in that order; a weaker second bolt restrikes the scar.
 const strike_sys: vfx.sys.System = .{ .dur = 0.6, .beats = &.{
     .{ .col = .a, .what = .{ .shell = .{ .kind = .pillar, .c = .{}, .r = e_r * 0.42, .h = 7.5, .dur = 0.7, .col = hue, .a = 0.9, .tex = tx(T, .arc_cage, .{ .erode = 0.45, .flow = 1.4 }).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.2, -1.4 } }), .ramp = &flicker, .s0 = 0.85, .spin = 0.7, .wrap = 2, .rim = 1.1 } } },
     .{ .at = 0.02, .off = .{ .up = 1.4 }, .col = .c, .k = 1.1, .what = .{ .flash = .{ .r = 1.6, .dur = 0.22 } } },
@@ -134,7 +130,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     const tc = state.color(@intCast(team));
     const o_opt = st.out;
 
-    // Dual 3D Lightning-Claw Ribbons on attacks, abilities & Q feral sprint.
     if (st.clip) |c| {
         const right_on = c == &clips.attack_a or c == &clips.w or c == &clips.w_bite or c == &clips.r;
         const left_on = c == &clips.attack_b or c == &clips.w or c == &clips.w_bite or c == &clips.r;
@@ -146,7 +141,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Q feral sprint: crackling claws & trailing sparks.
     if (sk_t.q_t > 0) {
         if (o_opt) |o| {
             v.line(b, o.grip, o.head, 0.036, hue, 0.90);
@@ -157,7 +151,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.motes(at(p, 0.8), v.rate(14, dt), 0.7, hue, 2.2);
     }
 
-    // W persistent claw mark on enemy.
     if (sk_t.w_mark_t > 0 and g.aliveUnit(sk_t.w_mark_dst) != null) {
         const tp = wm(g.w.get(sk_t.w_mark_dst, .pos).?.p);
         if (v.visible(tp)) {
@@ -179,7 +172,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // E pending lightning strike.
     if (sk_t.e_t > 0) {
         const ep = wm(sk_t.e_p);
         const rr = mm(data.hero(.volibear).abilities[2].radius);
@@ -189,7 +181,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.line(b, at(ep, 6.5), at(ep, 0.2), 0.02 + 0.04 * frac, moon, 0.35 + 0.50 * frac);
     }
 
-    // R Storm God aura.
     if (sk_t.r_t > 0) {
         b.ring(p, 1.5, 0.11, hue, 0.75);
         if (o_opt) |o| {
@@ -199,7 +190,6 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.motes(at(p, 1.2), v.rate(14, dt), 1.1, hue, 2.0);
     }
 
-    // Disabled towers crackle with storm lightning arcs!
     var tq = g.w.query(&.{ .tower, .unit, .pos });
     while (tq.next()) |row| {
         if (row.get(.tower).disabled > 0) {

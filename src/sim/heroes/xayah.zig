@@ -1,4 +1,3 @@
-//! Xayah (逆羽): Clean Cuts piercing Feathers, Double Daggers, Deadly Plumage AS/bonus hit, Bladecaller recall root, Featherstorm untargetable fan.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -119,17 +118,6 @@ pub const def: data.HeroDef = .{
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .botrk, .deaths_dance },
 };
-
-// DynState layout:
-// u[0] = P Clean Cuts stored Feather stacks (0..5)
-// u[1] = W Deadly Plumage rank (1..5)
-// u[2] = Q telegraph emitted flag
-// u[3] = R Featherstorm aerial height stage (0=ground, 1=rising, 2=apex, 3=descending)
-// f[0] = P Clean Cuts stack decay timer
-// f[1] = W Deadly Plumage remaining duration
-// f[2] = R Featherstorm untargetable + ghost duration
-// f[4] = R Featherstorm delayed volley countdown (0.75s)
-// f[5] = R Featherstorm locked aim angle
 
 fn bonusAd(st: data.Stats, level: u8) f32 {
     const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(level -| 1));
@@ -329,7 +317,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Emit Q windup telegraph_rect once when cast begins.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((d.u[2] & q_telegraph_flag) == 0) {
             d.u[2] |= q_telegraph_flag;
@@ -624,7 +611,6 @@ test "xayah passive clean cuts stacks on cast, pierces line, and drops 6s feathe
     c.runSim(g, 0.1);
     try c.std.testing.expectEqual(@as(u8, 3), c.dynConst(g.w.get(p, .hero).?).u[0]);
 
-    // Extra enemy behind primary target along attack line.
     const behind = g.w.spawnWith(.{
         .pos = comp.Position{ .p = .{ .x = 6950, .y = 7000 }, .prev = .{ .x = 6950, .y = 7000 } },
         .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 35 },
@@ -705,7 +691,6 @@ test "xayah E recalls feathers as moving projectiles, deals crit-scaled damage, 
     g.teleport(p, .{ .x = 6200, .y = 7000 });
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
 
-    // Q drops 2 feathers + R drops 5 feathers behind foe.
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
     c.runSim(g, 0.75);
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7000, .y = 7000 } } });
@@ -752,7 +737,6 @@ test "xayah R leaps untargetable with telegraph_cone, fires 5 daggers at 0.75s l
         if (fr.get(.fx).kind == .telegraph_cone) saw_r_cone = true;
     }
     try c.std.testing.expect(saw_r_cone);
-    // Feathers have not fired yet before 0.75s aerial rise completes.
     try c.std.testing.expectEqual(@as(u8, 0), countFeathers(g, p));
 
     c.runSim(g, 1.15);

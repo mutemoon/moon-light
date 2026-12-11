@@ -1,5 +1,3 @@
-//! Full 160-hero verification matrix: smoke casts, Sylas R steals, Viego morphs,
-//! Yasuo/Mel projectile interactions, and 16 disjoint 5v5 deterministic save/load matches.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -113,7 +111,6 @@ test "matrix: Sylas R steals and safely executes against all 160 hero kinds" {
         resetHeroUnit(g, foe, kind, foe_pos);
         g.tick();
 
-        // Steal target R via Sylas R1.
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
         runSim(g, 0.25);
         const sh = g.w.get(p, .hero).?;
@@ -121,7 +118,6 @@ test "matrix: Sylas R steals and safely executes against all 160 hero kinds" {
         try expectEqual(@as(u8, 3), sh.spell.overrides[3].origin_slot);
         try expectEqual(kind, sh.spell.overrides[3].origin_hero);
 
-        // Execute stolen R cleanly (some ultimates have situational targeting rules).
         sh.cd[3] = 0;
         sh.mp = g.w.get(p, .stats).?.mp;
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
@@ -162,7 +158,6 @@ test "matrix: Viego possesses corpse, casts abilities, and expires cleanly acros
             g.command(p, .stop);
         }
 
-        // Morph timer expires cleanly back to Viego.
         runSim(g, 10.2);
         try expect(!vh.spell.morph.active);
         try expectEqual(data.HeroKind.viego, vh.kind);
@@ -180,7 +175,6 @@ test "matrix: Yasuo WindWall blocks and Mel Rebuttal reflects projectiles across
     const defender_pos: Vec2 = .{ .x = 6400, .y = 7000 };
     const caster_pos: Vec2 = .{ .x = 6850, .y = 7000 };
 
-    // 1) Yasuo WindWall sweep across all 160 hero kits
     var blocked_count: usize = 0;
     for (std.enums.values(data.HeroKind)) |kind| {
         cleanupFieldAndSummons(g);
@@ -208,7 +202,6 @@ test "matrix: Yasuo WindWall blocks and Mel Rebuttal reflects projectiles across
     }
     try expect(blocked_count > 0);
 
-    // 2) Mel Rebuttal sweep across all 160 hero kits
     var reflected_count: usize = 0;
     for (std.enums.values(data.HeroKind)) |kind| {
         cleanupFieldAndSummons(g);

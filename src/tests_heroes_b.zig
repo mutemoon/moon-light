@@ -1,4 +1,3 @@
-//! Unit tests for Milestone 2 heroes: darius (砺), mordekaiser (玄), volibear (霆), sett (魁).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const abilities = @import("sim/abilities.zig");
@@ -37,8 +36,6 @@ fn put(g: *Game, i: usize, p: Vec2) game.Entity {
     return e;
 }
 
-// ------------------------------------------------------------------- darius 砺
-
 test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on kill, R resets at rank 3" {
     const g = try duel(.darius);
     defer g.destroy();
@@ -54,7 +51,6 @@ test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on 
     try expect(h.kit.darius.wrath_t > 3.0);
     try expect(g.w.get(g.player, .stats).?.ad > ad_base * 1.35);
 
-    // Q outer ring heals missing HP.
     g.w.get(g.player, .health).?.hp = 500;
     g.teleport(g.player, fp.add(.{ .x = -320, .y = 0 }));
     g.tick();
@@ -62,7 +58,6 @@ test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on 
     run(g, 0.65);
     try expect(g.w.get(g.player, .health).?.hp > 500);
 
-    // W kill minion refunds half CD.
     const minion = g.spawnMinion(.melee, 1, 1, fp.add(.{ .x = -120, .y = 0 }), false);
     g.w.get(minion, .health).?.hp = 50;
     g.teleport(g.player, fp.add(.{ .x = -200, .y = 0 }));
@@ -72,7 +67,6 @@ test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on 
     run(g, 0.15);
     try expect(h.cd[1] <= 2.6);
 
-    // R kill at rank 3 completely resets R cooldown.
     g.w.get(foe, .buffs).?.* = .{};
     g.w.get(foe, .health).?.hp = 100;
     g.w.get(foe, .health).?.max = 1000;
@@ -109,8 +103,6 @@ test "darius: Q moves during windup, skips basic attack, hits outer blade from n
     try expect(g.w.get(g.player, .health).?.hp > 500.0);
 }
 
-// ------------------------------------------------------------------- mordekaiser 玄
-
 test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates realm & steals stats" {
     const g = try duel(.mordekaiser);
     defer g.destroy();
@@ -124,7 +116,6 @@ test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isola
     }
     try expect(h.kit.mordekaiser.aura_t > 2.0);
 
-    // Q isolated > multi-target.
     const hp_iso0 = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     run(g, 0.55);
@@ -138,7 +129,6 @@ test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isola
     const dmg_multi = hp_m0 - g.w.get(foe, .health).?.hp;
     try expect(dmg_iso > dmg_multi * 1.1);
 
-    // W stores pool & heals on recast.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 800, .dtype = .physical });
     run(g, 0.05);
     try expect(h.kit.mordekaiser.pool > 20);
@@ -149,7 +139,6 @@ test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isola
     run(g, 0.10);
     try expect(g.w.get(g.player, .health).?.hp > 400);
 
-    // R isolates outside attackers and steals stats on kill.
     const outsider = g.heroes[1][1];
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.45);
@@ -167,7 +156,140 @@ test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isola
     try expect(h.kit.mordekaiser.echo_t > 3.0);
 }
 
-// ------------------------------------------------------------------ volibear 霆
+test "mordekaiser W passive: damage dealt (AA, Q, aura) & taken, non-heroes, cap, decay, W1->W2" {
+    const g = try Game.create(std.testing.allocator, .{ .player = .mordekaiser, .sandbox = true });
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const hp = g.w.get(g.player, .health).?;
+    g.teleport(g.player, at(47, 53));
+    var tq = g.w.query(&.{ .tower, .stats });
+    while (tq.next()) |r| r.get(.stats).range = 0;
+    g.tick();
+
+    const foe = put(g, 0, at(49, 53));
+    const fp = g.w.get(foe, .pos).?.p;
+    const foe_hp0 = g.w.get(foe, .health).?.hp;
+    combat.launch(g, g.player, foe);
+    run(g, 0.05);
+    const aa_dealt = foe_hp0 - g.w.get(foe, .health).?.hp;
+    try expect(aa_dealt > 20.0);
+    try std.testing.expectApproxEqAbs(aa_dealt * data.mordekaiser.pool_dealt_pct, h.kit.mordekaiser.pool, 0.5);
+
+    while (h.level < 18) g.giveXp(g.player, 1000);
+    for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
+    h.kit.mordekaiser.pool = 0;
+    h.kit.mordekaiser.pool_hold_t = 0;
+
+    const foe_hp_q = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    run(g, 0.55);
+    const q_dealt = foe_hp_q - g.w.get(foe, .health).?.hp;
+    try expect(q_dealt > 50.0);
+    try std.testing.expectApproxEqAbs(q_dealt * data.mordekaiser.pool_dealt_pct, h.kit.mordekaiser.pool, 1.0);
+
+    h.kit.mordekaiser.pool = 0;
+    h.kit.mordekaiser.stacks = 2;
+    h.kit.mordekaiser.stack_t = 3.0;
+    combat.launch(g, g.player, foe);
+    run(g, 0.05);
+    try expect(h.kit.mordekaiser.aura_t > 2.0);
+    const pool_before_aura = h.kit.mordekaiser.pool;
+    g.teleport(foe, at(48, 53));
+    run(g, 1.20);
+    try expect(h.kit.mordekaiser.pool > pool_before_aura + 1.0);
+    h.kit.mordekaiser.aura_t = 0;
+
+    g.teleport(foe, at(70, 53));
+    const minion = g.spawnMinion(.melee, 1, 1, at(49, 53), false);
+    g.w.get(minion, .health).?.hp = 2000;
+    g.w.get(minion, .health).?.max = 2000;
+    g.w.get(minion, .stats).?.armor = 0;
+    g.w.get(minion, .stats).?.ms = 0;
+    g.w.get(minion, .attack).?.cd = 1e9;
+    g.tick();
+    h.kit.mordekaiser.pool = 0;
+    g.hit(.{ .src = g.player, .dst = minion, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
+    run(g, 0.05);
+    try std.testing.expectApproxEqAbs(200.0 * data.mordekaiser.pool_dealt_pct * data.mordekaiser.pool_non_hero_scale, h.kit.mordekaiser.pool, 0.5);
+
+    const wild = g.spawnMonster(.blue_buff, at(49, 54), 0, 0);
+    g.w.get(wild, .health).?.hp = 2000;
+    g.w.get(wild, .health).?.max = 2000;
+    g.w.get(wild, .attack).?.cd = 1e9;
+    g.tick();
+    h.kit.mordekaiser.pool = 0;
+    g.hit(.{ .src = g.player, .dst = wild, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
+    run(g, 0.05);
+    try std.testing.expectApproxEqAbs(200.0 * data.mordekaiser.pool_dealt_pct * data.mordekaiser.pool_non_hero_scale, h.kit.mordekaiser.pool, 0.5);
+    g.w.kill(wild);
+    g.w.flush();
+
+    var enemy_tower: game.Entity = .none;
+    var twq = g.w.query(&.{ .tower, .unit });
+    while (twq.next()) |r| if (r.get(.unit).team == 1 and r.get(.tower).vulnerable) {
+        enemy_tower = r.e;
+        break;
+    };
+    try expect(!enemy_tower.isNone());
+    h.kit.mordekaiser.pool = 0;
+    g.hit(.{ .src = g.player, .dst = enemy_tower, .amount = 200, .dtype = .true_damage, .flags = .{ .basic = true } });
+    run(g, 0.05);
+    try expect(h.kit.mordekaiser.pool == 0);
+
+    h.kit.mordekaiser.pool = 0;
+    g.hit(.{ .src = foe, .dst = g.player, .amount = 400, .dtype = .true_damage });
+    run(g, 0.05);
+    try std.testing.expectApproxEqAbs(400.0 * data.mordekaiser.pool_pct, h.kit.mordekaiser.pool, 0.5);
+
+    h.kit.mordekaiser.pool = 0;
+    g.hit(.{ .src = minion, .dst = g.player, .amount = 400, .dtype = .true_damage });
+    run(g, 0.05);
+    try std.testing.expectApproxEqAbs(400.0 * 0.8 * data.mordekaiser.pool_pct * data.mordekaiser.pool_non_hero_scale, h.kit.mordekaiser.pool, 0.5);
+    g.w.kill(minion);
+    g.w.flush();
+
+    const cap = hp.max * data.mordekaiser.pool_max_pct;
+    const floor = hp.max * data.mordekaiser.pool_min_pct;
+    g.hit(.{ .src = g.player, .dst = foe, .amount = 50000, .dtype = .true_damage, .flags = .{ .ability = true } });
+    run(g, 0.05);
+    try std.testing.expectApproxEqAbs(cap, h.kit.mordekaiser.pool, 0.5);
+
+    run(g, 0.80);
+    try std.testing.expectApproxEqAbs(cap, h.kit.mordekaiser.pool, 0.5);
+    run(g, 5.20);
+    try expect(h.kit.mordekaiser.pool < cap - hp.max * 0.02);
+    try expect(h.kit.mordekaiser.pool >= floor);
+    run(g, 70.0);
+    try std.testing.expectApproxEqAbs(floor, h.kit.mordekaiser.pool, 0.5);
+
+    h.kit.mordekaiser.pool = floor * 0.5;
+    h.kit.mordekaiser.pool_hold_t = 0;
+    run(g, 5.0);
+    try std.testing.expectApproxEqAbs(floor * 0.5, h.kit.mordekaiser.pool, 0.5);
+
+    h.kit.mordekaiser.pool = cap;
+    hp.hp = hp.max * 0.4;
+    const hp_before_w = hp.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    try expect(h.kit.mordekaiser.pool == 0);
+    try expect(h.kit.mordekaiser.w_shield_t > 4.5);
+    try std.testing.expectApproxEqAbs(cap, hp.shield, 1.0);
+
+    g.hit(.{ .src = g.player, .dst = foe, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
+    run(g, 0.05);
+    try expect(h.kit.mordekaiser.pool == 0);
+
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    try expect(h.kit.mordekaiser.w_shield_t > 0);
+    try expect(hp.shield > 0);
+
+    run(g, 0.25);
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    try expect(h.kit.mordekaiser.w_shield_t == 0);
+    try expect(hp.shield == 0);
+    try expect(hp.hp > hp_before_w + cap * 0.35);
+    try expect(h.cd[1] > 3.0);
+}
 
 test "volibear: W mark 2nd bite heals, E shield inside circle, R disables nearby enemy tower" {
     const g = try duel(.volibear);
@@ -176,13 +298,11 @@ test "volibear: W mark 2nd bite heals, E shield inside circle, R disables nearby
     const foe = put(g, 0, at(49, 53));
     const fp = g.w.get(foe, .pos).?.p;
 
-    // Q stuns on next basic.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     combat.launch(g, g.player, foe);
     run(g, 0.05);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // W mark -> W2 double dmg & heal.
     g.w.get(g.player, .health).?.hp = 500;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.25);
@@ -192,12 +312,10 @@ test "volibear: W mark 2nd bite heals, E shield inside circle, R disables nearby
     run(g, 0.25);
     try expect(g.w.get(g.player, .health).?.hp > 520);
 
-    // E grants shield when volibear stands inside at detonation.
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = g.w.get(g.player, .pos).?.p } });
     run(g, 1.45);
     try expect(g.w.get(g.player, .buffs).?.has(.shield));
 
-    // R disables nearby enemy tower.
     var tq = g.w.query(&.{ .tower, .unit, .pos });
     var enemy_tower: game.Entity = .none;
     var tw_p: Vec2 = .{};
@@ -213,8 +331,6 @@ test "volibear: W mark 2nd bite heals, E shield inside circle, R disables nearby
     try expect(g.w.get(enemy_tower, .tower).?.disabled > 3.0);
 }
 
-// ------------------------------------------------------------------ sett 魁
-
 test "sett: passive stores grit, W converts to shield + center true dmg, E stuns both sides, R carries & slams" {
     const g = try duel(.sett);
     defer g.destroy();
@@ -222,12 +338,10 @@ test "sett: passive stores grit, W converts to shield + center true dmg, E stuns
     const f0 = put(g, 0, at(49, 53));
     const f1 = put(g, 1, at(45, 53));
 
-    // Passive stores physical dmg taken as grit.
     g.hit(.{ .src = f0, .dst = g.player, .amount = 800, .dtype = .physical });
     run(g, 0.05);
     try expect(h.kit.sett.grit > 200);
 
-    // E between two foes stuns both.
     g.teleport(g.player, at(47, 53));
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = at(49, 53) } });
@@ -235,7 +349,6 @@ test "sett: passive stores grit, W converts to shield + center true dmg, E stuns
     try expect(g.w.get(f0, .buffs).?.has(.stun));
     try expect(g.w.get(f1, .buffs).?.has(.stun));
 
-    // W empties grit into shield and deals true dmg on center line.
     g.hit(.{ .src = f0, .dst = g.player, .amount = 800, .dtype = .physical });
     run(g, 0.05);
     const f0p = g.w.get(f0, .pos).?.p;
@@ -252,7 +365,6 @@ test "sett: passive stores grit, W converts to shield + center true dmg, E stuns
     };
     try expect(saw_true);
 
-    // R grabs enemy hero and slams into area slow.
     g.teleport(g.player, f0p.add(.{ .x = -120, .y = 0 }));
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = f0p.add(.{ .x = 200, .y = 0 }) } });
@@ -274,7 +386,7 @@ test "targeted skills: no fake cast windup or free empower when no visible targe
         const g = try duel(c.kind);
         defer g.destroy();
         const h = g.w.get(g.player, .hero).?;
-        const foe = put(g, 0, at(95, 53)); // far out of any targeted skill range
+        const foe = put(g, 0, at(95, 53));
         _ = foe;
         const fp_far = g.w.get(g.heroes[1][0], .pos).?.p;
         const mp_before = h.mp;
@@ -289,11 +401,10 @@ test "targeted skills: no fake cast windup or free empower when no visible targe
         for (g.events.items) |ev| try expect(ev != .cast);
     }
 
-    // Grit R succeeds normally once enemy is visible inside 460 range.
     const g = try duel(.darius);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
-    const foe = put(g, 0, at(50, 53)); // 300 units from at(47, 53)
+    const foe = put(g, 0, at(50, 53));
     const fp = g.w.get(foe, .pos).?.p;
     const hp_before = g.w.get(foe, .health).?.hp;
     const mp_before = h.mp;

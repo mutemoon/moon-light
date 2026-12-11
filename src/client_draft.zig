@@ -1,4 +1,3 @@
-//! 5v5 Tactical Draft / Champion Select screen (Proposal 3: Obsidian Terminal).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const ui = @import("ui.zig");
@@ -15,7 +14,7 @@ pub const Action = enum { none, back, launch };
 pub const DraftState = struct {
     ally: [game.team_size]data.HeroKind = .{ .warden, .ash, .aatrox, .riven, .fiora },
     enemy: [game.team_size]data.HeroKind = .{ .darius, .irelia, .camille, .mordekaiser, .volibear },
-    active_team: u8 = 0, // 0 = ally, 1 = enemy
+    active_team: u8 = 0,
     active_slot: u8 = 0,
     yaw: f32 = 0,
     dragging: bool = false,
@@ -35,7 +34,6 @@ pub const DraftState = struct {
         }
     }
 
-    /// Randomizes all 10 seats to distinct heroes from the 160-hero roster.
     pub fn randomize(d: *DraftState) void {
         var pool: [data.hero_count]data.HeroKind = undefined;
         for (std.enums.values(data.HeroKind), 0..) |k, i| pool[i] = k;
@@ -54,7 +52,6 @@ pub const DraftState = struct {
         }
     }
 
-    /// Converts draft selections into a deterministic `game.Roster` aligned with `side`.
     pub fn buildRoster(d: *const DraftState, side: u8, autoplay: bool) game.Roster {
         var r: game.Roster = undefined;
         const my_t: usize = @intCast(side & 1);
@@ -84,7 +81,6 @@ pub fn fitLabel(u: *Ui, x: f32, y: f32, max_w: f32, base_sz: f32, al: ui.Align, 
     u.label(x, y, sz, al, col, str[0..end]);
 }
 
-/// Crisp obsidian filter bar (7 role tabs + search + < page >) shared by Draft & Hero Library.
 pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: usize) f32 {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
@@ -184,7 +180,6 @@ pub fn drawTooltip(u: *Ui, anchor_x: f32, anchor_y: f32, title: []const u8, desc
     _ = u.labelWrap(r.x + 14, r.y + 34, 11, tw - 24, 16, dim, desc, true);
 }
 
-/// Full 5v5 Tactical Draft overlay rendered below the persistent 48px top bar.
 pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Action {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
@@ -200,11 +195,9 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     const right_x: f32 = u.w - 20 - u.safe_right - col_w;
     var act: Action = .none;
 
-    // Atmospheric edge scrims framing the central 3D spotlight.
     u.scrim(.{ .x = 0, .y = 0, .w = left_x + col_w + 80, .h = u.h }, 0, ui.rgba(style.ui.obs_bg, 0.72));
     u.scrim(.{ .x = right_x - 80, .y = 0, .w = u.w - (right_x - 80), .h = u.h }, 1, ui.rgba(style.ui.obs_bg, 0.72));
 
-    // Left 5 Ally seats + side toggle button.
     for (0..game.team_size) |i| {
         const sy = top + @as(f32, @floatFromInt(i)) * 82;
         const sr: Rect = .{ .x = left_x, .y = sy, .w = col_w, .h = 74 };
@@ -227,7 +220,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(side_r.x + col_w * 0.5, side_r.y + 17, 13, .center, white, if (side.* == 0) "蓝方" else "红方");
     if (u.button(side_r)) side.* ^= 1;
 
-    // Right 5 Enemy seats + randomize 10 heroes button.
     for (0..game.team_size) |i| {
         const sy = top + @as(f32, @floatFromInt(i)) * 82;
         const sr: Rect = .{ .x = right_x, .y = sy, .w = col_w, .h = 74 };
@@ -248,7 +240,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(rnd_r.x + col_w * 0.5, rnd_r.y + 17, 13, .center, white, "随机阵容");
     if (u.button(rnd_r)) d.randomize();
 
-    // Center 3D hero viewport drag-to-rotate + clean name/role overlay.
     const cx = left_x + col_w + 18;
     const cw = right_x - 18 - cx;
     const deck_y: f32 = 282;
@@ -268,7 +259,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(cx + 8, deck_y - 34, 28, .left, white, ahd.name);
     u.print(cx + 10 + u.textWidth(28, ahd.name) + 12, deck_y - 30, 12, .left, ui.rgba(ahd.color, 0.95), "{s}", .{ahd.role});
 
-    // Lower-Center 160-Hero Picker Deck (8 cols x 4 rows = 32/page).
     const deck_h = dock_y - deck_y - 10;
     const deck_r: Rect = .{ .x = cx, .y = deck_y, .w = cw, .h = deck_h };
     u.slate(deck_r, 8, ui.rgba(style.ui.obs_bg, 0.84), rim, 0.05);
@@ -323,7 +313,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         }
     }
 
-    // Bottom Dock: Back + Q/W/E/R strip (hover tooltip only) + Lock In CTA.
     u.rect(.{ .x = 0, .y = dock_y, .w = u.w, .h = dock_h }, ui.rgba(style.ui.obs_bg, 0.94));
     u.hairline(.{ .x = 0, .y = dock_y, .w = u.w, .h = 1 }, rim);
 

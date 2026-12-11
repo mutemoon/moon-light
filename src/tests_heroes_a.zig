@@ -1,4 +1,3 @@
-//! Unit tests for Milestone 2 heroes: riven (缺), fiora (甄), irelia (翎), camille (弦).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
@@ -35,8 +34,6 @@ fn put(g: *Game, i: usize, p: Vec2) game.Entity {
     return e;
 }
 
-// ------------------------------------------------------------------- riven 缺
-
 test "riven: passive 聚芒 stacks on casts and empowers next basic attack" {
     const g = try duel(.riven);
     defer g.destroy();
@@ -58,7 +55,6 @@ test "riven: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     const foe = put(g, 0, at(48.5, 53));
     const foe_p0 = g.w.get(foe, .pos).?.p;
 
-    // R1 buffs range & AD.
     const ad0 = g.w.get(g.player, .stats).?.ad;
     const rng0 = g.w.get(g.player, .stats).?.range;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = foe_p0 } });
@@ -67,7 +63,6 @@ test "riven: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     try expect(g.w.get(g.player, .stats).?.ad > ad0 * 1.15);
     try expect(combat.reach(g, g.player, foe) > rng0 + 60.0);
 
-    // E shield & instant W stun (0 windup, 0.25s cast lock; damage settles on the next tick).
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = foe_p0 } });
     try expect(g.w.get(g.player, .buffs).?.has(.shield));
     const hp_before_w = g.w.get(foe, .health).?.hp;
@@ -79,18 +74,22 @@ test "riven: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     try expect(g.w.get(foe, .health).?.hp < hp_before_w - 50.0);
     run(g, 0.30);
 
-    // Q1 -> Q2 -> Q3 knocks back.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.60);
     try expect(h.kit.riven.q_stage == 1);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.60);
     try expect(h.kit.riven.q_stage == 2);
+    const hp_before_q3 = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
-    run(g, 0.45);
+    run(g, 0.12);
+    try expect(g.w.get(foe, .health).?.hp >= hp_before_q3 - 1.0);
+    run(g, 0.22);
+    try expect(g.w.get(foe, .health).?.hp < hp_before_q3 - 50.0);
+    try expect(g.w.get(foe, .buffs).?.has(.knockup));
+    run(g, 0.11);
     try expect(h.kit.riven.q_stage == 0);
 
-    // R2 Wind Slash cone damage.
     run(g, 0.30);
     const hp_before_r2 = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = g.w.get(foe, .pos).?.p } });
@@ -100,7 +99,6 @@ test "riven: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
 }
 
 test "riven: Q dashes fixed distance on ground, stops before targeted enemy without overlap" {
-    // 1. Untargeted ground Q1/Q2/Q3 always travel fixed distances regardless of cursor proximity.
     {
         const g = try duel(.riven);
         defer g.destroy();
@@ -119,14 +117,18 @@ test "riven: Q dashes fixed distance on ground, stops before targeted enemy with
         const d2 = p2.dist(p1);
         try expect(d2 >= 215.0 and d2 <= 230.0);
 
+        const h = g.w.get(g.player, .hero).?;
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = p2.add(.{ .x = 100, .y = 0 }) } });
-        run(g, 0.45);
+        run(g, 0.12);
+        try expect(g.w.get(g.player, .mover).?.dash_arc_h > 1.5);
+        try expect(h.kit.riven.q_stage == 2);
+        run(g, 0.33);
         const p3 = g.w.get(g.player, .pos).?.p;
         const d3 = p3.dist(p2);
         try expect(d3 >= 255.0 and d3 <= 270.0);
+        try expect(h.kit.riven.q_stage == 0);
     }
 
-    // 2. Targeted Q stops right in front of mid/close enemy without passing or overlapping, and hits when point-blank.
     {
         const g = try duel(.riven);
         defer g.destroy();
@@ -146,7 +148,6 @@ test "riven: Q dashes fixed distance on ground, stops before targeted enemy with
         try expect(p1.dist(foe_p) >= min_sep - 1.0);
         try expect(g.w.get(foe, .health).?.hp < hp0 - 30.0);
 
-        // 3. Point-blank enemy: Q2 dashes essentially 0 distance, stays non-overlapping, still hits.
         g.teleport(g.player, at(47, 53));
         g.teleport(foe, at(47, 53).add(.{ .x = min_sep + 2.0, .y = 0 }));
         g.tick();
@@ -162,7 +163,6 @@ test "riven: Q dashes fixed distance on ground, stops before targeted enemy with
         try expect(g.w.get(foe, .health).?.hp < hp1 - 30.0);
     }
 
-    // 4. Distant targeted enemy (> fixed range) still dashes the full fixed Q1 distance toward enemy.
     {
         const g = try duel(.riven);
         defer g.destroy();
@@ -178,8 +178,6 @@ test "riven: Q dashes fixed distance on ground, stops before targeted enemy with
     }
 }
 
-// ------------------------------------------------------------------- fiora 甄
-
 test "fiora: Q hits vital and refunds CD; E slows then crits; W parries damage & stuns" {
     const g = try duel(.fiora);
     defer g.destroy();
@@ -187,13 +185,11 @@ test "fiora: Q hits vital and refunds CD; E slows then crits; W parries damage &
     const foe = put(g, 0, at(50, 53));
     const fpos = g.w.get(foe, .pos).?.p;
 
-    // Passive vital exists & Q refunds 40% CD on hit.
     try expect(h.kit.fiora.vital_dst.eql(foe));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fpos } });
     run(g, 0.35);
     try expect(h.cd[0] < data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*));
 
-    // E slow on hit 1, guaranteed crit on hit 2.
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = fpos } });
     combat.launch(g, g.player, foe);
     run(g, 0.05);
@@ -203,7 +199,6 @@ test "fiora: Q hits vital and refunds CD; E slows then crits; W parries damage &
     run(g, 0.05);
     try expect(hp_pre - g.w.get(foe, .health).?.hp > g.w.get(g.player, .stats).?.ad * 1.2);
 
-    // W blocks incoming stun & damage, then stuns back after 0.75s.
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = g.w.get(foe, .pos).?.p } });
     const my_hp0 = g.w.get(g.player, .health).?.hp;
     g.hit(.{ .src = foe, .dst = g.player, .amount = 500, .dtype = .physical });
@@ -225,7 +220,6 @@ test "fiora: R four vitals popped spawns heal zone" {
     run(g, 0.20);
     try expect(h.kit.fiora.r_mask == 0b1111);
 
-    // Wait 5s (> old 4s window) while R is still active (8s total), then pop all 4 vitals.
     run(g, 5.0);
     try expect(h.kit.fiora.r_t > 0);
     for ([_]Vec2{ .{ .x = 120, .y = 0 }, .{ .x = 0, .y = 120 }, .{ .x = -120, .y = 0 }, .{ .x = 0, .y = -120 } }) |off| {
@@ -238,7 +232,6 @@ test "fiora: R four vitals popped spawns heal zone" {
 }
 
 test "fiora: Q deals damage and refunds CD only when dash finishes, snaps face to target, and skips on interrupt" {
-    // A. Damage and CD refund occur only on dash completion, and caster turns toward target behind end point.
     {
         const g = try duel(.fiora);
         defer g.destroy();
@@ -263,7 +256,6 @@ test "fiora: Q deals damage and refunds CD only when dash finishes, snaps face t
         try expect(@abs(math.lerpAngle(0, pos.face - foe_p.sub(pos.p).angle(), 1)) < 0.1);
     }
 
-    // B. Hard CC interrupt mid-dash cancels Q impact damage and refund.
     {
         const g = try duel(.fiora);
         defer g.destroy();
@@ -290,13 +282,12 @@ test "fiora: Q only triggers vital from vital side, not opposite or adjacent sid
     const foe = put(g, 0, at(50, 53));
     g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
     h.kit.fiora.vital_dst = foe;
-    h.kit.fiora.vital_dir = 0; // East (+x)
+    h.kit.fiora.vital_dir = 0;
     h.kit.fiora.vital_t = 4.0;
     const full_cd = data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
     const my_hp = g.w.get(g.player, .health).?;
     my_hp.hp -= 200;
 
-    // Opposite side (West): Q hits target and refunds CD, but does not pop vital.
     const hp_w0 = my_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(48.5, 53) } });
     run(g, 0.35);
@@ -305,7 +296,6 @@ test "fiora: Q only triggers vital from vital side, not opposite or adjacent sid
     try expect(!g.w.get(g.player, .buffs).?.has(.ms));
     try expect(my_hp.hp < hp_w0 + 15.0);
 
-    // Adjacent side (North): does not pop East vital.
     h.cd[0] = 0;
     g.teleport(g.player, at(50, 56));
     g.tick();
@@ -314,7 +304,6 @@ test "fiora: Q only triggers vital from vital side, not opposite or adjacent sid
     try expect(h.kit.fiora.vital_dir == 0);
     try expect(!g.w.get(g.player, .buffs).?.has(.ms));
 
-    // Vital side (East): pops vital, heals, grants MS, and doubles Q damage.
     h.cd[0] = 0;
     g.teleport(g.player, at(48.5, 53));
     g.tick();
@@ -337,7 +326,6 @@ test "fiora: R Q only pops active vital on landing side and does not fall throug
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.20);
 
-    // Clear East (side 0) while leaving passive vital on East; landing on East must not pop R or passive.
     h.kit.fiora.r_mask = 0b1110;
     h.kit.fiora.vital_dst = foe;
     h.kit.fiora.vital_dir = 0;
@@ -349,7 +337,6 @@ test "fiora: R Q only pops active vital on landing side and does not fall throug
     try expect(h.kit.fiora.r_mask == 0b1110);
     try expect(h.kit.fiora.vital_dir == 0);
 
-    // Landing on North (side 1) pops R side 1 (0b1110 -> 0b1100).
     h.cd[0] = 0;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(50, 54.2) } });
     run(g, 0.35);
@@ -365,7 +352,6 @@ test "fiora: Q prioritizes hero only when vital is reachable from landing point"
     g.w.get(foe_a, .buffs).?.add(.{ .kind = .root, .time = 10 });
     g.w.get(foe_b, .buffs).?.add(.{ .kind = .root, .time = 10 });
 
-    // Case A: vital on West of foe_a (unreachable from landing at East of foe_a), so nearer foe_b is hit.
     h.kit.fiora.vital_dst = foe_a;
     h.kit.fiora.vital_dir = 2;
     h.kit.fiora.vital_t = 4.0;
@@ -378,7 +364,6 @@ test "fiora: Q prioritizes hero only when vital is reachable from landing point"
     try expect(g.w.get(foe_b, .health).?.hp < hp_b0);
     try expect(g.w.get(foe_a, .health).?.hp == hp_a0);
 
-    // Case B: vital on East of foe_a (reachable from landing), so foe_a is prioritized over nearer foe_b.
     h.cd[0] = 0;
     h.kit.fiora.vital_dst = foe_a;
     h.kit.fiora.vital_dir = 0;
@@ -395,8 +380,6 @@ test "fiora: Q prioritizes hero only when vital is reachable from landing point"
     try expect(h.kit.fiora.vital_dir == 1);
 }
 
-// ------------------------------------------------------------------ irelia 翎
-
 test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, R spawns cage" {
     const g = try duel(.irelia);
     defer g.destroy();
@@ -404,21 +387,18 @@ test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, 
     const foe = put(g, 0, at(51, 53));
     const fp = g.w.get(foe, .pos).?.p;
 
-    // E1 + E2 line stun & mark.
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = fp.add(.{ .x = -150, .y = 0 }) } });
     run(g, 0.30);
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = fp.add(.{ .x = 150, .y = 0 }) } });
-    run(g, 0.20);
+    run(g, 0.40);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
     try expect(h.kit.irelia.stacks >= 1);
 
-    // Q consumes mark and resets cooldown.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     run(g, 0.45);
     try expect(h.cd[0] == 0);
     try expect(h.kit.irelia.stacks >= 2);
 
-    // W hold mitigates incoming damage.
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.10);
     try expect(game.kits.damageMult(g, g.player, .physical) <= 0.55);
@@ -427,7 +407,6 @@ test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, 
     run(g, 0.20);
     try expect(h.kit.irelia.w_t == 0);
 
-    // R spawns cage on enemy hero hit.
     g.teleport(g.player, fp.add(.{ .x = -350, .y = 0 }));
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
@@ -436,8 +415,6 @@ test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, 
     try expect(h.kit.irelia.stacks == data.irelia.stack_cap);
 }
 
-// ------------------------------------------------------------------- camille 弦
-
 test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks blink" {
     const g = try duel(.camille);
     defer g.destroy();
@@ -445,7 +422,6 @@ test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks 
     const foe = put(g, 0, at(49, 53));
     const fp = g.w.get(foe, .pos).?.p;
 
-    // Q1 -> wait 0.85s -> Q2 -> launch basic deals physical + true damage.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     combat.launch(g, g.player, foe);
     run(g, 0.85);
@@ -461,7 +437,6 @@ test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks 
     };
     try expect(saw_true);
 
-    // W outer edge heals & slows.
     g.w.get(g.player, .health).?.hp = 600;
     g.teleport(g.player, fp.add(.{ .x = -450, .y = 0 }));
     g.tick();
@@ -470,7 +445,6 @@ test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks 
     try expect(g.w.get(foe, .buffs).?.has(.slow));
     try expect(g.w.get(g.player, .health).?.hp > 600);
 
-    // R cage clamps blink inside 450 units.
     g.teleport(g.player, fp.add(.{ .x = -250, .y = 0 }));
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
@@ -486,8 +460,6 @@ test "camille: moves during W windup with locked cone angle and hits from new po
     defer g.destroy();
     const pos = g.w.get(g.player, .pos).?;
     const start_p = pos.p;
-    // Place foe just outside initial east cone (atan2(250, 400) = 0.559 > 0.55 rad),
-    // but well inside the outer cone once Camille walks north during windup.
     const foe = put(g, 0, start_p.add(.{ .x = 400, .y = 250 }));
 
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = start_p.add(.{ .x = 400, .y = 0 }) } });

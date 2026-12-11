@@ -1,4 +1,3 @@
-//! Jarvan IV (嘉文四世) — Exemplar of Demacia: Martial Cadence, Q armor shred, EQ knockup, W shield/slow, E flag AS aura, R Cataclysm ring + recast.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -373,7 +372,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     d.f[4] = @max(0.0, d.f[4] - c.dt);
     d.f[idx_r_lock_t] = @max(0.0, d.f[idx_r_lock_t] - c.dt);
 
-    // Emit Q rect telegraph during windup.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if (d.u[idx_q_telegraph] == 0) {
             d.u[idx_q_telegraph] = 1;
@@ -393,7 +391,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.u[idx_q_telegraph] = 0;
     }
 
-    // Track W Golden Aegis shield dome while shield remains active.
     if (d.u[idx_w_shield] != 0) {
         d.f[idx_w_shield_t] -= c.dt;
         const has_sh = if (g.w.get(e, .health)) |hp| hp.shield > 0.5 else false;
@@ -404,7 +401,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E Demacian Standard arc flight arrival.
     if (d.u[idx_e_pending] != 0) {
         d.f[idx_e_flight_t] -= c.dt;
         if (d.f[idx_e_flight_t] <= 0) {
@@ -419,7 +415,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.recast.timer <= 0) d.recast.reset();
     }
 
-    // R wall collapse dust burst on natural expiry.
     if (d.u[idx_r_active] != 0) {
         d.f[idx_r_wall_t] -= c.dt;
         if (d.f[idx_r_wall_t] <= 0) {
@@ -430,7 +425,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R leap landing trigger.
     if (d.f[idx_r_leap_t] > 0) {
         d.f[idx_r_leap_t] -= c.dt;
         const m_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
@@ -440,7 +434,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E Demacian Standard aura refresh.
     if (!d.ent[0].isNone()) {
         if (g.aliveUnit(d.ent[0]) != null) {
             d.f[idx_e_aura_t] -= c.dt;
@@ -465,7 +458,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Dragon Strike (+ EQ dash knockup)
             const dir = c.dirTo(pos, ctx.cursor);
             const angle = dir.angle();
             const end_p = pos.add(dir.mul(q_range));
@@ -481,7 +473,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = q_half_width, .a = ctx.spell.def, .src = e, .variant = 0 } });
 
-            // Check EQ combo against active Demacian Standard.
             const flag = d.ent[0];
             if (!flag.isNone() and g.aliveUnit(flag) != null) {
                 const fp = c.posOf(g, flag);
@@ -501,7 +492,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Golden Aegis
             const slow_amt = 0.15 + 0.05 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
             _ = c.circleHit(g, e, pos, w_radius, ctx.spell.def, 0, .{ .kind = .slow, .dur = 2.0, .amt = slow_amt }, .{});
             const hero_hits = c.effect.queryCircle(g, e, u.team, pos, w_radius, .{ .heroes_only = true });
@@ -514,7 +504,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = e } });
         },
         2 => {
-            // E: Demacian Standard — parabolic arc throw -> landing ring telegraph -> impact & planted standard
             const to = ctx.cursor.sub(pos);
             const drop_p = g.nav.snap(pos.add(to.norm().mul(@min(to.len(), e_range))));
             const dmg = 80.0 + 40.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.80 * ctx.stats.ap;
@@ -551,7 +540,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[idx_e_pending] = 1;
         },
         3 => {
-            // R: Cataclysm
             const to = ctx.cursor.sub(pos);
             const clamped_cursor = pos.add(to.norm().mul(@min(to.len(), r_range)));
             const lock_hero = c.nearestHero(g, e, clamped_cursor, 220.0);
@@ -642,7 +630,6 @@ test "jarvan P Martial Cadence deals 8pct current HP bonus damage with per-targe
     g.command(p, .stop);
     try std.testing.expect(!martialTargetReady(ph, foe));
 
-    // Cooldown expires after 3s at level 18.
     c.runSim(g, 3.1);
     try std.testing.expect(martialTargetReady(ph, foe));
 }
@@ -787,7 +774,6 @@ test "jarvan R leaps unstoppable, creates impassable arena walls, and recasts to
     }
     try std.testing.expect(wall_count == 12);
 
-    // Wait past 0.75s recast lock, then recast R to destroy the terrain ring.
     c.runSim(g, 0.85);
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6800, .y = 7000 } } });

@@ -1,4 +1,3 @@
-//! 霆：古窑石兽。分叉雷、奔雷尘、重啮齿痕、落霆阵、天倾裂地。
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;

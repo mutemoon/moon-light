@@ -1,4 +1,3 @@
-//! Soraka (索拉卡): Salvation, Q Starcall (Rejuvenation), W Astral Infusion, E Equinox, R Wish.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -476,12 +475,10 @@ test "soraka Salvation passive MS and Q Rejuvenation + W transfer and cost reduc
     const ms_base = g.w.get(g.player, .stats).?.ms;
     const ahp = g.w.get(ally, .health).?;
     ahp.hp = ahp.max * 0.30;
-    // Face toward ally (+x)
     g.w.get(g.player, .pos).?.face = 0;
     c.runSim(g, 0.15);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_base * 1.5);
 
-    // W without Rejuvenation costs 10% max HP and spawns slot-1 healing tether
     const my_hp = g.w.get(g.player, .health).?;
     const hp_before_w = my_hp.hp;
     const ally_before_w = ahp.hp;
@@ -496,7 +493,6 @@ test "soraka Salvation passive MS and Q Rejuvenation + W transfer and cost reduc
     try std.testing.expect(ahp.hp > ally_before_w);
     try std.testing.expect(my_hp.hp < hp_before_w - my_hp.max * 0.05);
 
-    // Q emits telegraph_ring + sky_drop in flight, then hits foe -> grants Rejuvenation + return orb
     const fhp = g.w.get(foe, .health).?;
     const foe_before_q = fhp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
@@ -525,7 +521,6 @@ test "soraka Salvation passive MS and Q Rejuvenation + W transfer and cost reduc
     }
     try std.testing.expect(saw_rejuv_orb);
 
-    // W rank 5 during Rejuvenation has 100% HP cost reduction and transfers Rejuvenation to ally
     h.cd[1] = 0;
     const hp_during_rejuv = my_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
@@ -570,12 +565,10 @@ test "soraka E silences then roots after 1.5s, R globally heals with low-hp bonu
     }
     try std.testing.expect(saw_e_field);
 
-    // Wait past 1.5s Equinox detonation -> second damage burst + root
     c.runSim(g, 1.4);
     try std.testing.expect(fhp.hp < hp_after_silence);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-    // Global R heals far low-HP ally 50% more than near healthy ally
     const far_hp = g.w.get(far_ally, .health).?;
     const near_hp = g.w.get(near_ally, .health).?;
     far_hp.hp = far_hp.max * 0.25;

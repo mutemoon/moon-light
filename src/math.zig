@@ -38,7 +38,6 @@ pub const Vec2 = struct {
     pub fn fromAngle(t: f32) Vec2 {
         return .{ .x = @cos(t), .y = @sin(t) };
     }
-    /// Distance from `p` to the segment a-b.
     pub fn segDist(p: Vec2, a: Vec2, b: Vec2) f32 {
         const ab = b.sub(a);
         const d = ab.dot(ab);
@@ -87,7 +86,6 @@ pub const Vec3 = struct {
     }
 };
 
-/// Column-major, matching GLSL. Column vectors: clip = P * V * p.
 pub const Mat4 = extern struct {
     m: [16]f32,
 
@@ -107,7 +105,6 @@ pub const Mat4 = extern struct {
         for (0..4) |i| r[i] = a.m[i] * p.x + a.m[4 + i] * p.y + a.m[8 + i] * p.z + a.m[12 + i];
         return r;
     }
-    /// Vulkan clip space: y down, z 0..1.
     pub fn perspective(fovy: f32, aspect: f32, n: f32, f: f32) Mat4 {
         const t = 1 / @tan(fovy / 2);
         return .{ .m = .{ t / aspect, 0, 0, 0, 0, -t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0 } };
@@ -150,7 +147,6 @@ pub const Mat4 = extern struct {
         const k = @cos(a);
         return .{ .m = .{ k, s, 0, 0, -s, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } };
     }
-    /// Translate * rotY(yaw) * rotZ(roll) * scale.
     pub fn trs(t: Vec3, yaw: f32, roll: f32, s: Vec3) Mat4 {
         const cy = @cos(yaw);
         const sy = @sin(yaw);

@@ -1,4 +1,3 @@
-//! Body-type lineup: `zig build look -- lineup` (core 11) and `lineup:0..7` (20 heroes per 5x4 sheet).
 const std = @import("std");
 const look = @import("look.zig");
 const App = @import("app.zig").App;

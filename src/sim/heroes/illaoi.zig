@@ -1,4 +1,3 @@
-//! Illaoi (俄洛伊) — Kraken Priestess: passive tentacles, Q slam + amp, W harsh lunge, E spirit/vessel, R leap.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -438,7 +437,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     d.f[8] = @max(0.0, d.f[8] - c.dt);
     d.f[9] = @max(0.0, d.f[9] - c.dt);
 
-    // Windup telegraphs for Q (0), E (2), R (3).
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((d.u[1] & 1) == 0) {
             d.u[1] |= 1;
@@ -492,7 +490,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.u[1] &= ~@as(u8, 4);
     }
 
-    // Resolve pending tentacle slams after their telegraph windup.
     var tq = g.w.query(&.{ .summon, .unit, .mover, .order });
     while (tq.next()) |tr| {
         const s = tr.get(.summon);
@@ -507,7 +504,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Passive: periodic tentacle spawn near terrain.
     d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[0] <= 0) {
         const cap = if (d.f[9] > 0) max_ult_tentacles else max_passive_tentacles;
@@ -523,7 +519,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E tendril projectile flight.
     if (d.u[0] == 1) {
         const prev = d.pt[0];
         const step = @min(spirit_speed * c.dt, d.f[1]);
@@ -562,7 +557,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Active E Spirit tracking: pull-in glide, ally damage echo, leash break, or Spirit kill -> Vessel.
     if (!d.ent[0].isNone()) {
         const spirit = d.ent[0];
         const host = d.ent[1];
@@ -604,7 +598,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[6] = 0;
     }
 
-    // Vessel debuff: spawns tentacles and slams nearby tentacles on host every 3s.
     if (!d.ent[2].isNone()) {
         const vessel = d.ent[2];
         d.f[4] -= c.dt;
@@ -638,7 +631,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Tentacle Smash
             const dir = c.dirTo(pos, ctx.cursor);
             const angle = dir.angle();
             const dmg = tentacleDamage(h, ctx.stats);
@@ -653,13 +645,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = tentacle_reach, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         1 => {
-            // W: Harsh Lesson
             d.f[7] = 6.0;
             if (g.w.get(e, .attack)) |at| at.cd = 0;
             if (d.f[9] > 0) h.cd[1] *= 0.5;
         },
         2 => {
-            // E: Test of Spirit
             killSpiritVisualProj(g, d);
             d.u[0] = 1;
             d.pt[0] = pos;
@@ -684,7 +674,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         3 => {
-            // R: Leap of Faith
             const bonus_ad = @max(0.0, ctx.stats.ad - baseAd(h));
             const dmg = 150.0 + 100.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.50 * bonus_ad;
             const hits = c.effect.queryCircle(g, e, u.team, pos, 500.0, .{});
@@ -867,13 +856,11 @@ test "illaoi E pulls spirit with tether field, echoes damage, and creates vessel
     }
     try std.testing.expect(saw_tether);
 
-    // Damage the spirit directly and confirm echo damage hits host hero.
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.hit(.{ .src = p, .dst = spirit, .amount = 500, .dtype = .physical, .flags = .{ .ability = true } });
     c.runSim(g, 0.1);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before - 100.0);
 
-    // Kill the spirit and confirm Vessel triggers.
     g.hit(.{ .src = p, .dst = spirit, .amount = 5000, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.4);
     try std.testing.expect(c.dynConst(ph).ent[0].isNone());
@@ -916,7 +903,6 @@ test "illaoi R emits telegraph_ring, deals damage, spawns tentacles per hero, an
     try std.testing.expect(c.summon.countOwned(g, p, tentacle_tag) >= 2);
     try std.testing.expect(c.dynConst(ph).f[9] > 0);
 
-    // W cooldown is halved during R.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expect(ph.cd[1] <= 2.1);

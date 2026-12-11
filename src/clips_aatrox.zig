@@ -1,10 +1,7 @@
-//! 亚托克斯 key poses. Timing and intent: docs/heroes.md#aatrox. Seconds; `hit` must equal the ability's windup (checked below).
-//! Weapon space: rz=0 up, rz=-pi/2 forward, rz=+pi/2 back, rz=pi down. Keep stance & gait.weapon on positive side to avoid slerp flips.
 const rig = @import("rig.zig");
 const data = @import("sim/data.zig");
 const Clip = rig.Clip;
 
-/// Heavy two-handed demonic greatsword stance: blade sloped back behind right shoulder, dominant shoulder forward.
 const stance: rig.Pose = .{
     .hip = .{ 0, -0.05, 0 },
     .spine = .{ 0.04, 0, -0.05 },
@@ -15,7 +12,6 @@ const stance: rig.Pose = .{
     .hand_l = .{ 0.22, -0.30, -0.14 },
 };
 
-/// Heavy sweeping horizontal cleave from low right across to high left.
 pub const attack_a: Clip = .{ .hit = 0.22, .blend_out = 0.20, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.13, .e = .out, .p = .{ .hip = .{ -0.05, -0.11, 0.04 }, .hip_r = .{ 0, 0, -0.40 }, .spine = .{ -0.06, 0, -0.36 }, .chest = .{ -0.06, 0, -0.48 }, .head = .{ 0.08, 0, 0.50 }, .hand_r = .{ -0.16, -0.28, 0.36 }, .weapon = .{ 1.55, 0.35, -0.60 }, .hand_l = .{ 0.24, -0.22, 0.12 }, .foot_r = .{ -0.20, 0.10, 0.18 }, .foot_l = .{ 0.22, 0.10, -0.18 } } },
@@ -25,7 +21,6 @@ pub const attack_a: Clip = .{ .hit = 0.22, .blend_out = 0.20, .keys = &.{
     .{ .t = 0.68, .e = .io, .p = stance },
 } };
 
-/// Overhead vertical slam of the greatsword.
 pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.13, .e = .out, .p = .{ .hip = .{ -0.04, 0.00, 0 }, .spine = .{ 0.18, 0, 0 }, .chest = .{ 0.22, 0, 0.08 }, .head = .{ -0.20, 0, 0 }, .hand_r = .{ 0.08, 0.42, 0.12 }, .weapon = .{ 0.80, -0.10, 0 }, .hand_l = .{ 0.10, 0.38, -0.04 } } },
@@ -35,7 +30,6 @@ pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.22, .keys = &.{
     .{ .t = 0.72, .e = .io, .p = stance },
 } };
 
-/// Q1 裂斩一段 (纵劈): high two-handed hoist, apex hold, then crushing forward downward earth-cleave.
 pub const q: Clip = .{ .hit = 0.35, .blend_in = 0.05, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.22, .e = .out, .p = .{ .hip = .{ -0.06, 0.06, 0 }, .hip_r = .{ 0.06, 0, -0.16 }, .spine = .{ 0.26, 0, -0.12 }, .chest = .{ 0.30, 0, -0.18 }, .head = .{ -0.24, 0, 0.14 }, .hand_r = .{ 0.06, 0.50, 0.14 }, .weapon = .{ 0.78, -0.08, -0.12 }, .hand_l = .{ 0.08, 0.44, -0.06 }, .foot_l = .{ 0.16, 0.18, -0.16 } } },
@@ -45,7 +39,6 @@ pub const q: Clip = .{ .hit = 0.35, .blend_in = 0.05, .blend_out = 0.22, .keys =
     .{ .t = 0.86, .e = .io, .p = stance },
 } };
 
-/// Q2 裂斩二段 (横扫): deep right coil then a huge wide diagonal sweep across the trapezoid front.
 pub const q2: Clip = .{ .hit = 0.35, .blend_in = 0.05, .blend_out = 0.22, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.21, .e = .out, .p = .{ .hip = .{ -0.08, -0.15, 0.06 }, .hip_r = .{ 0, 0, -0.48 }, .spine = .{ -0.10, 0, -0.36 }, .chest = .{ -0.08, 0.08, -0.48 }, .head = .{ 0.10, 0, 0.80 }, .hand_r = .{ -0.22, -0.22, 0.38 }, .weapon = .{ 1.56, 0.30, -0.70 }, .hand_l = .{ 0.16, -0.20, 0.16 }, .foot_r = .{ -0.22, 0.10, 0.20 }, .foot_l = .{ 0.24, 0.10, -0.18 }, .fx = .{ 0.8, 0, 0 } } },
@@ -55,7 +48,6 @@ pub const q2: Clip = .{ .hit = 0.35, .blend_in = 0.05, .blend_out = 0.22, .keys 
     .{ .t = 0.86, .e = .io, .p = stance },
 } };
 
-/// Q3 裂斩三段 (翻身砸地): crouch spring into high airborne apex, then meteoric ground slam.
 pub const q3: Clip = .{ .hit = 0.35, .blend_in = 0.04, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ -0.04, -0.24, 0 }, .spine = .{ -0.22, 0, 0 }, .chest = .{ -0.18, 0, -0.08 }, .hand_r = .{ 0.14, -0.28, 0.22 }, .weapon = .{ 1.80, 0.15, -0.20 }, .hand_l = .{ 0.20, -0.28, -0.14 } } },
@@ -65,7 +57,6 @@ pub const q3: Clip = .{ .hit = 0.35, .blend_in = 0.04, .blend_out = 0.24, .keys 
     .{ .t = 0.90, .e = .io, .p = stance },
 } };
 
-/// W 缚链: left hand coils back, whips forward firing the crimson chain while sword braces behind right shoulder.
 pub const w: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.13, .e = .out, .p = .{ .hip = .{ -0.02, -0.10, 0 }, .spine = .{ -0.06, 0, -0.28 }, .chest = .{ -0.06, 0, -0.38 }, .head = .{ 0.10, 0, 0.36 }, .hand_l = .{ -0.14, 0.08, -0.34 }, .hand_r = .{ 0.12, -0.32, 0.28 }, .weapon = .{ 1.85, 0.20, -0.30 } } },
@@ -74,7 +65,6 @@ pub const w: Clip = .{ .hit = 0.22, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.54, .e = .io, .p = stance },
 } };
 
-/// E 掠步: instant low crimson forward lunge.
 pub const e: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.10, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.05, .e = .out, .p = .{ .hip = .{ 0.12, -0.22, 0 }, .spine = .{ -0.34, 0, 0 }, .chest = .{ -0.28, 0, -0.14 }, .head = .{ 0.42, 0, 0.12 }, .hand_r = .{ 0.06, -0.32, 0.32 }, .weapon = .{ 1.95, 0.22, -0.22 }, .hand_l = .{ 0.38, -0.20, -0.18 }, .foot_r = .{ -0.34, 0.22, 0.12 }, .foot_l = .{ 0.24, 0.16, -0.12 } } },
@@ -82,7 +72,6 @@ pub const e: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.10, .keys = &.
     .{ .t = 0.26, .e = .io, .p = stance },
 } };
 
-/// R 焚躯: crouch coil then towering chest-open demonic roar.
 pub const r: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.24, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.07, .e = .out, .p = .{ .hip = .{ -0.04, -0.22, 0 }, .spine = .{ -0.22, 0, 0 }, .chest = .{ -0.20, 0, 0 }, .head = .{ 0.26, 0, 0 }, .hand_r = .{ 0.26, -0.18, 0.12 }, .weapon = .{ 1.55, 0.20, -0.20 }, .hand_l = .{ 0.26, -0.18, -0.12 } } },
@@ -103,7 +92,6 @@ pub const dash: rig.Pose = .{
     .foot_l = .{ 0.24, 0.16, -0.12 },
 };
 
-/// Fidget: hefts greatsword onto right shoulder, menacing tilt & ember breath, lowers back.
 pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.65, .e = .io, .p = .{ .hip = .{ 0.02, -0.07, 0 }, .spine = .{ 0.08, 0, -0.16 }, .chest = .{ 0.10, 0, -0.24 }, .head = .{ 0.02, 0, 0.40 }, .hand_r = .{ 0.18, 0.05, 0.26 }, .weapon = .{ 1.25, 0.28, -0.10 }, .hand_l = .{ 0.24, -0.28, -0.18 }, .fx = .{ 0.8, 0, 0 } } },
@@ -111,7 +99,6 @@ pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys 
     .{ .t = 2.40, .e = .io, .p = stance },
 } };
 
-/// Looping recall: greatsword planted straight down in front, head bowed over pommel, slow flame breath.
 const recall_base: rig.Pose = .{
     .hip = .{ 0, -0.10, 0 },
     .spine = .{ -0.06, 0, 0 },
@@ -128,7 +115,6 @@ pub const recall: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.25, .keys
     .{ .t = 2.4, .e = .io, .p = recall_base },
 } };
 
-/// Knees buckle onto planted greatsword and collapse forward.
 pub const death: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.01, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.18, .e = .out, .p = .{ .hip = .{ -0.06, -0.08, 0 }, .spine = .{ 0.26, 0, -0.14 }, .chest = .{ 0.26, 0, -0.14 }, .head = .{ -0.40, 0, 0.2 }, .hand_r = .{ 0.14, -0.22, 0.30 }, .weapon = .{ 1.4, 0.4, 0 }, .hand_l = .{ 0.10, -0.24, -0.30 } } },
