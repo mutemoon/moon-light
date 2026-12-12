@@ -9,6 +9,7 @@ const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
 const hero_select = @import("hero_select.zig");
 const draft_mod = @import("client_draft.zig");
+const weights_mod = @import("rl/weights.zig");
 
 const data = game.data;
 const Ui = ui.Ui;
@@ -20,6 +21,7 @@ pub const Action = union(enum) {
     none,
     launch_match: struct { roster: game.Roster, side: u8 },
     start_training: data.HeroKind,
+    start_duel: data.HeroKind,
     host_lan,
     join_clipboard,
     join_lan_idx: usize,
@@ -163,13 +165,14 @@ pub const State = struct {
         notice: []const u8,
         settings_open: bool,
         feedback_open: bool,
+        ai_snap: ?weights_mod.Snapshot,
     ) Action {
         var act = st.drawTopBar(u, settings_open, feedback_open, online);
         if (settings_open or feedback_open) return act;
 
         switch (st.page) {
             .home => {
-                const sub = st.drawHome(u, online, lobby_rooms, lan_rooms, notice);
+                const sub = st.drawHome(u, online, lobby_rooms, lan_rooms, notice, ai_snap);
                 if (sub != .none) act = sub;
             },
             .draft => switch (draft_mod.draw(&st.draft, u, side, scroll, mouse_down)) {
@@ -196,12 +199,15 @@ pub const State = struct {
         lobby_rooms: ?usize,
         lan_rooms: []const LanRoomInfo,
         notice: []const u8,
+        ai_snap: ?weights_mod.Snapshot,
     ) Action {
         const white = ui.rgba(style.ui.text, 1);
         const dim = ui.rgba(style.ui.dim, 1);
         const acc = ui.rgba(style.ui.obs_accent, 1);
         const rim = ui.rgba(style.ui.obs_rim, 0.9);
         const good = ui.rgba(style.ui.good, 1);
+        const sprout = ui.rgba(style.ui.sprout, 1);
+        const honey = ui.rgba(style.ui.honey, 1);
 
         u.scrim(.{ .x = 0, .y = 0, .w = u.w * 0.45, .h = u.h }, 0, ui.rgba(style.ui.obs_bg, 0.48));
         u.scrim(.{ .x = u.w * 0.56, .y = 0, .w = u.w * 0.44, .h = u.h }, 1, ui.rgba(style.ui.obs_bg, 0.84));
@@ -224,10 +230,38 @@ pub const State = struct {
         const play_r: Rect = .{ .x = rx, .y = ry, .w = rw, .h = 58 };
         if (u.cta(play_r, 10, "开始对局", true)) st.page = .draft;
 
+        const duel_r: Rect = .{ .x = rx, .y = ry + 68, .w = rw, .h = 46 };
+        const duel_hov = u.hover(duel_r);
+        u.slateBar(duel_r, 8, ui.rgba(style.ui.obs_bg, 0.92), if (duel_hov) sprout else rim, 1, if (duel_hov) 0.9 else 0.15);
+        u.label(duel_r.x + 16, duel_r.y + 23, 15, .left, white, "AI 单挑 1v1");
+        if (ai_snap) |sn| {
+            var bbuf: [48]u8 = undefined;
+            if (sn.state == .ready_hot) {
+                const msg = std.fmt.bufPrint(&bbuf, "新权重 v{d} 就绪", .{sn.latest_version}) catch "有新权重";
+                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, honey, msg);
+            } else if (sn.state == .downloading) {
+                const total = @max(@as(u64, 1), sn.total);
+                const pct = @as(f32, @floatFromInt(@min(total, sn.done))) * 100.0 / @as(f32, @floatFromInt(total));
+                const msg = std.fmt.bufPrint(&bbuf, "下载 {d:.0}%", .{pct}) catch "下载中";
+                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, acc, msg);
+            } else if (sn.has_policy) {
+                const msg = if (sn.tagSlice().len > 0)
+                    (std.fmt.bufPrint(&bbuf, "v{d} · {s}", .{ sn.active_version, sn.tagSlice() }) catch "本地权重")
+                else
+                    (std.fmt.bufPrint(&bbuf, "v{d}", .{sn.active_version}) catch "本地权重");
+                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, sprout, msg);
+            } else if (sn.state == .offline or sn.state == .failed) {
+                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, dim, "自动下载(离线)");
+            } else {
+                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, dim, "自动下载");
+            }
+        }
+        if (u.button(duel_r)) out = .{ .start_duel = st.draft.ally[0] };
+
         const tile_w: f32 = 156;
         const tile_h: f32 = 76;
         const tgap: f32 = 12;
-        const tiles_y = ry + 74;
+        const tiles_y = ry + 124;
         const entries = [_]struct { title: []const u8, icon_id: u8, col: [3]f32, kind: enum { train, lan, lobby, replay } }{
             .{ .title = "训练场", .icon_id = icons.ability(.cleave), .col = style.ui.obs_accent, .kind = .train },
             .{ .title = "局域网", .icon_id = icons.hud_tower, .col = style.ui.sprout, .kind = .lan },

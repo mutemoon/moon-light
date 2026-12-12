@@ -38,6 +38,10 @@ pub const Key = struct {
     pub const left: c_int = if (is_ios) 263 else c.GLFW_KEY_LEFT;
     pub const down: c_int = if (is_ios) 264 else c.GLFW_KEY_DOWN;
     pub const up: c_int = if (is_ios) 265 else c.GLFW_KEY_UP;
+    pub const f1: c_int = if (is_ios) 290 else c.GLFW_KEY_F1;
+    pub const f2: c_int = if (is_ios) 291 else c.GLFW_KEY_F2;
+    pub const f3: c_int = if (is_ios) 292 else c.GLFW_KEY_F3;
+    pub const f4: c_int = if (is_ios) 293 else c.GLFW_KEY_F4;
 };
 
 pub const TextInputFn = *const fn (?*anyopaque, bool) callconv(.c) void;

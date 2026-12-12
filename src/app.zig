@@ -6,7 +6,7 @@ const style = @import("style.zig"); const Training = @import("training.zig").Tra
 const net_play = @import("net_play.zig"); const lan_play = @import("lan_play.zig");
 const menu = @import("menu.zig"); const settings_mod = @import("settings.zig"); const ping_mod = @import("ping.zig");
 const lobby_mod = @import("lobby.zig"); const online_mod = @import("online.zig"); const update_mod = @import("update.zig"); const feedback_mod = @import("feedback.zig");
-const Sound = @import("audio/sound.zig").Sound; const forge = @import("forge.zig"); const keyinput = @import("keyinput.zig");
+const Sound = @import("audio/sound.zig").Sound; const forge = @import("forge.zig"); const keyinput = @import("keyinput.zig"); const ai_weights_mod = @import("rl/weights.zig");
 const pointer = @import("pointer.zig"); const cursor_win = @import("cursor.zig"); const pointer_frame = @import("pointer_frame.zig");
 const plat_mod = @import("platform.zig"); const touch_mod = @import("touch.zig"); const config = @import("config");
 const Key = plat_mod.Key; const Vec2 = math.Vec2; const Game = game.Game; const map = game.map;
@@ -75,6 +75,7 @@ pub const App = struct {
     hide_ui: bool = false,
     training: ?Training = null,
     duel: ?*rl_duel.Duel = null,
+    ai_weights: ?*ai_weights_mod.Store = null,
     replay: ?*replay_view.Viewer = null,
     replays: replay_view.Browser = .{},
     net: ?*net_play.NetPlay = null,
@@ -148,6 +149,7 @@ pub const App = struct {
         if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
         app_replay.stop(a); rl_duel.stop(a);
+        if (a.ai_weights) |w| w.finish();
         a.replays.deinit();
         a.g.destroy();
         zon_play.deinitGlobal();
@@ -175,7 +177,7 @@ pub const App = struct {
         a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.cam.yaw = 0; a.cam.roll = 0; a.cam.fov = 0.72; a.time_scale = 1; a.acc = 0;
     }
 
-    pub const watch = app_replay.watch; pub const startDuel = rl_duel.start;
+    pub const watch = app_replay.watch; pub const startDuel = rl_duel.start; pub const startLocalDuel = rl_duel.startLocal;
 
     pub fn startTraining(a: *App, k: game.data.HeroKind) !void {
         try a.newGame(.{ .seed = a.seed, .player = k, .sandbox = true });
@@ -310,6 +312,7 @@ pub const App = struct {
         a.pause = .{};
         a.training = null;
         app_replay.stop(a); rl_duel.stop(a);
+        if (a.ai_weights) |w| w.finish();
         if (a.net != null) return a.leaveNet();
         a.seed +%= 1;
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
@@ -320,7 +323,7 @@ pub const App = struct {
     }
     fn matchKind(a: *const App) menu.Pause.Kind {
         if (a.replay != null) return .replay;
-        if (a.training != null) return .training;
+        if (a.training != null or a.duel != null) return .training;
         if (a.net == null) return .alone;
         if (a.hosted != null) return .lan_host;
         return if (a.in_match.len > 0) .arranged else .guest;
@@ -435,6 +438,7 @@ pub const App = struct {
 
         try a.followLobby();
         const paused = a.pause.open or a.feedback.open;
+        if (a.duel) |d| rl_duel.pollWeights(a, d);
         if (a.training) |*t| if (!a.selecting and !paused) t.update(a.g, sim_dt);
         a.acc += sim_dt;
         if (a.net) |n| n.pump();
@@ -594,10 +598,11 @@ pub const App = struct {
                 var lan_buf: [16]client_ui.LanRoomInfo = undefined;
                 const lan_slice = if (a.client.page == .home and a.client.lan_open) a.lanRooms(&lan_buf) else &.{};
                 const l_rooms = if (a.online != null and a.lobby.v.state == .live) @as(?usize, a.lobby.v.rooms_n) else null;
-                switch (a.client.draw(ui, &a.side, input.scroll, a.plat.mouseDownLeft(), a.online != null, l_rooms, lan_slice, a.notice, a.settings.open, a.feedback.open)) {
+                switch (a.client.draw(ui, &a.side, input.scroll, a.plat.mouseDownLeft(), a.online != null, l_rooms, lan_slice, a.notice, a.settings.open, a.feedback.open, if (a.ai_weights) |w| w.snapshot() else null)) {
                     .none => {},
                     .launch_match => |m| { try a.newGame(.{ .seed = a.seed, .player = m.roster[m.side][0].hero, .side = m.side, .autoplay = a.autoplay, .roster = m.roster }); g = a.g; a.training = null; a.enter(); },
                     .start_training => |k| { try a.startTraining(k); g = a.g; },
+                    .start_duel => |k| { try a.startLocalDuel(k); g = a.g; },
                     .host_lan => a.hostLan(),
                     .join_clipboard => a.join(a.plat.clipboardGet() orelse ""),
                     .join_lan_idx => |idx| if (a.scan) |*sc| if (idx < sc.n) a.joinAt(.{ .addr = sc.rooms[idx].at, .entry = .{ .code = sc.rooms[idx].code[0..sc.rooms[idx].code_len] } }),
@@ -619,6 +624,7 @@ pub const App = struct {
         }
         if (a.net) |n| if (n.client.state == .wrong_version) if (a.updater) |u| u.recheck();
         if (a.sculpting) |f| menu.forgeGate(ui, f.progress(), f.state.load(.acquire) == .failed);
+        if (a.ai_weights) |w| w.hold.store(a.net != null, .release);
         if (a.updater) |u| {
             u.hold.store(a.net != null and a.net.?.client.state != .wrong_version, .release);
             if (!a.hide_ui) menu.updateGate(ui, u);

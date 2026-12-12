@@ -153,6 +153,10 @@ fn key(vk: usize, action: c_int) void {
         0x26 => c.GLFW_KEY_UP,
         0x27 => c.GLFW_KEY_RIGHT,
         0x28 => c.GLFW_KEY_DOWN,
+        0x70 => c.GLFW_KEY_F1,
+        0x71 => c.GLFW_KEY_F2,
+        0x72 => c.GLFW_KEY_F3,
+        0x73 => c.GLFW_KEY_F4,
         else => return,
     };
     if (action == c.GLFW_RELEASE and !held[k]) return;

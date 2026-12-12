@@ -51,6 +51,8 @@ test {
     _ = @import("sim/heroes/registry.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
+    _ = @import("rl/policy.zig");
+    _ = @import("rl/weights.zig");
 }
 
 fn at(x: f32, y: f32) math.Vec2 {

@@ -43,6 +43,10 @@ cp -R ios/build/Build/Products/Release-iphoneos/MoonLight.app zig-out/Payload/Mo
 cp zig-out/sounds.bin zig-out/Payload/MoonLight.app/
 mkdir -p zig-out/Payload/MoonLight.app/assets
 cp -R assets/vfx zig-out/Payload/MoonLight.app/assets/vfx
+if [ -f zig-out/ai/duel.moonai ]; then
+  mkdir -p zig-out/Payload/MoonLight.app/ai
+  cp zig-out/ai/duel.moonai zig-out/Payload/MoonLight.app/ai/duel.moonai
+fi
 (cd zig-out && zip -q -r moon-light-ios.ipa Payload)
 rm -rf zig-out/Payload
 echo "zig-out/moon-light-ios.ipa"

@@ -59,3 +59,4 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 | 模型 | `PolicyV2`：实体 Cross-Attention + GRU + 自回归指针头（约 39.7 万参数），零偏置均匀初始化 + 标准香农熵正则 |
 | 算法 | Recurrent PPO + PFSP 历史快照池；按英雄分别做优势归一化 |
 | 记录 | `python/experiments.jsonl`（每轮一行）；曲线 `python/runs/<id>/curve.csv`；`plot.py` 画曲线；`record_solo.py` 导出 `.moonrep` 供 `zig build run` 观看 |
+| 部署 | `python/export_weights.py` → `duel.moonai`（fp16 约 3.85MB）；`src/rl/policy.zig` 纯 Zig SIMD 本地推理（`rl-bench -- policy-verify\|policy-bench`）；`src/rl/weights.zig` 通过 `ai-duel.json`+Ed25519 签名后台热更（`deploy/publish-ai.sh`）；首页「AI 单挑 1v1」或 `--duel [local\|PORT]` 直接进局 |
