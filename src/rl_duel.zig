@@ -306,7 +306,6 @@ pub fn resetRound(a: *App, d: *Duel) !void {
     a.selecting = false;
     a.cam.locked = true;
     a.cam.at = a.g.w.get(a.g.player, .pos).?.p;
-    a.cam.zoom = 13.5;
     a.ui.captured = true;
 }
 

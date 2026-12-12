@@ -43,8 +43,8 @@ pub fn gy(p: Vec2) f32 {
 pub const Stage = struct { kind: data.HeroKind, spin: f32 = 0, fy: f32 = 1.35, fd: f32 = 5.6, pose: anim.Pose = .{ .time = 1 }, rig: ?rig.Pose = null, hidden: bool = false, lod: u8 = 0, pan: f32 = 0 };
 
 pub const Camera = struct {
-    pub const zoom_min: f32 = 14;
-    pub const zoom_max: f32 = 30;
+    pub const zoom_min: f32 = 16;
+    pub const zoom_max: f32 = 24;
     pub const zoom_default: f32 = 21;
 
     at: Vec2 = .{ .x = 1800, .y = 1800 },

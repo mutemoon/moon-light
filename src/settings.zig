@@ -4,6 +4,7 @@ const style = @import("style.zig");
 const plat = @import("platform.zig");
 const sound_mod = @import("audio/sound.zig");
 const cues = @import("audio/cues.zig");
+const view = @import("view.zig");
 const Key = plat.Key;
 const Ui = ui.Ui;
 const Rect = ui.Rect;
@@ -37,6 +38,7 @@ pub const Config = struct {
     ambience: f32 = 0.85,
     announce: f32 = 1.0,
     cam_speed: f32 = 1.0,
+    cam_zoom: f32 = view.Camera.zoom_default,
     keys: [12]c_int = .{
         Key.q, Key.w, Key.e, Key.r,
         Key.d, Key.f, Key.b, Key.p,
@@ -60,8 +62,8 @@ pub const Config = struct {
     pub fn save(c: *const Config, io: std.Io) void {
         var buf: [1024]u8 = undefined;
         var w = std.Io.Writer.fixed(&buf);
-        w.print("master={d:.2}\nsfx={d:.2}\nmusic={d:.2}\nambience={d:.2}\nannounce={d:.2}\ncam_speed={d:.2}\n", .{
-            c.master, c.sfx, c.music, c.ambience, c.announce, c.cam_speed,
+        w.print("master={d:.2}\nsfx={d:.2}\nmusic={d:.2}\nambience={d:.2}\nannounce={d:.2}\ncam_speed={d:.2}\ncam_zoom={d:.2}\n", .{
+            c.master, c.sfx, c.music, c.ambience, c.announce, c.cam_speed, c.cam_zoom,
         }) catch return;
         for (c.keys, 0..) |k, i| w.print("k{d}={d}\n", .{ i, k }) catch return;
         for (c.item_keys, 0..) |k, i| w.print("i{d}={d}\n", .{ i, k }) catch return;
@@ -83,7 +85,10 @@ pub const Config = struct {
             else if (std.mem.eql(u8, k, "ambience")) c.ambience = std.math.clamp(std.fmt.parseFloat(f32, v) catch c.ambience, 0, 1)
             else if (std.mem.eql(u8, k, "announce")) c.announce = std.math.clamp(std.fmt.parseFloat(f32, v) catch c.announce, 0, 1)
             else if (std.mem.eql(u8, k, "cam_speed")) c.cam_speed = std.math.clamp(std.fmt.parseFloat(f32, v) catch c.cam_speed, 0.5, 2.0)
-            else if (k.len >= 2 and k[0] == 'k') {
+            else if (std.mem.eql(u8, k, "cam_zoom")) {
+                const z = std.fmt.parseFloat(f32, v) catch c.cam_zoom;
+                if (std.math.isFinite(z)) c.cam_zoom = std.math.clamp(z, view.Camera.zoom_min, view.Camera.zoom_max);
+            } else if (k.len >= 2 and k[0] == 'k') {
                 const idx = std.fmt.parseInt(usize, k[1..], 10) catch continue;
                 if (idx < c.keys.len) c.keys[idx] = std.fmt.parseInt(c_int, v, 10) catch c.keys[idx];
             } else if (k.len >= 2 and k[0] == 'i') {
@@ -100,6 +105,29 @@ pub const Panel = struct {
     tab: enum { audio, keys } = .audio,
     listening: ?u8 = null,
     cfg: Config = .{},
+    zoom_dirty: f32 = 0,
+
+    pub fn setZoom(p: *Panel, z: f32) void {
+        const nz = std.math.clamp(z, view.Camera.zoom_min, view.Camera.zoom_max);
+        if (@abs(nz - p.cfg.cam_zoom) <= 1e-4) return;
+        p.cfg.cam_zoom = nz;
+        p.zoom_dirty = 0.35;
+    }
+
+    pub fn tickSave(p: *Panel, io: std.Io, dt: f32) void {
+        if (p.zoom_dirty <= 0) return;
+        p.zoom_dirty -= dt;
+        if (p.zoom_dirty <= 0) {
+            p.zoom_dirty = 0;
+            p.cfg.save(io);
+        }
+    }
+
+    pub fn flushSave(p: *Panel, io: std.Io) void {
+        if (p.zoom_dirty <= 0) return;
+        p.zoom_dirty = 0;
+        p.cfg.save(io);
+    }
 
     pub fn keyName(k: c_int, buf: *[8]u8) []const u8 {
         if (k == Key.space) return "Space";
@@ -232,7 +260,9 @@ pub const Panel = struct {
         u.round(reset_r, 3, ui.rgba(style.ui.slot, 0.9), rim_lo, 1);
         u.label(reset_r.x + 64, reset_r.y + 16, 13, .center, dim, "恢复默认");
         if (u.button(reset_r)) {
+            const z = p.cfg.cam_zoom;
             p.cfg = .{};
+            p.cfg.cam_zoom = z;
             p.listening = null;
             changed = true;
         }
@@ -244,6 +274,7 @@ pub const Panel = struct {
             p.listening = null;
         }
         if (changed) {
+            p.zoom_dirty = 0;
             p.cfg.applyAudio(sound);
             p.cfg.save(io);
         }

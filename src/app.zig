@@ -134,13 +134,15 @@ pub const App = struct {
         }
         a.fx.* = .{};
         zon_play.initGlobal(gpa, io, opt.bundle_path);
-        a.settings.cfg = settings_mod.Config.load(io, gpa);
+        a.settings.cfg = if (opt.hidden) .{} else settings_mod.Config.load(io, gpa);
+        a.cam.zoom = a.settings.cfg.cam_zoom;
         a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
         a.cam.at = if (a.selecting) .{ .x = 7000, .y = 7000 } else a.g.w.get(a.g.player, .pos).?.p;
         return a;
     }
 
     pub fn deinit(a: *App) void {
+        a.settings.flushSave(a.io);
         a.snd.deinit(a.gpa);
         if (a.online) |o| o.finish();
         if (a.sculpting) |f| f.finish();
@@ -174,7 +176,7 @@ pub const App = struct {
         view_state.side = opt.side; a.g.destroy(); a.g = next;
         a.fx.reset(); a.snd.reset(); a.pings.reset();
         a.hud = .{ .shop_open = false, .scoreboard = false };
-        a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.cam.yaw = 0; a.cam.roll = 0; a.cam.fov = 0.72; a.time_scale = 1; a.acc = 0;
+        a.cam.pitch = 0.98; a.cam.zoom = a.settings.cfg.cam_zoom; a.cam.up0 = 0; a.cam.yaw = 0; a.cam.roll = 0; a.cam.fov = 0.72; a.time_scale = 1; a.acc = 0;
     }
 
     pub const watch = app_replay.watch; pub const startDuel = rl_duel.start; pub const startLocalDuel = rl_duel.startLocal; pub const startLocalDuelCfg = rl_duel.startLocalCfg;
@@ -377,7 +379,7 @@ pub const App = struct {
 
     pub fn frame(a: *App, dt: f32, draw: bool) !void {
         const sim_dt = dt * a.time_scale;
-        a.time += sim_dt;
+        a.time += sim_dt; a.settings.tickSave(a.io, dt);
         const time = a.time;
         const r = a.r;
         const ui = &a.ui;
@@ -527,7 +529,11 @@ pub const App = struct {
                     }
                 }
             }
-            if (input.scroll != 0 and !over_ui) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
+            if (input.scroll != 0 and !over_ui) {
+                const step = std.math.clamp(input.scroll, -2.0, 2.0) * 0.6;
+                cam.zoom = std.math.clamp(cam.zoom - step, view.Camera.zoom_min, view.Camera.zoom_max);
+                a.settings.setZoom(cam.zoom);
+            }
             if (cam.locked or (!watching and input.down(Key.space))) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
