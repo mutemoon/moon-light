@@ -345,7 +345,7 @@ pub const parts = [_]Part{
     .{ .name = "foot_l", .f = pFootL, .lo = v(-0.12, -0.02, -0.27), .hi = v(0.27, 0.21, -0.03), .cell = 0.0105, .chain = one(.foot_l) },
     .{ .name = "apron", .f = pApron, .lo = v(0.06, 0.16, -0.22), .hi = v(0.36, 0.84, 0.46), .cell = 0.0115, .chain = one(.skirt_f), .loose = true },
     .{ .name = "shawl", .f = pShawl, .lo = v(-0.72, 0.90, -0.80), .hi = v(0.50, 1.90, 0.60), .cell = 0.0130, .chain = &whole, .loose = true },
-    .{ .name = "tail", .f = pTail, .lo = v(-0.52, 0.14, -0.34), .hi = v(-0.20, 1.08, 0.56), .cell = 0.0130, .chain = &.{ .{ .b = .cape0 }, .{ .b = .cape1, .y = 0.81 }, .{ .b = .cape2, .y = 0.64 }, .{ .b = .cape3, .y = 0.49 }, .{ .b = .cape4, .y = 0.30 } }, .band = 0.10, .loose = true },
+    .{ .name = "tail", .f = pTail, .lo = v(-0.52, 0.14, -0.34), .hi = v(-0.20, 1.08, 0.56), .cell = 0.0130, .chain = &.{ .{ .b = .cape0 }, .{ .b = .cape1, .y = 0.81 }, .{ .b = .cape2, .y = 0.64 }, .{ .b = .cape3, .y = 0.47 }, .{ .b = .cape4, .y = 0.30 } }, .band = 0.10, .loose = true },
     .{ .name = "belt", .f = pBelt, .lo = v(-0.28, 0.48, -0.32), .hi = v(0.32, 0.94, 0.30), .cell = 0.0115, .chain = one(.hips) },
     .{ .name = "mill", .f = pMill, .lo = v(-0.36, -0.10, 0.16), .hi = v(0.48, 1.66, 0.76), .cell = 0.0125, .chain = one(.weapon), .loose = true },
 };

@@ -92,8 +92,12 @@ pub fn extract(gpa: std.mem.Allocator, origin: Vec2, nx: usize, ny: usize, step:
         if (!closed or raw.items.len < 4) continue;
         if (smooth_iters > 0) try taubinSmooth(gpa, raw.items, smooth_iters);
         const simp = try simplifyClosed(gpa, raw.items, simplify_eps);
+        if (simp.len < 3) {
+            gpa.free(simp);
+            continue;
+        }
         const st = loopStats(simp);
-        if (simp.len < 3 or @abs(st.area) < 0.85) {
+        if (@abs(st.area) < 0.85) {
             gpa.free(simp);
             continue;
         }

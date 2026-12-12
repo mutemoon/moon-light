@@ -148,7 +148,9 @@ pub const CadMesh = struct {
         const ca = @cos(yaw);
         const sa = @sin(yaw);
         for (m.verts.items[start_v..]) |*vt| {
-            vt.p = .{ vt.p[0] * ca + vt.p[2] * sa + offset.x, vt.p[1] + offset.y, -vt.p[0] * sa + vt.p[2] * ca + offset.z };
+            const x = vt.p[0];
+            const z = vt.p[2];
+            vt.p = .{ x * ca + z * sa + offset.x, vt.p[1] + offset.y, -x * sa + z * ca + offset.z };
             const n = sk.unpackNormal(vt.n);
             vt.n = sk.packNormal(n[0] * ca + n[2] * sa, n[1], -n[0] * sa + n[2] * ca);
             if (vt.tan[3] != 0) {
@@ -185,4 +187,24 @@ fn tangentFor(e1: Vec3, e2: Vec3, uva: [2]f32, uvb: [2]f32, uvc: [2]f32, n: Vec3
     const inv = 1.0 / det;
     const t = anyTan(n, e1.mul(dv2 * inv).sub(e2.mul(dv1 * inv)));
     return .{ .t = t, .sign = if (n.cross(t).dot(e2.mul(du1 * inv).sub(e1.mul(du2 * inv))) >= 0.0) 1.0 else -1.0 };
+}
+
+test "CadMesh.transformRange rotates and translates without RLS aliasing" {
+    var m = CadMesh.init(std.testing.allocator);
+    defer m.deinit();
+    const surf = sf(.clay, null, 1.0, 1.0);
+    try m.verts.append(m.gpa, CadMesh.makeVertex(v3(3.0, 1.5, -2.0), v3(0, 1, 0), .{ 0, 0 }, v3(1, 0, 0), 1.0, surf));
+    const yaw1: f32 = std.math.pi * 0.25;
+    m.transformRange(0, v3(134.5, 2.0, -13.5), yaw1);
+    const ca1 = @cos(yaw1);
+    const sa1 = @sin(yaw1);
+    try std.testing.expectApproxEqAbs(@as(f32, 3.0 * ca1 + (-2.0) * sa1 + 134.5), m.verts.items[0].p[0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 3.5), m.verts.items[0].p[1], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, -3.0 * sa1 + (-2.0) * ca1 - 13.5), m.verts.items[0].p[2], 1e-4);
+
+    try m.verts.append(m.gpa, CadMesh.makeVertex(v3(4.0, 0.5, 1.0), v3(0, 1, 0), .{ 0, 0 }, v3(1, 0, 0), 1.0, surf));
+    m.transformRange(1, v3(10.0, 0.0, -25.0), std.math.pi * 0.5);
+    try std.testing.expectApproxEqAbs(@as(f32, 11.0), m.verts.items[1].p[0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.5), m.verts.items[1].p[1], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, -29.0), m.verts.items[1].p[2], 1e-4);
 }

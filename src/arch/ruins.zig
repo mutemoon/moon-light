@@ -287,7 +287,7 @@ fn buildHollowRuin(gpa: std.mem.Allocator, m: *CadMesh, loop: contour.Loop, in1:
     const is_drg = loop.centroid.dist(dragon_pit) < loop.centroid.dist(baron_pit);
     var br_buf: [4]BreachSpan = undefined;
     var sh_buf: [20]ShearFace = undefined;
-    var c: RuinCtx = .{ .m = m, .in1 = in1, .in_shell = in_shell, .seg_lens = seg_lens, .y_a = y_a, .y_b = y_b, .is_breach = is_br, .breaches = br_buf[0..0], .shears = sh_buf[0..0], .anchor = findInteriorAnchor(in_deck, loop.centroid), .avg_floor = avg_floor, .y_plinth = y_plinth, .y_deck = y_deck, .arch_id = arch_id, .pit_center = if (is_drg) dragon_pit else baron_pit, .pit_crane = if (is_drg) dragon_crane else baron_crane, .c_seed = c_seed, .c_seed2 = c_seed2, .mount = mount_opt, .cfg = cfg };
+    var c: RuinCtx = .{ .m = m, .in1 = in1, .in_shell = in_shell, .seg_lens = seg_lens, .y_a = y_a, .y_b = y_b, .is_breach = is_br, .breaches = br_buf[0..0], .shears = sh_buf[0..0], .anchor = if (arch_id == 3) null else findInteriorAnchor(in_deck, loop.centroid), .avg_floor = avg_floor, .y_plinth = y_plinth, .y_deck = y_deck, .arch_id = arch_id, .pit_center = if (is_drg) dragon_pit else baron_pit, .pit_crane = if (is_drg) dragon_crane else baron_crane, .c_seed = c_seed, .c_seed2 = c_seed2, .mount = mount_opt, .cfg = cfg };
     c.breaches = br_buf[0..carveBreaches(&c, &br_buf, total_p, h_lo, ph_off)];
     c.shears = sh_buf[0..try emitHollowWalls(&c, &sh_buf)];
     try ops.simPolyCap(gpa, m, in_deck, y_deck, s_deck_top, false);

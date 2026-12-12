@@ -56,7 +56,11 @@ fn evalDefPx(def: *const TexDef, p: m.P) m.Px {
     var acc: m.Px = .{ 0, 0, 0, 0 };
     for (def.layers, 0..) |ly, li| {
         var q = if (ly.rot != 0) F.rot((p.x - ly.ox) / @max(ly.scale, 0.05), (p.y - ly.oy) / @max(ly.scale, 0.05), -ly.rot) else .{ (p.x - ly.ox) / @max(ly.scale, 0.05), (p.y - ly.oy) / @max(ly.scale, 0.05) };
-        if (ly.warp > 0) q = .{ q[0] + (F.fbm(q[0] * 3.2, q[1] * 3.2, p.seed +% 19, 3) - 0.5) * ly.warp, q[1] + (F.fbm(q[0] * 3.2 + 4.1, q[1] * 3.2 - 2.3, p.seed +% 53, 3) - 0.5) * ly.warp };
+        if (ly.warp > 0) {
+            const qx = q[0];
+            const qy = q[1];
+            q = .{ qx + (F.fbm(qx * 3.2, qy * 3.2, p.seed +% 19, 3) - 0.5) * ly.warp, qy + (F.fbm(qx * 3.2 + 4.1, qy * 3.2 - 2.3, p.seed +% 53, 3) - 0.5) * ly.warp };
+        }
         var lp = p;
         lp.x = q[0];
         lp.y = q[1];
@@ -69,11 +73,12 @@ fn evalDefPx(def: *const TexDef, p: m.P) m.Px {
             acc = .{ F.clamp01(c[0] * w), F.clamp01(c[1] * w), c[2], c[3] };
             continue;
         }
+        const a = acc;
         acc = switch (ly.op) {
-            .add => .{ F.clamp01(acc[0] + c[0] * w), F.clamp01(acc[1] + c[1] * w), F.clamp01(F.mix(acc[2], c[2], F.clamp01(c[0] * w))), F.mix(acc[3], c[3], 0.5) },
-            .mul => .{ F.clamp01(acc[0] * F.mix(1.0 - F.clamp01(w), c[0], 1.0)), F.clamp01(acc[1] * (0.5 + 0.7 * c[0])), acc[2], acc[3] },
-            .max => .{ @max(acc[0], F.clamp01(c[0] * w)), @max(acc[1], F.clamp01(c[1] * w)), if (c[0] * w > acc[0]) c[2] else acc[2], acc[3] },
-            .sub => .{ F.clamp01(acc[0] - c[0] * w), F.clamp01(acc[1] - c[1] * w * 0.5), acc[2], acc[3] },
+            .add => .{ F.clamp01(a[0] + c[0] * w), F.clamp01(a[1] + c[1] * w), F.clamp01(F.mix(a[2], c[2], F.clamp01(c[0] * w))), F.mix(a[3], c[3], 0.5) },
+            .mul => .{ F.clamp01(a[0] * F.mix(1.0 - F.clamp01(w), c[0], 1.0)), F.clamp01(a[1] * (0.5 + 0.7 * c[0])), a[2], a[3] },
+            .max => .{ @max(a[0], F.clamp01(c[0] * w)), @max(a[1], F.clamp01(c[1] * w)), if (c[0] * w > a[0]) c[2] else a[2], a[3] },
+            .sub => .{ F.clamp01(a[0] - c[0] * w), F.clamp01(a[1] - c[1] * w * 0.5), a[2], a[3] },
         };
     }
     return acc;
@@ -104,4 +109,41 @@ test "runtime: paints layered emblem textures cleanly across all 9 unique hero S
         for (px) |b| sum += b;
         try std.testing.expect(sum > 0);
     }
+}
+
+test "runtime: max blend picks winning channel 2 and warp reads unmutated x" {
+    const l0 = Layer{ .prim = .{ .glow = .{ .power = 2.0 } }, .weight = 0.2 };
+    const l1 = Layer{ .prim = .{ .streak = .{ .width = 0.5 } }, .op = .max, .weight = 1.0 };
+    const def0: TexDef = .{ .name = "t0", .layers = &.{l0} };
+    const def1: TexDef = .{ .name = "t1", .layers = &.{l1} };
+    const def_max: TexDef = .{ .name = "tmax", .layers = &.{ l0, l1 } };
+    var checked_max = false;
+    for ([_]f32{ -0.4, -0.2, 0.0, 0.2, 0.4 }) |sx| {
+        for ([_]f32{ -0.1, 0.0, 0.1 }) |sy| {
+            const p: m.P = .{ .x = sx, .y = sy, .u = 0.5 + sx * 0.5, .v = 0.5 + sy * 0.5, .t = 0, .frame = 0, .frames = 1, .px = 1.0 / 128.0, .seed = 7 };
+            const c0 = evalDefPx(&def0, p);
+            const c1 = evalDefPx(&def1, p);
+            if (c1[0] > c0[0] + 0.05 and @abs(c1[2] - c0[2]) > 0.05) {
+                const out = evalDefPx(&def_max, p);
+                try std.testing.expectApproxEqAbs(c1[2], out[2], 1e-5);
+                checked_max = true;
+            }
+        }
+    }
+    try std.testing.expect(checked_max);
+
+    const wlayer = Layer{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.4 } }, .warp = 0.35 };
+    const ulayer = Layer{ .prim = wlayer.prim };
+    const def_w: TexDef = .{ .name = "tw", .layers = &.{wlayer} };
+    const def_u: TexDef = .{ .name = "tu", .layers = &.{ulayer} };
+    const pw: m.P = .{ .x = 0.2, .y = -0.15, .u = 0.6, .v = 0.425, .t = 0, .frame = 0, .frames = 1, .px = 1.0 / 128.0, .seed = 11 };
+    const qx = pw.x + (F.fbm(pw.x * 3.2, pw.y * 3.2, pw.seed +% 19, 3) - 0.5) * 0.35;
+    const qy = pw.y + (F.fbm(pw.x * 3.2 + 4.1, pw.y * 3.2 - 2.3, pw.seed +% 53, 3) - 0.5) * 0.35;
+    var pu = pw;
+    pu.x = qx;
+    pu.y = qy;
+    const got_w = evalDefPx(&def_w, pw);
+    const exp_w = evalDefPx(&def_u, pu);
+    try std.testing.expectApproxEqAbs(exp_w[0], got_w[0], 1e-5);
+    try std.testing.expectApproxEqAbs(exp_w[2], got_w[2], 1e-5);
 }

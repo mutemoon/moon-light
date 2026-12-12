@@ -22,6 +22,7 @@ test {
     _ = @import("client_draft.zig");
     _ = @import("view.zig");
     _ = @import("vfx_mesh.zig");
+    _ = @import("arch/mesh.zig");
     _ = @import("vfxtex/runtime.zig");
     _ = @import("vfx_zon.zig");
     _ = @import("net/tests.zig");

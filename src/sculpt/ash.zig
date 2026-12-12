@@ -62,10 +62,10 @@ fn pForeL(p: V) S {
     for ([_][3]f32{ .{ 0.028, -0.090, 0.004 }, .{ 0.008, -0.105, 0.0 }, .{ -0.014, -0.096, -0.003 }, .{ -0.030, -0.070, -0.004 } }) |f| r = u(r, m(cap(h, v(f[0] * 0.7, -0.03, 0), v(f[0], f[1], f[2]), 0.011, 0.008), c(.clay)));
     return r;
 }
-fn thighFn(comptime z: f32, comptime r0: f32, comptime y1: f32, comptime kx: f32) *const fn (V) S {
+fn thighFn(comptime z: f32, comptime r0: f32, comptime y1: f32, comptime ky: f32, comptime kx: f32) *const fn (V) S {
     return struct {
         fn f(p: V) S {
-            return m(cap(p.sub(v(0, 0, z)), v(0, 0.84, 0), v(0.01, y1, 0), r0, 0.042) + 0.004 * @sin(p.y * (28 + kx * 0.2) + p.x * kx), c(.linen));
+            return m(cap(p.sub(v(0, 0, z)), v(0, 0.84, 0), v(0.01, y1, 0), r0, 0.042) + 0.004 * @sin(p.y * ky + p.x * kx), c(.linen));
         }
     }.f;
 }
@@ -134,8 +134,8 @@ pub const parts = [_]A.Part{
     .{ .name = "fore_r", .f = pForeR, .lo = v(0.08, 0.66, 0.18), .hi = v(0.24, 1.12, 0.34), .cell = 0.0070, .chain = one(.fore_r) },
     .{ .name = "arm_l", .f = pArmL, .lo = v(0.05, 0.99, -0.31), .hi = v(0.21, 1.42, -0.15), .cell = 0.0090, .chain = one(.arm_l) },
     .{ .name = "fore_l", .f = pForeL, .lo = v(0.03, 0.62, -0.32), .hi = v(0.23, 1.10, -0.14), .cell = 0.0060, .chain = one(.fore_l) },
-    .{ .name = "thigh_r", .f = thighFn(0.10, 0.056, 0.47, 10), .lo = v(-0.10, 0.38, 0.0), .hi = v(0.12, 0.94, 0.20), .cell = 0.0100, .chain = one(.thigh_r) },
-    .{ .name = "thigh_l", .f = thighFn(-0.09, 0.052, 0.48, -12), .lo = v(-0.10, 0.39, -0.19), .hi = v(0.12, 0.94, 0.01), .cell = 0.0100, .chain = one(.thigh_l) },
+    .{ .name = "thigh_r", .f = thighFn(0.10, 0.056, 0.47, 30, 10), .lo = v(-0.10, 0.38, 0.0), .hi = v(0.12, 0.94, 0.20), .cell = 0.0100, .chain = one(.thigh_r) },
+    .{ .name = "thigh_l", .f = thighFn(-0.09, 0.052, 0.48, 26, -12), .lo = v(-0.10, 0.39, -0.19), .hi = v(0.12, 0.94, 0.01), .cell = 0.0100, .chain = one(.thigh_l) },
     .{ .name = "shin_r", .f = shinFn(0.10, 0.47, 11, 0.1), .lo = v(-0.07, 0.06, 0.03), .hi = v(0.09, 0.54, 0.17), .cell = 0.0070, .chain = one(.shin_r) },
     .{ .name = "shin_l", .f = shinFn(-0.09, 0.48, 7, 0.6), .lo = v(-0.07, 0.06, -0.16), .hi = v(0.09, 0.55, -0.02), .cell = 0.0070, .chain = one(.shin_l) },
     .{ .name = "foot_r", .f = footFn(0.10, 0.075, 1.1), .lo = v(-0.14, -0.02, -0.02), .hi = v(0.26, 0.14, 0.22), .cell = 0.0060, .chain = one(.foot_r) },
