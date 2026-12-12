@@ -78,8 +78,12 @@ fn filter(x: []f32, hz: f32, high: bool) void {
     const a = 1 + al;
     var s: [4]f32 = @splat(0);
     for (x) |*v| {
-        const y = (b0 * v.* + b1 * s[0] + b0 * s[1] + 2 * c * s[2] - (1 - al) * s[3]) / a;
-        s = .{ v.*, s[0], y, s[2] };
+        const x0 = v.*;
+        const y = (b0 * x0 + b1 * s[0] + b0 * s[1] + 2 * c * s[2] - (1 - al) * s[3]) / a;
+        s[1] = s[0];
+        s[0] = x0;
+        s[3] = s[2];
+        s[2] = y;
         v.* = y;
     }
 }
@@ -350,5 +354,33 @@ pub fn main(init: std.process.Init) !void {
     if (dir != null) {
         const mb = @as(f64, @floatFromInt(@sizeOf(cues.FileHeader) + @sizeOf(cues.Header) * cues.count + stream.items.len)) / 1e6;
         std.debug.print("bake ok: {d} cues, {d} CC0 clips used, {d:.2} MB (IMA-ADPCM)\n", .{ cues.count, cache.map.count(), mb });
+    }
+}
+
+test "filter biquad shifts delay state without RLS aliasing" {
+    inline for ([_]bool{ false, true }) |high| {
+        const hz: f32 = if (high) 2000.0 else 1000.0;
+        var x = [_]f32{ 1.0, 0.0, 0.0, 0.0 };
+        filter(&x, hz, high);
+
+        const w = 2 * std.math.pi * @min(hz, rate * 0.45) / rate;
+        const al = @sin(w) / (2 * 0.7071);
+        const c = @cos(w);
+        const b1 = if (high) -(1 + c) else 1 - c;
+        const b0 = @abs(b1) / 2;
+        const a = 1 + al;
+        const raw = [_]f32{ 1.0, 0.0, 0.0, 0.0 };
+        var x1: f32 = 0;
+        var x2: f32 = 0;
+        var y1: f32 = 0;
+        var y2: f32 = 0;
+        for (raw, 0..) |x0, i| {
+            const y = (b0 * x0 + b1 * x1 + b0 * x2 + 2 * c * y1 - (1 - al) * y2) / a;
+            x2 = x1;
+            x1 = x0;
+            y2 = y1;
+            y1 = y;
+            try std.testing.expectApproxEqAbs(y, x[i], 1e-6);
+        }
     }
 }

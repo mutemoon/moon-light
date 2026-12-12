@@ -39,6 +39,7 @@ test {
     _ = @import("audio/adpcm.zig");
     _ = @import("audio/mixer.zig");
     _ = @import("audio/sound.zig");
+    _ = @import("audio/bake.zig");
     _ = @import("sim/data.zig");
     _ = @import("tests_ash.zig");
     _ = @import("tests_aatrox.zig");
