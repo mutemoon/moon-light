@@ -9,19 +9,21 @@ const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
 const hero_select = @import("hero_select.zig");
 const draft_mod = @import("client_draft.zig");
+const duel_setup = @import("duel_setup.zig");
 const weights_mod = @import("rl/weights.zig");
 
 const data = game.data;
 const Ui = ui.Ui;
 const Rect = ui.Rect;
 
-pub const Page = enum { home, draft, heroes, lobby, replays };
+pub const Page = enum { home, draft, duel, heroes, lobby, replays };
 
 pub const Action = union(enum) {
     none,
     launch_match: struct { roster: game.Roster, side: u8 },
     start_training: data.HeroKind,
-    start_duel: data.HeroKind,
+    start_duel: duel_setup.Launch,
+    recheck_ai,
     host_lan,
     join_clipboard,
     join_lan_idx: usize,
@@ -38,6 +40,7 @@ pub const LanRoomInfo = struct {
 pub const State = struct {
     page: Page = .home,
     draft: draft_mod.DraftState = .{},
+    duel_setup: duel_setup.State = .{},
     hero_view: data.HeroKind = .warden,
     hero_picker: hero_select.PickerState = .{},
     hero_yaw: f32 = 0,
@@ -77,6 +80,10 @@ pub const State = struct {
                 cam.studioFramed(aspect, 0.0, 1.08, 9.6);
                 view.stageHero(b, st.draft.activeHero(), time, st.draft.yaw, null, 0, if (st.draft.active_team == 0) side else 1 - side);
             },
+            .duel => {
+                cam.studioFramed(aspect, 0.0, 1.15, 10.6);
+                view.stageDuel(b, duel_setup.cross9_heroes[st.duel_setup.human_idx], duel_setup.cross9_heroes[st.duel_setup.ai_idx], time, st.duel_setup.yaw);
+            },
             .heroes => {
                 cam.studioFramed(aspect, -1.25, 1.24, 7.1);
                 view.stageHero(b, st.hero_view, time, st.hero_yaw, st.preview_slot, st.preview_t, 0);
@@ -85,7 +92,7 @@ pub const State = struct {
     }
 
     pub fn isStudioPage(st: *const State) bool {
-        return st.page == .draft or st.page == .heroes;
+        return st.page == .draft or st.page == .duel or st.page == .heroes;
     }
 
     pub fn tick(st: *State, dt: f32) void {
@@ -129,7 +136,7 @@ pub const State = struct {
         var tx = brand_r.x + 96;
         for (tabs) |tb| {
             const tr: Rect = .{ .x = tx, .y = bar_y, .w = 74, .h = bar_h };
-            const active = st.page == tb.p or (tb.p == .home and st.page == .draft);
+            const active = st.page == tb.p or (tb.p == .home and (st.page == .draft or st.page == .duel));
             const hov = u.hover(tr);
             if (active) u.hairline(.{ .x = tx + 10, .y = bar_y + bar_h - 2, .w = 54, .h = 2 }, acc);
             const en = tb.p != .lobby or lobby_online;
@@ -180,6 +187,12 @@ pub const State = struct {
                 .back => st.page = .home,
                 .launch => act = .{ .launch_match = .{ .roster = st.draft.buildRoster(side.*, false), .side = side.* } },
             },
+            .duel => switch (duel_setup.draw(&st.duel_setup, u, mouse_down, ai_snap)) {
+                .none => {},
+                .back => st.page = .home,
+                .launch => |cfg| act = .{ .start_duel = cfg },
+                .recheck_ai => act = .recheck_ai,
+            },
             .heroes => {
                 const sub = st.drawHeroes(u, scroll, mouse_down);
                 if (sub != .none) act = sub;
@@ -205,8 +218,8 @@ pub const State = struct {
         const dim = ui.rgba(style.ui.dim, 1);
         const acc = ui.rgba(style.ui.obs_accent, 1);
         const rim = ui.rgba(style.ui.obs_rim, 0.9);
+        const acc_hi = ui.rgba(style.ui.obs_accent_hi, 1);
         const good = ui.rgba(style.ui.good, 1);
-        const sprout = ui.rgba(style.ui.sprout, 1);
         const honey = ui.rgba(style.ui.honey, 1);
 
         u.scrim(.{ .x = 0, .y = 0, .w = u.w * 0.45, .h = u.h }, 0, ui.rgba(style.ui.obs_bg, 0.48));
@@ -230,38 +243,38 @@ pub const State = struct {
         const play_r: Rect = .{ .x = rx, .y = ry, .w = rw, .h = 58 };
         if (u.cta(play_r, 10, "开始对局", true)) st.page = .draft;
 
-        const duel_r: Rect = .{ .x = rx, .y = ry + 68, .w = rw, .h = 46 };
+        const duel_r: Rect = .{ .x = rx, .y = ry + 68, .w = rw, .h = 64 };
         const duel_hov = u.hover(duel_r);
-        u.slateBar(duel_r, 8, ui.rgba(style.ui.obs_bg, 0.92), if (duel_hov) sprout else rim, 1, if (duel_hov) 0.9 else 0.15);
-        u.label(duel_r.x + 16, duel_r.y + 23, 15, .left, white, "AI 单挑 1v1");
+        u.slateBar(duel_r, 8, ui.rgba(if (duel_hov) style.ui.obs_hi else style.ui.obs_bg, 0.94), if (duel_hov) acc else rim, 1, if (duel_hov) 0.9 else 0.15);
+        u.icon(.{ .x = duel_r.x + 14, .y = duel_r.y + 14, .w = 36, .h = 36 }, 6, icons.stat_attack, style.ui.obs_accent, 1, if (duel_hov) acc else rim);
+        u.label(duel_r.x + 60, duel_r.y + 22, 16, .left, if (duel_hov) acc_hi else white, "AI 单挑");
+        u.label(duel_r.x + 60, duel_r.y + 44, 11, .left, dim, "1v1 对战 · 本地模型");
         if (ai_snap) |sn| {
-            var bbuf: [48]u8 = undefined;
+            var bbuf: [32]u8 = undefined;
             if (sn.state == .ready_hot) {
-                const msg = std.fmt.bufPrint(&bbuf, "新权重 v{d} 就绪", .{sn.latest_version}) catch "有新权重";
-                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, honey, msg);
+                const msg = std.fmt.bufPrint(&bbuf, "有更新 v{d}", .{sn.latest_version}) catch "有更新";
+                u.label(duel_r.x + rw - 14, duel_r.y + 22, 11, .right, honey, msg);
             } else if (sn.state == .downloading) {
                 const total = @max(@as(u64, 1), sn.total);
-                const pct = @as(f32, @floatFromInt(@min(total, sn.done))) * 100.0 / @as(f32, @floatFromInt(total));
-                const msg = std.fmt.bufPrint(&bbuf, "下载 {d:.0}%", .{pct}) catch "下载中";
-                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, acc, msg);
+                const frac = @as(f32, @floatFromInt(@min(total, sn.done))) / @as(f32, @floatFromInt(total));
+                const msg = std.fmt.bufPrint(&bbuf, "下载 {d:.0}%", .{frac * 100.0}) catch "下载中";
+                u.label(duel_r.x + rw - 14, duel_r.y + 22, 11, .right, acc_hi, msg);
+                u.bar(.{ .x = duel_r.x + 14, .y = duel_r.y + duel_r.h - 6, .w = rw - 28, .h = 3 }, frac, acc);
             } else if (sn.has_policy) {
-                const msg = if (sn.tagSlice().len > 0)
-                    (std.fmt.bufPrint(&bbuf, "v{d} · {s}", .{ sn.active_version, sn.tagSlice() }) catch "本地权重")
-                else
-                    (std.fmt.bufPrint(&bbuf, "v{d}", .{sn.active_version}) catch "本地权重");
-                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, sprout, msg);
+                const msg = std.fmt.bufPrint(&bbuf, "v{d}", .{sn.active_version}) catch "就绪";
+                u.label(duel_r.x + rw - 14, duel_r.y + 22, 11, .right, good, msg);
             } else if (sn.state == .offline or sn.state == .failed) {
-                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, dim, "自动下载(离线)");
+                u.label(duel_r.x + rw - 14, duel_r.y + 22, 11, .right, dim, "待下载");
             } else {
-                u.label(duel_r.x + rw - 14, duel_r.y + 23, 11, .right, dim, "自动下载");
+                u.label(duel_r.x + rw - 14, duel_r.y + 22, 11, .right, dim, "检查中...");
             }
         }
-        if (u.button(duel_r)) out = .{ .start_duel = st.draft.ally[0] };
+        if (u.button(duel_r)) st.page = .duel;
 
         const tile_w: f32 = 156;
         const tile_h: f32 = 76;
         const tgap: f32 = 12;
-        const tiles_y = ry + 124;
+        const tiles_y = ry + 142;
         const entries = [_]struct { title: []const u8, icon_id: u8, col: [3]f32, kind: enum { train, lan, lobby, replay } }{
             .{ .title = "训练场", .icon_id = icons.ability(.cleave), .col = style.ui.obs_accent, .kind = .train },
             .{ .title = "局域网", .icon_id = icons.hud_tower, .col = style.ui.sprout, .kind = .lan },

@@ -177,7 +177,7 @@ pub const App = struct {
         a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.cam.yaw = 0; a.cam.roll = 0; a.cam.fov = 0.72; a.time_scale = 1; a.acc = 0;
     }
 
-    pub const watch = app_replay.watch; pub const startDuel = rl_duel.start; pub const startLocalDuel = rl_duel.startLocal;
+    pub const watch = app_replay.watch; pub const startDuel = rl_duel.start; pub const startLocalDuel = rl_duel.startLocal; pub const startLocalDuelCfg = rl_duel.startLocalCfg;
 
     pub fn startTraining(a: *App, k: game.data.HeroKind) !void {
         try a.newGame(.{ .seed = a.seed, .player = k, .sandbox = true });
@@ -438,12 +438,13 @@ pub const App = struct {
 
         try a.followLobby();
         const paused = a.pause.open or a.feedback.open;
-        if (a.duel) |d| rl_duel.pollWeights(a, d);
+        if (a.duel) |d| { rl_duel.pollWeights(a, d); if (!paused) rl_duel.update(d, dt, input.hit(Key.space) or input.rclick); }
+        const duel_paused = if (a.duel) |d| rl_duel.isPaused(d) else false;
         if (a.training) |*t| if (!a.selecting and !paused) t.update(a.g, sim_dt);
         a.acc += sim_dt;
         if (a.net) |n| n.pump();
         if (a.replay) |v| a.acc = v.advance(a.g, if (paused) 0 else sim_dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
-            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!paused) { a.g.tick(); if (a.duel) |d| rl_duel.onTick(d, a.g, a.io); }
+            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!paused and !duel_paused) { a.g.tick(); if (a.duel) |d| rl_duel.onTick(d, a.g, a.io); }
         }
         const alpha = a.acc / game.dt;
         var g = a.g;
@@ -451,6 +452,7 @@ pub const App = struct {
         cam.update(ui.w / ui.h);
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
         zon_play.pollHotReload(dt);
+        if (a.duel) |d| rl_duel.consumeEvents(d, g);
         fx.consume(g);
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, sim_dt);
         if (!a.selecting) hud.consume(g);
@@ -459,17 +461,19 @@ pub const App = struct {
             if (a.feedback.open) {
                 a.feedback.close();
             } else if (train_modal) {
+            } else if (a.duel != null and a.duel.?.drawer_open) {
+                a.duel.?.drawer_open = false;
             } else if (a.settings.open) { a.settings.open = false; a.settings.listening = null; } else if (a.pings.wheel_open) a.pings.wheel_open = false else if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
         }
         const watching = a.replay != null;
-        const train_ui_busy = if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false;
+        const train_ui_busy = (if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false) or duel_paused;
         if (a.selecting or paused or a.settings.open or !a.plat.mouseDownLeft()) map_drag = false;
         if (!a.selecting) a.pings.tick(sim_dt);
         if (!a.selecting and !paused and !a.settings.open and !train_ui_busy) {
             const p = g.player;
             const cfg = &a.settings.cfg;
             const mini = hud_mod.Hud.mapPick(ui);
-            if (input.hit(cfg.keyOf(.shop)) and !watching) hud.shop_open = !hud.shop_open;
+            if (input.hit(cfg.keyOf(.shop)) and !watching and !hud.duel_mode) hud.shop_open = !hud.shop_open;
             if (input.hit(cfg.keyOf(.cam_lock))) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(Key.tab) or a.hold_board;
@@ -567,18 +571,23 @@ pub const App = struct {
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.side = view_state.side;
+                hud.duel_mode = a.duel != null;
                 a.pings.drawWorld(b);
                 hud.draw(ui, g, cam, alpha, dt);
                 a.pings.drawUi(ui, cam, hud_mod.Hud.mapRect(ui), view_state.side, &a.snd);
-                if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
+                if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open and (a.duel == null or (!a.duel.?.isPaused() and !a.duel.?.round_over))) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (!a.feedback.open) if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed, input.chars[0..input.chars_n], input.hit(Key.backspace), input.hit(Key.escape), input.scroll)) |ch| tr.applyChoice(g, &a.fx.anims, &a.hud.store, ch);
-                if (a.duel) |d| rl_duel.panel(d, a, ui, &input.keys.pressed);
+                if (a.duel) |d| switch (rl_duel.panel(d, a, ui, &input.keys.pressed, !a.pause.open and !a.settings.open and !a.feedback.open)) {
+                    .none => {},
+                    .to_setup => { try a.leave(); a.client.page = .duel; g = a.g; },
+                    .to_home => { try a.leave(); g = a.g; },
+                };
                 if (a.replay) |v| app_replay.panel(a, v, input.scroll);
             }
         } else if (a.stage == null and a.net == null) {
             g.events.clearRetainingCapacity();
             if (input.hit(Key.escape)) {
-                if (a.feedback.open) a.feedback.close() else if (a.settings.open) { a.settings.open = false; a.settings.listening = null; }
+                if (a.feedback.open) a.feedback.close() else if (a.settings.open) { a.settings.open = false; a.settings.listening = null; } else if (a.client.page == .duel) { a.client.page = .home; }
             }
             if (a.client.page == .lobby and a.online != null and !a.settings.open) {
                 const empty_t: lobby_mod.Typing = .{};
@@ -602,7 +611,8 @@ pub const App = struct {
                     .none => {},
                     .launch_match => |m| { try a.newGame(.{ .seed = a.seed, .player = m.roster[m.side][0].hero, .side = m.side, .autoplay = a.autoplay, .roster = m.roster }); g = a.g; a.training = null; a.enter(); },
                     .start_training => |k| { try a.startTraining(k); g = a.g; },
-                    .start_duel => |k| { try a.startLocalDuel(k); g = a.g; },
+                    .start_duel => |cfg| { try a.startLocalDuelCfg(cfg); g = a.g; },
+                    .recheck_ai => if (a.ai_weights) |w| w.recheck(),
                     .host_lan => a.hostLan(),
                     .join_clipboard => a.join(a.plat.clipboardGet() orelse ""),
                     .join_lan_idx => |idx| if (a.scan) |*sc| if (idx < sc.n) a.joinAt(.{ .addr = sc.rooms[idx].at, .entry = .{ .code = sc.rooms[idx].code[0..sc.rooms[idx].code_len] } }),

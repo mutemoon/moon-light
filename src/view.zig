@@ -537,6 +537,32 @@ pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot
         b.s.particles.append(b.gpa, .{ .pos_size = .{ o.x + @cos(a) * 1.4, t * 3.2, o.z + @sin(a) * 1.4, 0.03 }, .color = .{ col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
     }
 }
+
+pub fn stageDuel(b: Builder, left_kind: data.HeroKind, right_kind: data.HeroKind, time: f32, yaw: f32) void {
+    const o = Camera.stage;
+    tiles(b, .{ .x = o.x, .y = -o.z }, 60);
+    const left_o = o.add(.init(-1.28, 0, 0.15));
+    const right_o = o.add(.init(1.28, 0, 0.15));
+    const lc = data.hero(left_kind).color;
+    const rc = data.hero(right_kind).color;
+    b.prop(.pedestal, Mat4.trs(left_o, 0.4 + yaw * 0.2, 0, .init(1.0, 1, 1.0)), style.lacquer);
+    b.prop(.pedestal, Mat4.trs(right_o, -0.4 - yaw * 0.2, 0, .init(1.0, 1, 1.0)), style.lacquer);
+    b.decalX(.{ .x = left_o.x, .y = -left_o.z }, 1.4, 1.4, style.team[0], 0.72, .dial, 0, 1, 0.07, 1, 0, 0);
+    b.decalX(.{ .x = right_o.x, .y = -right_o.z }, 1.4, 1.4, style.team[1], 0.72, .dial, 0, 1, 0.07, 1, 0, 0);
+    const pose: anim.Pose = .{ .time = time };
+    const lp = anim.idlePose(left_kind, pose);
+    const rp = anim.idlePose(right_kind, pose);
+    anim.heroPosed(b, left_kind, state.color(0), Mat4.translate(left_o.x, 0, left_o.z).mul(Mat4.rotY(-pi2 + 0.55 + yaw)).mul(Mat4.scale(1.25, 1.25, 1.25)), lp, pose, 0);
+    anim.heroPosed(b, right_kind, state.color(1), Mat4.translate(right_o.x, 0, right_o.z).mul(Mat4.rotY(-pi2 - 0.55 - yaw)).mul(Mat4.scale(1.25, 1.25, 1.25)), rp, pose, 0);
+    b.light(o.add(.init(-2.2, 2.5, 1.6)), style.mix(lc, style.team[0], 0.4), 5.0);
+    b.light(o.add(.init(2.2, 2.5, 1.6)), style.mix(rc, style.team[1], 0.4), 5.0);
+    for (0..12) |j| {
+        const a = hash(j * 17) * std.math.tau + time * 0.22;
+        const t = @mod(time * 0.15 + hash(j * 11), 1);
+        const col = if (j % 2 == 0) style.team[0] else style.team[1];
+        b.s.particles.append(b.gpa, .{ .pos_size = .{ o.x + @cos(a) * 2.3, t * 3.1, o.z + @sin(a) * 1.9, 0.03 }, .color = .{ col[0] * 1.4, col[1] * 1.4, col[2] * 1.4, @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+    }
+}
 pub fn slotOffset(i: usize) f32 {
     return state.slotOffset(i);
 }

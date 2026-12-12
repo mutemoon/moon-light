@@ -150,6 +150,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "minimap")) return @import("look_fog.zig").minimapSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui") or eq(u8, t, "hud")) return if (eq(u8, t, "hud")) @import("look_bars.zig").hudSheet(a, topic, kind) else uiSheet(a, topic);
+    if (eq(u8, t, "duel")) return @import("look_duel.zig").duelSheet(a, topic);
     if (eq(u8, t, "pointer")) return @import("look_pointer.zig").pointerSheet(a, topic);
     if (eq(u8, t, "metrics")) {
         const i = @import("anim.zig").heroRig(kind);

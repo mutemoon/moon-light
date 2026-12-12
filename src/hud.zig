@@ -60,6 +60,7 @@ pub const Hud = struct {
     banner_t: f32 = 0,
     fps: f32 = 0,
     side: u8 = 0,
+    duel_mode: bool = false,
     store: bar.Store = .{},
     clock: f32 = 0,
     marks: [game.comp.World.capacity_n]Mark = @splat(.{}),
@@ -153,12 +154,12 @@ pub const Hud = struct {
         h.drawFloats(u, cam, dt);
         h.topBar(u, g);
         h.drawFeed(u, dt);
-        h.minimap(u, g, cam, dt);
+        if (!h.duel_mode) h.minimap(u, g, cam, dt);
         h.bottom(u, g);
-        if (h.shop_open) shop_ui.draw(&h.shop_state, &h.shop_open, u, g);
-        if (h.scoreboard) board(u, g, 130, h.side);
+        if (!h.duel_mode and h.shop_open) shop_ui.draw(&h.shop_state, &h.shop_open, u, g);
+        if (!h.duel_mode and h.scoreboard) board(u, g, 130, h.side);
         const hero = g.w.get(g.player, .hero).?;
-        if (!g.w.get(g.player, .unit).?.alive and g.winner == null) {
+        if (!h.duel_mode and !g.w.get(g.player, .unit).?.alive and g.winner == null) {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.45));
             u.shadowed(u.w / 2, 200, 30, .center, white, "复活倒计时 {d:.0}", .{@ceil(hero.respawn)});
             if (!h.watching) u.shadowed(u.w / 2, 235, 15, .center, dim, if (is_ios) "死亡期间可点击「商店」购买装备" else "死亡期间可以按 P 购买装备", .{});
@@ -282,6 +283,14 @@ pub const Hud = struct {
     }
 
     fn topBar(h: *Hud, u: *Ui, g: *Game) void {
+        if (h.duel_mode) {
+            if (is_ios) {
+                u.shadowed(u.w - 108 - u.safe_right, 20 + u.safe_top, 11, .right, dim, "{d:.0} FPS", .{h.fps});
+            } else {
+                u.shadowed(8, 12, 12, .left, dim, "{d:.0} FPS", .{h.fps});
+            }
+            return;
+        }
         const cx = u.w / 2;
         const bx = u.w - 156 - u.safe_right;
         const ty = 6 + u.safe_top;
@@ -502,7 +511,7 @@ pub const Hud = struct {
             u.shadowed(br.x + 18, br.y + 18, 14, .center, white, "{d:.0}", .{hero.blink_cd});
         }
         u.shadowed(br.x + 3, br.y + 5, 9, .left, white, "D", .{});
-        stats_ui.drawTrinket(u, hero, x, y);
+        if (!h.duel_mode) stats_ui.drawTrinket(u, hero, x, y);
 
         kitStrip(u, hero, hp.max, d.color, .{ .x = x + 516, .y = y + 84, .w = 114, .h = 4 });
 
@@ -544,11 +553,13 @@ pub const Hud = struct {
                 }
             }
         }
-        const gb: Rect = .{ .x = x + 514, .y = y + 87, .w = 116, .h = 18 };
-        if (u.hover(gb)) u.round(gb, 3, ui.rgba(style.ui.panel, 0.5), ui.rgba(style.ui.honey, 0.8), 1);
-        u.icon(.{ .x = x + 544, .y = y + 89, .w = 14, .h = 14 }, 3, icons.hud_gold, style.ui.honey, 1, rim_lo);
-        u.print(x + 562, y + 96, 14, .left, gold_c, "{d:.0}", .{@floor(hero.gold)});
-        if (u.button(gb)) h.shop_open = !h.shop_open;
+        if (!h.duel_mode) {
+            const gb: Rect = .{ .x = x + 514, .y = y + 87, .w = 116, .h = 18 };
+            if (u.hover(gb)) u.round(gb, 3, ui.rgba(style.ui.panel, 0.5), ui.rgba(style.ui.honey, 0.8), 1);
+            u.icon(.{ .x = x + 544, .y = y + 89, .w = 14, .h = 14 }, 3, icons.hud_gold, style.ui.honey, 1, rim_lo);
+            u.print(x + 562, y + 96, 14, .left, gold_c, "{d:.0}", .{@floor(hero.gold)});
+            if (u.button(gb)) h.shop_open = !h.shop_open;
+        }
 
         if (tip) |i| {
             const sp = game.spellbook.resolveSlot(hero, @intCast(i));
