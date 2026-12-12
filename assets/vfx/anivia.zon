@@ -1,162 +1,69 @@
-.{
-    .primary = .frost,
-    .accent = .azure,
+.{ .primary = .frost, .accent = .azure,
     .textures = .{
-        .{ .name = "cryo_plume", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.25, .len = 0.88, .width = 0.12 } }, .warp = 0.04 },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.74, .thick = 0.04, .crystal = 0.30 } }, .op = .add, .scale = 0.75, .rot = 0.42, .weight = 0.50 },
-        } },
-        .{ .name = "flash_orb", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.36, .outer = 0.94, .halo = 0.0 } } },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.92, .thick = 0.058, .crystal = 0.34 } }, .op = .add, .weight = 0.72 },
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.14, .wisps = 6 } }, .op = .add, .weight = 0.65 },
-        } },
-        .{ .name = "flash_burst", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.046, .breaks = 0.08, .ticks = 12, .tick_len = 0.07 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.90, .short = 0.48, .width = 0.052, .core = 0.24, .jag = 0.26 } }, .op = .add, .weight = 0.56 },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.82, .thick = 0.028, .crystal = 0.22 } }, .op = .add, .weight = 0.42 },
-        } },
-        .{ .name = "chill_frost", .toon = true, .layers = .{
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.38, .hole = 0.22, .fibres = 14 } } },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.72, .thick = 0.036, .crystal = 0.26 } }, .op = .add, .scale = 0.80, .weight = 0.48 },
-        } },
-        .{ .name = "ice_wall_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.052, .streaks = 10, .base = 0.56, .film = 0.20 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 4, .web = 0.55, .width = 0.030, .reach = 0.92 } }, .op = .add, .weight = 0.38 },
-        } },
-        .{ .name = "ice_wall_base", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 6, .web = 0.62, .width = 0.028, .reach = 0.94 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.20, .tail = 1.60, .fibres = 10 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "frostbite_lance", .toon = true, .layers = .{
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.99, .chip = 0.04, .long = 2.10 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.14, .tail = 1.65, .fibres = 12, .ragged = 0.03 } }, .op = .add, .weight = 0.85 },
-        } },
-        .{ .name = "frostbite_crit", .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .scale = 0.50, .ox = 0.46, .rot = 3.14159 },
-            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .op = .add, .scale = 0.50, .ox = -0.46, .rot = 0.0 },
-            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .op = .add, .scale = 0.50, .oy = 0.46, .rot = -1.5708 },
-            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .op = .add, .scale = 0.50, .oy = -0.46, .rot = 1.5708 },
-            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.05, .wisps = 0 } }, .op = .add, .weight = 0.90 },
-        } },
-        .{ .name = "blizzard_ring", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.048, .breaks = 0.08, .ticks = 20, .tick_len = 0.07, .inner = 0.86 } } },
-        } },
-        .{ .name = "blizzard_skin", .tile_u = true, .layers = .{
-            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.6, .blades = 4, .gap = 0.22 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.42, .hole = 0.18, .fibres = 14 } }, .op = .add, .weight = 0.55 },
-        } },
-        .{ .name = "ice_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .chip = 0.20, .long = 1.38 } } },
-        } },
-        .{ .name = "frost_mist", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.26 } } },
-        } },
-        .{ .name = "snow_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 4, .sharp = 2.3, .width = 0.06 } } },
-        } },
-        .{ .name = "phoenix_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.82, .thick = 0.044, .crystal = 0.34 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.46, .width = 0.08 } }, .op = .add, .rot = 0.35, .weight = 0.56 },
-        } },
-    },
+        .{ .name = "cryo_plume", .toon = true, .layers = .{ .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.25, .len = 0.88 } }, .warp = 0.04 }, .{ .prim = .{ .snowflake = .{ .spread = 0.74, .thick = 0.04, .crystal = 0.30 } }, .scale = 0.75, .rot = 0.42, .weight = 0.50 } } },
+        .{ .name = "flash_orb", .toon = true, .layers = .{ .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.36, .outer = 0.94, .halo = 0.0 } } }, .{ .prim = .{ .snowflake = .{ .spread = 0.92, .thick = 0.058, .crystal = 0.34 } }, .weight = 0.72 }, .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.14, .wisps = 6 } }, .weight = 0.65 } } },
+        .{ .name = "flash_burst", .toon = true, .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.046, .breaks = 0.08, .ticks = 12, .tick_len = 0.07 } } }, .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.90, .short = 0.48, .width = 0.052, .core = 0.24, .jag = 0.26 } }, .weight = 0.56 }, .{ .prim = .{ .snowflake = .{ .spread = 0.82, .thick = 0.028, .crystal = 0.22 } }, .weight = 0.42 } } },
+        .{ .name = "chill_frost", .toon = true, .layers = .{ .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.38, .hole = 0.22, .fibres = 14 } } }, .{ .prim = .{ .snowflake = .{ .spread = 0.72, .thick = 0.036, .crystal = 0.26 } }, .scale = 0.80, .weight = 0.48 } } },
+        .{ .name = "ice_wall_veil", .tile_u = true, .toon = true, .layers = .{ .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.052, .streaks = 10, .base = 0.56, .film = 0.20 } } }, .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 4, .web = 0.55, .width = 0.030, .reach = 0.92 } }, .weight = 0.38 } } },
+        .{ .name = "ice_wall_base", .toon = true, .layers = .{ .{ .prim = .{ .crack = .{ .scale = 5.2, .web = 0.62, .width = 0.028, .reach = 0.94 } } }, .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.20, .fibres = 10 } }, .weight = 0.48 } } },
+        .{ .name = "frostbite_lance", .toon = true, .layers = .{ .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.99, .chip = 0.04, .long = 2.10 } } }, .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.14, .tail = 1.65, .fibres = 12, .ragged = 0.03 } }, .weight = 0.85 } } },
+        .{ .name = "frostbite_crit", .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .scale = 0.50, .ox = 0.46, .rot = 3.14159 }, .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .scale = 0.50, .ox = -0.46 }, .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .scale = 0.50, .oy = 0.46, .rot = -1.5708 }, .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.18, .tail = 1.85, .fibres = 12, .ragged = 0.02 } }, .scale = 0.50, .oy = -0.46, .rot = 1.5708 }, .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.05, .wisps = 0 } }, .weight = 0.90 } } },
+        .{ .name = "blizzard_ring", .toon = true, .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.048, .breaks = 0.08, .ticks = 20, .tick_len = 0.07, .inner = 0.86 } } } } },
+        .{ .name = "blizzard_skin", .tile_u = true, .layers = .{ .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.6, .blades = 4, .gap = 0.22 } } }, .{ .prim = .{ .swirl = .{ .arms = 4, .width = 0.42, .fibres = 14 } }, .weight = 0.55 } } },
+        .{ .name = "ice_shard", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .chip = 0.20, .long = 1.38 } } } } },
+        .{ .name = "frost_mist", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.26 } } } } },
+        .{ .name = "snow_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 4, .sharp = 2.3, .width = 0.06 } } } } },
+        .{ .name = "phoenix_hit", .toon = true, .layers = .{ .{ .prim = .{ .snowflake = .{ .spread = 0.82, .thick = 0.044, .crystal = 0.34 } } }, .{ .prim = .{ .burst = .{ .long = 0.94, .short = 0.46, .width = 0.08 } }, .rot = 0.35, .weight = 0.56 } } } },
     .live_vfx = .{
-        // P 寒霜涅槃: 化蛋期间晶莹冰卵护壳与脚下霜环
-        .{ .when_dyn_f_pos = 0, .pt = .ground, .shell_kind = .dome, .r = 0.88, .h = 1.25, .spin = 0.35, .tex = "ice_wall_veil", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .ink = true, .toon = true },
-        .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .ring, .r = 0.92, .h = 0.06, .col = .a, .k = 1.15, .a = 0.82 },
-        // 「冰冷」目标脚下旋转寒霜气旋与薄雾（标明 E 可双倍暴击）
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 777.0, .pt = .ground, .decal_kind = .disc, .tex = "chill_frost", .r = 0.92, .spin = 1.6, .col = .a, .col2 = .c, .k = 1.02, .a = 0.56, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 777.0, .pt = .ground, .up = 0.25, .tex = "frost_mist", .r = 0.75, .col = .a, .col2 = .c, .k = 0.98, .a = 0.58, .add = 0.0, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.36, .emit_speed = 0.7, .emit_up = 0.95, .emit_spread = 0.8 },
-    },
-    .signature = .{},
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .shell_kind = .dome, .r = 0.88, .h = 1.25, .spin = 0.35, .tex = "ice_wall_veil", .col2 = .c, .k = 1.12, .a = 0.78, .ink = true, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .ring, .r = 0.92, .h = 0.06, .k = 1.15 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 777.0, .pt = .ground, .decal_kind = .disc, .tex = "chill_frost", .r = 0.92, .spin = 1.6, .col2 = .c, .k = 1.02, .a = 0.56, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 777.0, .pt = .ground, .up = 0.25, .tex = "frost_mist", .r = 0.75, .col2 = .c, .k = 0.98, .a = 0.58, .add = 0.0, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.36, .emit_speed = 0.7, .emit_up = 0.95 } },
     .skills = .{
-        // Q: 寒冰闪耀 (Flash Frost) — spinning 6-point ice crystal star + frost mist wake + exact-radius shatter burst
-        .{
-            .shape = .circle,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.25, .tex = "flash_orb", .col = .a, .col2 = .c, .k = 1.08, .a = 0.84, .spin = 3.6, .toon = true },
-            },
-            .release = .{
-                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 5, .fwd = 0.5, .speed = .{ 1.4, 3.0 }, .jitter = 0.25, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.96, .a = 0.52, .ramp = .smoke },
+        .{ .shape = .circle,
+            .cast = .{ .{ .pt = .grip, .r = 0.44, .dur = 0.25, .tex = "flash_orb", .col2 = .c, .k = 1.08, .a = 0.84, .spin = 3.6, .toon = true } },
+            .release = .{ .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 5, .fwd = 0.5, .speed = .{ 1.4, 3.0 }, .jitter = 0.25, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.96, .a = 0.52, .ramp = .smoke },
                 .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.7, .speed = .{ 2.0, 4.2 }, .jitter = 0.28, .s0 = 0.14, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.08, .a = 0.80 },
-                .{ .what = .light, .pt = .grip, .r = 4.0, .dur = 0.22, .col = .a, .k = 1.05 },
-            },
-            .proj = .{ .tex = "flash_orb", .mask = "snow_mask", .shell_kind = .flat_quad, .fly_h = 0.72, .r = 0.62, .h = 0.62, .spin = 4.2, .ink = false, .toon = true, .distort = false, .col = .a, .col2 = .c, .k = 1.24, .a = 0.94, .trail_w = 0.54, .trail_l = 2.8, .emit_pk = .smoke, .emit_tex = "frost_mist" },
-            .area = .{
-                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.92, .dur = 0.50, .col = .a, .a = 0.34, .add = 0.0, .height = 0.05 },
-                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.56, .tex = "flash_burst", .col = .a, .col2 = .c, .k = 1.08, .a = 0.88, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.02, .dur = 0.30, .col = .a, .k = 1.08, .a = 0.82, .shake = 0.24 },
-                .{ .what = .flash, .at = 0.01, .pt = .ground, .up = 0.75, .r = 1.35, .dur = 0.18, .col = .c, .k = 1.12 },
-                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 14, .ring_r = 0.0, .ring_r_mul = 0.45, .speed = .{ 3.4, 6.6 }, .up_vel = 2.0, .grav = 4.2, .jitter = 0.28, .s0 = 0.18, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.12, .a = 0.86 },
-                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .ring_r = 0.0, .ring_r_mul = 0.58, .speed = .{ 1.0, 2.4 }, .up_vel = 0.5, .jitter = 0.32, .s0 = 0.42, .s1 = 0.82, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.96, .a = 0.54, .ramp = .smoke },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.44, .dur = 0.16, .tex = "phoenix_hit", .col = .a, .col2 = .c, .k = 1.04, .a = 0.64, .toon = true },
-            },
-        },
-        // W: 寒霜之墙 (Crystallize) — jagged 3D ice spires terrain_wall segment (slot 1) + linear eruption & melt mist
-        .{
-            .shape = .rect,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.25, .tex = "ice_wall_base", .col = .a, .col2 = .c, .k = 1.02, .a = 0.72, .toon = true },
-            },
-            .release = .{},
-            .field = .{ .tex = "ice_wall_veil", .mask = "snow_mask", .shell_kind = null, .spire_count = 12, .rise_dur = 0.12, .sink_dur = 0.22, .respect_radius = true, .post_r = 0.62, .ground_tex = "ice_wall_base", .ground_a = 0.42, .ground_col = .a, .h = 2.18, .spin = 0.0, .scroll = .{ 0.12, 0.08 }, .mscale = 1.5, .ink = true, .toon = true, .distort = false, .col = .a, .col2 = .c, .k = 0.94, .ink_ground = false, .emit_tex = "" },
-            .area = .{
-                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .count = 5, .jitter = 0.70, .flat = true, .speed = .{ 0.8, 2.0 }, .up_vel = 0.6, .s0 = 0.44, .s1 = 0.80, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.94, .a = 0.56, .ramp = .smoke },
+                .{ .what = .light, .pt = .grip, .r = 4.0, .dur = 0.22, .k = 1.05 } },
+            .proj = .{ .tex = "flash_orb", .mask = "snow_mask", .shell_kind = .flat_quad, .fly_h = 0.72, .r = 0.62, .h = 0.62, .spin = 4.2, .toon = true, .col2 = .c, .k = 1.24, .a = 0.94, .trail_w = 0.54, .trail_l = 2.8, .emit_pk = .smoke, .emit_tex = "frost_mist" },
+            .area = .{ .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.92, .dur = 0.50, .a = 0.34, .add = 0.0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.56, .tex = "flash_burst", .col2 = .c, .k = 1.08, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.02, .dur = 0.30, .k = 1.08, .a = 0.82, .shake = 0.24 },
+                .{ .what = .flash, .at = 0.01, .up = 0.75, .r = 1.35, .dur = 0.18, .col = .c, .k = 1.12 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 14, .ring_r_mul = 0.45, .speed = .{ 3.4, 6.6 }, .up_vel = 2.0, .grav = 4.2, .jitter = 0.28, .s0 = 0.18, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.12, .a = 0.86 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .ring_r_mul = 0.58, .speed = .{ 1.0, 2.4 }, .up_vel = 0.5, .jitter = 0.32, .s0 = 0.42, .s1 = 0.82, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.96, .a = 0.54, .ramp = .smoke } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.44, .dur = 0.16, .tex = "phoenix_hit", .col2 = .c, .k = 1.04, .a = 0.64, .toon = true } } },
+        .{ .shape = .rect,
+            .cast = .{ .{ .pt = .grip, .r = 0.40, .dur = 0.25, .tex = "ice_wall_base", .col2 = .c, .k = 1.02, .a = 0.72, .toon = true } },
+            .field = .{ .tex = "ice_wall_veil", .mask = "snow_mask", .shell_kind = null, .spire_count = 12, .rise_dur = 0.12, .sink_dur = 0.22, .respect_radius = true, .post_r = 0.62, .ground_tex = "ice_wall_base", .ground_a = 0.42, .ground_col = .a, .h = 2.18, .spin = 0.0, .scroll = .{ 0.12, 0.08 }, .mscale = 1.5, .ink = true, .toon = true, .distort = false, .col2 = .c, .k = 0.94 },
+            .area = .{ .{ .when_variant = 0, .what = .emit, .pk = .smoke, .count = 5, .jitter = 0.70, .flat = true, .speed = .{ 0.8, 2.0 }, .up_vel = 0.6, .s0 = 0.44, .s1 = 0.80, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.94, .a = 0.56, .ramp = .smoke },
                 .{ .when_variant = 0, .what = .emit, .pk = .sliver, .count = 4, .jitter = 0.58, .flat = true, .speed = .{ 2.0, 4.4 }, .up_vel = 1.8, .grav = 3.8, .s0 = 0.18, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.06, .a = 0.78 },
-                .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 1.05, .dur = 0.46, .tex = "chill_frost", .col = .a, .col2 = .c, .k = 0.92, .a = 0.30, .add = 0.0, .toon = true, .spin = 2.4, .ramp = .mark },
-                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 5, .jitter = 0.72, .flat = true, .speed = .{ 0.9, 2.2 }, .up_vel = 0.8, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.90, .a = 0.42, .ramp = .smoke },
-            },
-        },
-        // E: 霜寒刺骨 (Frostbite) — sharp glowing icicle lance + wing launch ring + 4-point starburst crit on Chilled
-        .{
-            .shape = .line,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.25, .tex = "frostbite_lance", .col = .c, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shell, .pt = .grip, .shell_kind = .ring_band, .r = 0.72, .h = 0.22, .tilt = 0.42, .dur = 0.18, .tex = "blizzard_ring", .col = .c, .col2 = .a, .k = 1.20, .a = 0.84, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.6, .speed = .{ 2.2, 4.6 }, .jitter = 0.22, .s0 = 0.14, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.12, .a = 0.80 },
-            },
-            .proj = .{ .tex = "frostbite_lance", .mask = "", .shell_kind = .flat_quad, .fly_h = 0.95, .r = 0.92, .h = 0.22, .spin = 0.0, .ink = false, .toon = true, .distort = false, .col = .c, .col2 = .a, .k = 1.28, .a = 0.98, .trail_w = 0.16, .trail_l = 2.6, .emit_pk = .smoke, .emit_tex = "frost_mist" },
-            .area = .{
-                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 2.15, .s0 = 0.78, .s1 = 1.08, .dur = 0.24, .tex = "frostbite_crit", .col = .c, .col2 = .a, .k = 1.45, .a = 0.98, .toon = false, .ramp = .strike },
-                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.05, .r = 1.65, .dur = 0.18, .col = .c, .k = 1.28 },
-                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .sliver, .pt = .ground, .up = 1.05, .count = 14, .speed = .{ 3.2, 6.8 }, .jitter = 0.36, .s0 = 0.20, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.22, .a = 0.90 },
-                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 1.00, .count = 8, .speed = .{ 1.0, 2.6 }, .jitter = 0.30, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.96, .a = 0.48, .ramp = .smoke },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.56, .dur = 0.18, .tex = "phoenix_hit", .distort = false, .col = .c, .col2 = .a, .k = 1.12, .a = 0.74, .toon = true },
-                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .count = 5, .speed = .{ 2.4, 5.0 }, .jitter = 0.36, .s0 = 0.14, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.10, .a = 0.78 },
-            },
-        },
-        // R: 冰川风暴 (Glacial Storm) — magenta outer ring over ice-blue swirling interior (slot 3) + 1.5s maturation flash + wind dissipation
-        .{
-            .shape = .circle,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.10, .tex = "blizzard_ring", .col = .b, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true },
-            },
-            .release = .{},
-            .field = .{ .tex = "blizzard_skin", .mask = "snow_mask", .shell_kind = .dome, .ground_tex = "blizzard_skin", .ground_a = 0.40, .ground_col = .a, .ground_pal = .frost, .h = 0.40, .wall_a = 0.18, .spin = 1.45, .scroll = .{ 1.15, 0.38 }, .mscale = 1.8, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .c, .k = 0.92, .ink_ground = false, .perimeter_ring = true, .ring_col = .b, .ring_pal = .azure, .ring_w = 0.11, .ring_a = 0.90, .emit_tex = "frost_mist", .emit_add = 0.0, .emit_col = .a, .emit_size = 0.34 },
-            .area = .{
-                // Variant 0: growing tick flurries spread across expanding radius
-                .{ .when_variant = 0, .what = .emit, .pk = .sliver, .radial = true, .count = 8, .ring_r = 0.0, .ring_r_mul = 0.65, .speed = .{ 1.0, 2.4 }, .up_vel = 1.0, .grav = 1.8, .jitter = 0.30, .s0 = 0.14, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.10, .a = 0.72 },
-                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.0, .ring_r_mul = 0.68, .inward = true, .swirl_tan = 1.4, .speed = .{ 1.0, 2.2 }, .up_vel = 0.5, .jitter = 0.35, .s0 = 0.38, .s1 = 0.70, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.92, .a = 0.46, .ramp = .smoke },
-                // Variant 1: mature tick blizzard flurries
-                .{ .when_variant = 1, .what = .emit, .pk = .sliver, .radial = true, .count = 12, .ring_r = 0.0, .ring_r_mul = 0.72, .speed = .{ 1.4, 3.2 }, .up_vel = 1.2, .grav = 2.0, .jitter = 0.35, .s0 = 0.15, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.14, .a = 0.78 },
-                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = true, .count = 12, .ring_r = 0.0, .ring_r_mul = 0.76, .inward = true, .swirl_tan = 1.6, .speed = .{ 1.4, 2.8 }, .up_vel = 0.6, .jitter = 0.35, .s0 = 0.42, .s1 = 0.78, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.94, .a = 0.52, .ramp = .smoke },
-                // Variant 2: 1.5s maturation perimeter flash!
+                .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 1.05, .dur = 0.46, .tex = "chill_frost", .col2 = .c, .k = 0.92, .a = 0.30, .add = 0.0, .toon = true, .spin = 2.4, .ramp = .mark },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 5, .jitter = 0.72, .flat = true, .speed = .{ 0.9, 2.2 }, .up_vel = 0.8, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.90, .a = 0.42, .ramp = .smoke } } },
+        .{ .shape = .line,
+            .cast = .{ .{ .pt = .grip, .r = 0.42, .dur = 0.25, .tex = "frostbite_lance", .col = .c, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true } },
+            .release = .{ .{ .what = .shell, .pt = .grip, .shell_kind = .ring_band, .r = 0.72, .h = 0.22, .tilt = 0.42, .dur = 0.18, .tex = "blizzard_ring", .col = .c, .col2 = .a, .k = 1.20, .a = 0.84, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.6, .speed = .{ 2.2, 4.6 }, .jitter = 0.22, .s0 = 0.14, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.12, .a = 0.80 } },
+            .proj = .{ .tex = "frostbite_lance", .shell_kind = .flat_quad, .fly_h = 0.95, .r = 0.92, .h = 0.22, .spin = 0.0, .toon = true, .col = .c, .col2 = .a, .k = 1.28, .a = 0.98, .trail_w = 0.16, .trail_l = 2.6, .emit_pk = .smoke, .emit_tex = "frost_mist" },
+            .area = .{ .{ .when_variant = 1, .up = 1.05, .r = 2.15, .s0 = 0.78, .s1 = 1.08, .dur = 0.24, .tex = "frostbite_crit", .col = .c, .col2 = .a, .k = 1.45, .a = 0.98, .ramp = .strike },
+                .{ .when_variant = 1, .what = .flash, .up = 1.05, .r = 1.65, .dur = 0.18, .col = .c, .k = 1.28 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .sliver, .up = 1.05, .count = 14, .speed = .{ 3.2, 6.8 }, .jitter = 0.36, .s0 = 0.20, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.22 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .up = 1.00, .speed = .{ 1.0, 2.6 }, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.96, .a = 0.48, .ramp = .smoke } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.56, .dur = 0.18, .tex = "phoenix_hit", .col = .c, .col2 = .a, .k = 1.12, .a = 0.74, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .count = 5, .speed = .{ 2.4, 5.0 }, .jitter = 0.36, .s0 = 0.14, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.10, .a = 0.78 } } },
+        .{ .shape = .circle,
+            .cast = .{ .{ .pt = .grip, .r = 0.44, .dur = 0.10, .tex = "blizzard_ring", .col = .b, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true } },
+            .field = .{ .tex = "blizzard_skin", .mask = "snow_mask", .shell_kind = .dome, .ground_tex = "blizzard_skin", .ground_a = 0.40, .ground_col = .a, .ground_pal = .frost, .h = 0.40, .wall_a = 0.18, .spin = 1.45, .scroll = .{ 1.15, 0.38 }, .col2 = .c, .k = 0.92, .perimeter_ring = true, .ring_col = .b, .ring_pal = .azure, .ring_w = 0.11, .ring_a = 0.90, .emit_tex = "frost_mist", .emit_add = 0.0, .emit_col = .a, .emit_size = 0.34 },
+            .area = .{ .{ .when_variant = 0, .what = .emit, .pk = .sliver, .radial = true, .ring_r_mul = 0.65, .speed = .{ 1.0, 2.4 }, .up_vel = 1.0, .grav = 1.8, .s0 = 0.14, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.10, .a = 0.72 },
+                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .ring_r_mul = 0.68, .inward = true, .swirl_tan = 1.4, .speed = .{ 1.0, 2.2 }, .up_vel = 0.5, .jitter = 0.35, .s0 = 0.38, .s1 = 0.70, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.92, .a = 0.46, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .pk = .sliver, .radial = true, .count = 12, .ring_r_mul = 0.72, .speed = .{ 1.4, 3.2 }, .up_vel = 1.2, .grav = 2.0, .jitter = 0.35, .s0 = 0.15, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.14, .a = 0.78 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = true, .count = 12, .ring_r_mul = 0.76, .inward = true, .swirl_tan = 1.6, .speed = .{ 1.4, 2.8 }, .up_vel = 0.6, .jitter = 0.35, .s0 = 0.42, .s1 = 0.78, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.94, .a = 0.52, .ramp = .smoke },
                 .{ .when_variant = 2, .what = .stamp, .r = 0.0, .r_mul = 1.02, .dur = 0.42, .tex = "blizzard_ring", .col = .b, .col2 = .c, .k = 1.38, .a = 0.92, .toon = true, .spin = 0.7, .ramp = .strike },
                 .{ .when_variant = 2, .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.04, .dur = 0.32, .col = .b, .k = 1.30, .a = 0.86 },
-                .{ .when_variant = 2, .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .r = 0.0, .r_mul = 1.0, .h = 0.48, .dur = 0.38, .tex = "blizzard_ring", .col = .c, .col2 = .b, .k = 1.32, .a = 0.90, .toon = true, .spin = 1.8, .ramp = .strike },
-                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .ring_r = 0.0, .ring_r_mul = 0.88, .speed = .{ 2.0, 4.4 }, .up_vel = 1.4, .grav = 2.2, .s0 = 0.18, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.18, .a = 0.84 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 14, .ring_r = 0.0, .ring_r_mul = 0.88, .speed = .{ 1.2, 2.8 }, .up_vel = 0.6, .s0 = 0.42, .s1 = 0.78, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.94, .a = 0.50, .ramp = .smoke },
-                // Variant 3: storm deactivation wind dissipation sweep
-                .{ .when_variant = 3, .what = .stamp, .r = 0.0, .r_mul = 1.02, .dur = 0.46, .tex = "blizzard_skin", .col = .a, .col2 = .c, .k = 0.92, .a = 0.46, .add = 0.0, .toon = false, .spin = 3.2, .ramp = .mark },
-                .{ .when_variant = 3, .what = .emit, .pk = .smoke, .radial = true, .count = 14, .ring_r = 0.0, .ring_r_mul = 0.86, .inward = true, .swirl_tan = 2.2, .speed = .{ 1.6, 3.4 }, .up_vel = 0.7, .s0 = 0.40, .s1 = 0.76, .add = 0, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.92, .a = 0.48, .ramp = .smoke },
-            },
-        },
-    },
-    .hit = .{ .tex = "phoenix_hit", .slash_tex = "cryo_plume", .scale = 1.12, .toon = true, .col = .a },
+                .{ .when_variant = 2, .what = .shell, .at = 0.01, .shell_kind = .ring_band, .r = 0.0, .r_mul = 1.0, .h = 0.48, .dur = 0.38, .tex = "blizzard_ring", .col = .c, .col2 = .b, .k = 1.32, .toon = true, .spin = 1.8, .ramp = .strike },
+                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .ring_r_mul = 0.88, .speed = .{ 2.0, 4.4 }, .up_vel = 1.4, .grav = 2.2, .s0 = 0.18, .s1 = 0.07, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.18, .a = 0.84 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 14, .ring_r_mul = 0.88, .speed = .{ 1.2, 2.8 }, .up_vel = 0.6, .s0 = 0.42, .s1 = 0.78, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.94, .a = 0.50, .ramp = .smoke },
+                .{ .when_variant = 3, .what = .stamp, .r = 0.0, .r_mul = 1.02, .dur = 0.46, .tex = "blizzard_skin", .col2 = .c, .k = 0.92, .a = 0.46, .add = 0.0, .spin = 3.2, .ramp = .mark },
+                .{ .when_variant = 3, .what = .emit, .pk = .smoke, .radial = true, .count = 14, .ring_r_mul = 0.86, .inward = true, .swirl_tan = 2.2, .speed = .{ 1.6, 3.4 }, .up_vel = 0.7, .s0 = 0.40, .s1 = 0.76, .add = 0, .tex = "frost_mist", .col2 = .c, .k = 0.92, .a = 0.48, .ramp = .smoke } } } },
+    .hit = .{ .tex = "phoenix_hit", .slash_tex = "cryo_plume", .scale = 1.12, .toon = true },
 }

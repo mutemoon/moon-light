@@ -36,12 +36,25 @@ pub const Part = struct {
 pub const style = @import("../style.zig");
 pub const M = style.Mat;
 pub fn c(x: M) u8 {
-    return @intFromEnum(x);
+    return @backingInt(x);
 }
-
-pub fn sat(x: f32) f32 {
-    return s.clamp(x, 0, 1);
+pub fn bone(comptime i: u8) []const Link {
+    return &.{.{ .b = @fromBackingInt(@intCast(i)) }};
 }
+pub fn one(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32) [1]Part {
+    return .{.{ .name = name, .f = f, .lo = lo, .hi = hi, .cell = cell, .chain = bone(0) }};
+}
+pub const OneSpec = struct { name: []const u8, f: *const fn (V) S, lo: [3]f32, hi: [3]f32, cell: f32 };
+pub fn singles(comptime list: []const OneSpec) [list.len][]const Part {
+    var out: [list.len][]const Part = undefined;
+    for (list, 0..) |it, i| out[i] = &[_]Part{.{ .name = it.name, .f = it.f, .lo = v(it.lo[0], it.lo[1], it.lo[2]), .hi = v(it.hi[0], it.hi[1], it.hi[2]), .cell = it.cell, .chain = bone(0) }};
+    return out;
+}
+pub fn ground(r: S, p: V) S {
+    return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
+}
+pub const sat = s.sat;
+pub const rxz = s.rxz;
 pub fn yb(p: V, lo: f32, hi: f32) f32 {
     return @max(lo - p.y, p.y - hi);
 }
@@ -52,15 +65,14 @@ pub fn radial(p: V, cx: f32, cz: f32) f32 {
 pub const Body = struct { sz: f32, hz: f32, bulk: f32 };
 
 pub fn hand(b: Body, p: V) f32 {
-    const z = b.sz;
-    const k: f32 = 1.12 * b.bulk / 1.12;
-    const q = v(p.x / k, (p.y - 0.89) / k, (p.z - z) / k);
+    const k: f32 = b.bulk;
+    const q = v(p.x / k, (p.y - 0.89) / k, (p.z - b.sz) / k);
     var d = box(q, v(0, 0.045, 0.012), v(0.058, 0.055, 0.030), 0.024);
     for (0..4) |i| {
         const x = -0.045 + @as(f32, @floatFromInt(i)) * 0.030;
-        d = smin(d, cap(q, v(x, 0.035, 0.042), v(x, -0.030, 0.040), 0.0165, 0.016), 0.008);
-        d = smin(d, cap(q, v(x, -0.030, 0.040), v(x, -0.042, -0.008), 0.016, 0.015), 0.008);
-        d = smin(d, cap(q, v(x, -0.042, -0.008), v(x, -0.010, -0.032), 0.015, 0.013), 0.008);
+        for ([_][6]f32{ .{ 0.035, 0.042, -0.030, 0.040, 0.0165, 0.016 }, .{ -0.030, 0.040, -0.042, -0.008, 0.016, 0.015 }, .{ -0.042, -0.008, -0.010, -0.032, 0.015, 0.013 } }) |sg| {
+            d = smin(d, cap(q, v(x, sg[0], sg[1]), v(x, sg[2], sg[3]), sg[4], sg[5]), 0.008);
+        }
     }
     d = smin(d, cap(q, v(0.055, 0.05, -0.005), v(0.075, 0.00, -0.030), 0.021, 0.016), 0.015);
     d = smin(d, cap(q, v(0.075, 0.00, -0.030), v(0.045, -0.025, -0.045), 0.016, 0.014), 0.01);

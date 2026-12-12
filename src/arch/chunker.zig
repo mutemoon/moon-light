@@ -17,10 +17,9 @@ pub fn simToXZ(p: Vec2) Vec2 {
 }
 
 pub fn chunkIndex(sim_p: Vec2) usize {
-    const fx = (sim_p.x + assets.chunk_margin) / assets.chunk_m;
-    const fy = (sim_p.y + assets.chunk_margin) / assets.chunk_m;
-    const cx: usize = @intFromFloat(std.math.clamp(@floor(fx), 0.0, @as(f32, assets.chunks - 1)));
-    const cy: usize = @intFromFloat(std.math.clamp(@floor(fy), 0.0, @as(f32, assets.chunks - 1)));
+    const max_c: f32 = @floatFromInt(assets.chunks - 1);
+    const cx: usize = @intFromFloat(std.math.clamp(@floor((sim_p.x + assets.chunk_margin) / assets.chunk_m), 0.0, max_c));
+    const cy: usize = @intFromFloat(std.math.clamp(@floor((sim_p.y + assets.chunk_margin) / assets.chunk_m), 0.0, max_c));
     return cy * assets.chunks + cx;
 }
 
@@ -49,20 +48,16 @@ pub const ChunkGrid = struct {
         var i: usize = 0;
         while (i + 2 < src.idx.items.len) : (i += 3) {
             const tri = [3]u32{ src.idx.items[i], src.idx.items[i + 1], src.idx.items[i + 2] };
-            const v0 = src.verts.items[tri[0]];
-            const v1 = src.verts.items[tri[1]];
-            const v2 = src.verts.items[tri[2]];
-            const cx = (v0.p[0] + v1.p[0] + v2.p[0]) / 3.0;
-            const cz = (v0.p[2] + v1.p[2] + v2.p[2]) / 3.0;
-            const ci = chunkIndex(.{ .x = cx, .y = -cz });
+            const v0 = src.verts.items[tri[0]].p;
+            const v1 = src.verts.items[tri[1]].p;
+            const v2 = src.verts.items[tri[2]].p;
+            const ci = chunkIndex(.{ .x = (v0[0] + v1[0] + v2[0]) / 3.0, .y = -(v0[2] + v1[2] + v2[2]) / 3.0 });
             const dst = &g.chunks[ci];
             for (tri) |sv| {
-                const key: u64 = (@as(u64, @intCast(ci)) << 32) | @as(u64, sv);
-                const gop = try remap.getOrPut(key);
+                const gop = try remap.getOrPut((@as(u64, @intCast(ci)) << 32) | @as(u64, sv));
                 if (!gop.found_existing) {
-                    const dv: u32 = @intCast(dst.verts.items.len);
+                    gop.value_ptr.* = @intCast(dst.verts.items.len);
                     try dst.verts.append(g.gpa, src.verts.items[sv]);
-                    gop.value_ptr.* = dv;
                 }
                 try dst.idx.append(g.gpa, gop.value_ptr.*);
             }

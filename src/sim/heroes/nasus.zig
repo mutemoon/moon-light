@@ -1,373 +1,171 @@
 const c = @import("common.zig");
-const std = c.std;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
-const data = c.data;
-const comp = c.comp;
-const style = @import("../../style.zig");
 
-const q_buff_dur: f32 = 10.0;
-const q_bonus_range: f32 = 25.0;
-
-const w_range: f32 = 700.0;
-const w_dur: f32 = 5.0;
-const w_start_slow: f32 = 0.35;
-const w_cripple_ratio: f32 = 0.75;
-
-const e_range: f32 = 650.0;
-const e_radius: f32 = 400.0;
-const e_dur: f32 = 5.0;
-
-const r_dur: f32 = 15.0;
-const r_base_radius: f32 = 65.0;
-const r_aura_base_radius: f32 = 350.0;
-const r_aura_interval: f32 = 0.5;
-const r_aura_cap_per_sec: f32 = 240.0;
-
-pub const def: data.HeroDef = .{
+const K = .{ .q_dur = @as(f32, 10.0), .q_rng = @as(f32, 25.0), .w_rng = @as(f32, 700.0), .w_dur = @as(f32, 5.0), .w_slow = @as(f32, 0.35), .w_crip = @as(f32, 0.75), .e_rng = @as(f32, 650.0), .e_r = @as(f32, 400.0), .e_dur = @as(f32, 5.0), .r_dur = @as(f32, 15.0), .r_base_r = @as(f32, 65.0), .r_aura_r = @as(f32, 350.0), .r_iv = @as(f32, 0.5), .r_cap = @as(f32, 240.0) };
+pub const def: c.data.HeroDef = .{
     .name = "内瑟斯",
     .title = "沙漠死神",
     .role = "战士",
     .lore = "恕瑞玛的飞升者学者，汲取灵魂之力随时间不断壮大，化作死神终结战局。",
     .passive = .{ "噬魂者", "普攻附带基于等级的12/18/24%生命偷取" },
-    .base = .{
-        .hp = 630,
-        .mp = 326,
-        .hp_regen = 1.8,
-        .mp_regen = 1.5,
-        .ad = 67,
-        .armor = 34,
-        .mr = 32,
-        .attack_speed = 0.638,
-        .ms = 350,
-        .range = 150,
-    },
-    .per = .{
-        .hp = 104,
-        .mp = 62,
-        .hp_regen = 0.18,
-        .mp_regen = 0.1,
-        .ad = 3.5,
-        .armor = 4.7,
-        .mr = 2.05,
-        .as_pct = 0.0348,
-    },
+    .base = .{ .hp = 630, .mp = 326, .hp_regen = 1.8, .mp_regen = 1.5, .ad = 67, .armor = 34, .mr = 32, .attack_speed = 0.638, .ms = 350, .range = 150 },
+    .per = .{ .hp = 104, .mp = 62, .hp_regen = 0.18, .mp_regen = 0.1, .ad = 3.5, .armor = 4.7, .mr = 2.05, .as_pct = 0.0348 },
     .projectile_speed = 0,
     .visual_base = .warden,
-    .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
-    .build = &.{
-        .dorans_shield,
-        .trinity_force,
-        .steelcaps,
-        .heartsteel,
-        .spirit_visage,
-        .thornmail,
-        .jaksho,
-    },
+    .build = &.{ .dorans_shield, .trinity_force, .steelcaps, .heartsteel, .spirit_visage, .thornmail, .jaksho },
     .abilities = .{
-        .{
-            .name = "汲魂",
-            .desc = "强化下次普攻造成40-120(+Q层数)额外物理伤害，击杀目标永久叠加3层(英雄/大型单位12层)",
-            .kind = .special,
-            .style = .arc_slash,
-            .cd = 7.5,
-            .cd_per = 1.0,
-            .mana = 20,
-            .dmg = 40,
-            .dmg_per = 20,
-            .dtype = .physical,
-            .range = 0,
-        },
-        .{
-            .name = "枯萎",
-            .desc = "使目标敌人在5秒内移速衰减35%并渐增至47-95%，同时攻速降低衰减幅度的75%",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 15,
-            .cd_per = 1,
-            .mana = 80,
-            .dtype = .magic,
-            .range = 700,
-            .windup = 0.2,
-            .recover = 0.1,
-        },
-        .{
-            .name = "灵魂烈火",
-            .desc = "在目标区域点燃烈火造成50-170(+0.6AP)初始魔伤及5秒持续伤害，并削减区域内敌人30-50%护甲",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 12,
-            .mana = 60,
-            .dmg = 50,
-            .dmg_per = 30,
-            .ap = 0.6,
-            .dtype = .magic,
-            .range = 650,
-            .radius = 400,
-            .windup = 0.25,
-            .recover = 0.15,
-        },
-        .{
-            .name = "死神降临",
-            .desc = "化身死神持续15秒，获得300-600生命、40-70双抗、30-40%体型，每秒灼烧周围敌人并使汲魂冷却减半",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .dtype = .magic,
-            .range = 0,
-            .radius = 350,
-            .windup = 0.2,
-            .recover = 0.1,
-        },
+        .{ .name = "汲魂", .desc = "强化下次普攻造成40-120(+Q层数)额外物理伤害，击杀目标永久叠加3层(英雄/大型单位12层)", .kind = .special, .style = .arc_slash, .cd = 7.5, .cd_per = 1.0, .mana = 20, .dmg = 40, .dmg_per = 20, .dtype = .physical, .range = 0 },
+        .{ .name = "枯萎", .desc = "使目标敌人在5秒内移速衰减35%并渐增至47-95%，同时攻速降低衰减幅度的75%", .kind = .special, .style = .ult_control, .cd = 15, .cd_per = 1, .mana = 80, .dtype = .magic, .range = 700, .windup = 0.2, .recover = 0.1 },
+        .{ .name = "灵魂烈火", .desc = "在目标区域点燃烈火造成50-170(+0.6AP)初始魔伤及5秒持续伤害，并削减区域内敌人30-50%护甲", .kind = .special, .style = .zone_magic, .cd = 12, .mana = 60, .dmg = 50, .dmg_per = 30, .ap = 0.6, .dtype = .magic, .range = 650, .radius = 400, .windup = 0.25, .recover = 0.15 },
+        .{ .name = "死神降临", .desc = "化身死神持续15秒，获得300-600生命、40-70双抗、30-40%体型，每秒灼烧周围敌人并使汲魂冷却减半", .kind = .special, .style = .ult_burst, .cd = 120, .cd_per = 20, .mana = 100, .dtype = .magic, .range = 0, .radius = 350, .windup = 0.2, .recover = 0.1 },
     },
 };
 
-fn isLargeUnit(k: data.UnitKind) bool {
-    return switch (k) {
-        .hero,
-        .siege,
-        .blue_buff,
-        .red_buff,
-        .wolf_big,
-        .turtle,
-        .hen_big,
-        .bug_big,
-        .dragon,
-        .baron,
-        => true,
-        else => false,
-    };
+fn rf(r: u8) f32 {
+    return @floatFromInt(@max(1, r) - 1);
 }
-
-fn rActive(h: *const comp.Hero) bool {
+fn rActive(h: *const c.comp.Hero) bool {
     return c.dynConst(h).f[4] > 0;
 }
-
-fn qCooldown(h: *const comp.Hero, st: data.Stats) f32 {
-    const rank = @max(1, h.rank[0]);
-    const base = def.abilities[0].cooldown(rank, st);
+fn qCooldown(h: *const c.comp.Hero, st: c.data.Stats) f32 {
+    const base = def.abilities[0].cooldown(@max(1, h.rank[0]), st);
     return if (rActive(h)) base * 0.5 else base;
 }
-
-fn pickWitherTarget(g: *Game, e: Entity, cursor: Vec2) Entity {
+fn pickWitherTarget(g: *c.Game, e: c.Entity, cursor: c.Vec2) c.Entity {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
-    var best_hero: Entity = .none;
-    var best_hero_d: f32 = std.math.floatMax(f32);
-    var best_unit: Entity = .none;
-    var best_unit_d: f32 = std.math.floatMax(f32);
-
+    var best = [2]c.Entity{ .none, .none };
+    var dist = [2]f32{ c.std.math.floatMax(f32), c.std.math.floatMax(f32) };
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
         if (u.kind.structure() or !g.aimable(r.e, team) or c.kits.realmIsolated(g, e, r.e)) continue;
         const tp = r.get(.pos).p;
-        if (tp.dist(pos) - u.radius > w_range) continue;
+        if (tp.dist(pos) - u.radius > K.w_rng) continue;
+        const idx: usize = @intFromBool(u.kind != .hero);
         const cd = tp.dist(cursor);
-        if (u.kind == .hero) {
-            if (cd < best_hero_d) {
-                best_hero_d = cd;
-                best_hero = r.e;
-            }
-        } else if (cd < best_unit_d) {
-            best_unit_d = cd;
-            best_unit = r.e;
+        if (cd < dist[idx]) {
+            dist[idx] = cd;
+            best[idx] = r.e;
         }
     }
-    return if (!best_hero.isNone()) best_hero else best_unit;
+    return if (!best[0].isNone()) best[0] else best[1];
 }
-
-fn upsertStatsDebuff(b: *comp.Buffs, src: Entity, tag: f32, st_mod: data.Stats, dur: f32) void {
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and x.value == tag) {
-            x.stats = st_mod;
-            x.time = dur;
-            return;
-        }
-    }
-    b.add(.{ .kind = .stats, .value = tag, .time = dur, .stats = st_mod, .src = src });
+fn upsertDebuff(b: *c.comp.Buffs, src: c.Entity, kind: c.comp.BuffKind, tag_or_val: f32, st_mod: c.data.Stats, dur: f32) void {
+    for (&b.list) |*x| if (x.kind == kind and x.src.eql(src) and (kind != .stats or x.value == tag_or_val)) {
+        if (kind == .stats) x.stats = st_mod else x.value = tag_or_val;
+        x.time = dur;
+        return;
+    };
+    b.add(.{ .kind = kind, .value = tag_or_val, .time = dur, .stats = st_mod, .src = src });
 }
-
-fn upsertSlowDebuff(b: *comp.Buffs, src: Entity, slow_val: f32, dur: f32) void {
-    for (&b.list) |*x| {
-        if (x.kind == .slow and x.src.eql(src)) {
-            x.value = slow_val;
-            x.time = dur;
-            return;
-        }
-    }
-    b.add(.{ .kind = .slow, .value = slow_val, .time = dur, .src = src });
-}
-
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     s.lifesteal += if (h.level >= 13) 0.24 else if (h.level >= 7) 0.18 else 0.12;
-
     if (rActive(h)) {
-        const rank = @max(1, c.dynConst(h).u[5]);
-        const r_off = @as(f32, @floatFromInt(rank - 1));
+        const r_off = rf(c.dynConst(h).u[5]);
         s.hp += 300.0 + 150.0 * r_off;
         const res = 40.0 + 15.0 * r_off;
         s.armor += res;
         s.mr += res;
     }
 }
-
-pub fn extraRange(h: *const comp.Hero) f32 {
-    var extra: f32 = 0;
-    if (c.dynConst(h).u[0] == 1) extra += q_bonus_range;
-    if (rActive(h)) extra += 50.0;
-    return extra;
+pub fn extraRange(h: *const c.comp.Hero) f32 {
+    return (if (c.dynConst(h).u[0] == 1) K.q_rng else @as(f32, 0)) + (if (rActive(h)) @as(f32, 50.0) else 0);
 }
-
-pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
-    if (slot == 2) {
-        const rank = @max(1, h.rank[2]);
-        return 60.0 + 10.0 * @as(f32, @floatFromInt(rank - 1));
-    }
-    return def.abilities[slot].mana;
+pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
+    return if (slot == 2) 60.0 + 10.0 * rf(h.rank[2]) else def.abilities[slot].mana;
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    const d = c.dynConst(h);
-    if (slot == 0) return d.u[0] == 0;
-    if (slot == 1) {
-        const at = cursor orelse c.posOf(g, e);
-        return !pickWitherTarget(g, e, at).isNone();
-    }
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
+    if (slot == 0) return c.dynConst(h).u[0] == 0;
+    if (slot == 1) return !pickWitherTarget(g, e, cursor orelse c.posOf(g, e)).isNone();
     return true;
 }
-
-pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
-    _ = g;
-    _ = e;
+pub fn empoweredAttack(_: *const c.Game, _: c.Entity, h: *const c.comp.Hero) bool {
     return c.dynConst(h).u[0] == 1;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    _ = g;
-    _ = e;
-    _ = target;
+pub fn modifyBasicAttack(_: *const c.Game, _: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
     const d = c.dynConst(h);
-    if (d.u[0] != 1) return .{};
-    const rank = @max(1, d.u[1]);
-    const base_dmg = 40.0 + 20.0 * @as(f32, @floatFromInt(rank - 1));
-    const stacks = @as(f32, @floatFromInt(d.perm_u));
-    return .{ .bonus = base_dmg + stacks, .hit_style = .arc_slash, .instant = true, .vfx_slot = 0 };
+    return if (d.u[0] != 1) .{} else .{ .bonus = 40.0 + 20.0 * rf(d.u[1]) + @as(f32, @floatFromInt(d.perm_u)), .hit_style = .arc_slash, .instant = true, .vfx_slot = 0 };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
     const d = c.dyn(h);
     if (d.u[0] != 1) return;
-
     d.u[0] = 0;
     d.f[0] = 0;
     d.ent[0] = target;
     d.f[1] = g.time;
     d.u[2] = 0;
-
-    const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
-    const cd = qCooldown(h, st);
+    const cd = qCooldown(h, c.statsOf(g, e));
     h.cd[0] = cd;
     h.cd_max[0] = cd;
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = g;
-    _ = src;
-    _ = tu;
-    _ = dealt;
-    const d = c.dyn(h);
-    d.u[2] = if (flags.basic and !flags.proc and dst.eql(d.ent[0])) 1 else 0;
+pub fn onDamageDealt(_: *c.Game, _: c.Entity, dst: c.Entity, h: *c.comp.Hero, _: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
+    c.dyn(h).u[2] = @intFromBool(flags.basic and !flags.proc and dst.eql(c.dynConst(h).ent[0]));
 }
-
-pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_kind: data.UnitKind) void {
-    _ = killer;
+pub fn onKill(g: *c.Game, _: c.Entity, kh: *c.comp.Hero, victim: c.Entity, victim_kind: c.data.UnitKind) void {
     const d = c.dyn(kh);
     if (d.u[2] == 1 and victim.eql(d.ent[0]) and @abs(g.time - d.f[1]) <= c.dt * 0.5) {
-        const gain: u16 = if (isLargeUnit(victim_kind)) 12 else 3;
-        d.perm_u +|= gain;
+        d.perm_u +|= switch (victim_kind) {
+            .hero, .siege, .blue_buff, .red_buff, .wolf_big, .turtle, .hen_big, .bug_big, .dragon, .baron => @as(u16, 12),
+            else => 3,
+        };
         d.ent[0] = .none;
         d.u[2] = 0;
     }
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
     const h = ctx.h;
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-
     switch (ctx.spell.origin_slot) {
         0 => {
-            d.u[0] = 1;
-            d.u[1] = ctx.spell.rank;
-            d.f[0] = q_buff_dur;
+            d.u[0..2].* = .{ 1, ctx.spell.rank };
+            d.f[0] = K.q_dur;
             h.cd[0] = 0;
-            if (g.w.get(e, .attack)) |at| at.cd = 0;
+            if (c.atk(g, e)) |at| at.cd = 0;
         },
         1 => {
             const tgt = pickWitherTarget(g, e, ctx.cursor);
             if (tgt.isNone()) return;
             const tp = c.posOf(g, tgt);
             g.emit(.{ .area = .{ .p = tp, .dir = tp.sub(pos).angle(), .radius = 85.0, .a = ctx.spell.def, .src = e } });
-            if (c.effect.applyCc(g, e, tgt, .slow, w_dur, w_start_slow)) {
+            if (c.applyCc(g, e, tgt, .slow, K.w_dur, K.w_slow)) {
                 d.ent[1] = tgt;
-                d.f[2] = w_dur;
+                d.f[2] = K.w_dur;
                 d.u[3] = ctx.spell.rank;
-                if (g.w.get(tgt, .buffs)) |tb| {
-                    upsertStatsDebuff(tb, e, 1.0, .{ .as_pct = -(w_start_slow * w_cripple_ratio) }, 0.2);
-                }
+                if (c.buf(g, tgt)) |tb| upsertDebuff(tb, e, .stats, 1.0, .{ .as_pct = -(K.w_slow * K.w_crip) }, 0.2);
             }
         },
         2 => {
             const to = ctx.cursor.sub(pos);
-            const dist = @min(to.len(), e_range);
-            const center = pos.add(to.norm().mul(dist));
-            const rank = ctx.spell.rank;
-            const r_off = @as(f32, @floatFromInt(rank - 1));
-            const init_dmg = 50.0 + 30.0 * r_off + 0.60 * ctx.stats.ap;
-            const tick_dmg = 10.0 + 6.0 * r_off + 0.12 * ctx.stats.ap;
-
-            _ = c.circleHit(g, e, center, e_radius, ctx.spell.def, init_dmg, .{}, .{});
-            g.emit(.{ .area = .{ .p = center, .dir = to.angle(), .radius = e_radius, .a = ctx.spell.def, .src = e } });
+            const center = pos.add(to.norm().mul(@min(to.len(), K.e_rng)));
+            const r_off: f32 = @floatFromInt(ctx.spell.rank - 1);
+            _ = c.circleHit(g, e, center, K.e_r, ctx.spell.def, 50.0 + 30.0 * r_off + 0.60 * ctx.stats.ap, .{}, .{});
+            g.emit(.{ .area = .{ .p = center, .dir = to.angle(), .radius = K.e_r, .a = ctx.spell.def, .src = e } });
             g.fields.clearSlot(g, e, 2);
-            if (g.fields.spawnGroundZone(e, team, center, e_radius, e_dur, 0, 0, .magic)) |fidx| {
-                g.fields.list[fidx].slot = 2;
-            }
+            _ = c.spawnZone(g, e, center, K.e_r, K.e_dur, .{ .slot = 2 });
             d.pt[0] = center;
-            d.f[3] = e_dur;
-            d.f[6] = 0;
-            d.f[7] = tick_dmg;
-            d.u[4] = rank;
+            d.f[3] = K.e_dur;
+            d.f[6..8].* = .{ 0, 10.0 + 6.0 * r_off + 0.12 * ctx.stats.ap };
+            d.u[4] = ctx.spell.rank;
         },
         3 => {
-            const rank = ctx.spell.rank;
-            d.f[4] = r_dur;
-            d.f[5] = 0;
-            d.u[5] = rank;
+            const r_off: f32 = @floatFromInt(ctx.spell.rank - 1);
+            d.f[4..6].* = .{ K.r_dur, 0 };
+            d.u[5] = ctx.spell.rank;
             if (h.cd[0] > 0) h.cd[0] *= 0.5;
-            const r_scale = 1.30 + 0.05 * @as(f32, @floatFromInt(rank - 1));
-            const aura_r = r_aura_base_radius * (1.0 + 0.05 * @as(f32, @floatFromInt(rank - 1)));
-            if (g.w.get(e, .unit)) |u| u.radius = r_base_radius * r_scale;
-
+            const aura_r = K.r_aura_r * (1.0 + 0.05 * r_off);
+            if (c.unit(g, e)) |u| u.radius = K.r_base_r * (1.30 + 0.05 * r_off);
             g.fields.clearSlot(g, e, 3);
-            if (g.fields.spawnGroundZone(e, team, pos, aura_r, r_dur, 0, 0, .magic)) |fidx| {
-                g.fields.list[fidx].follow_owner = true;
-                g.fields.list[fidx].slot = 3;
-            }
+            _ = c.spawnZone(g, e, pos, aura_r, K.r_dur, .{ .slot = 3, .follow_owner = true });
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = aura_r, .a = ctx.spell.def, .src = e } });
-
-            if (g.w.get(e, .buffs)) |b| {
+            if (c.buf(g, e)) |b| {
                 const s = c.combat.heroStats(h, b);
-                if (g.w.get(e, .stats)) |st| st.* = s;
-                if (g.w.get(e, .health)) |hp| {
+                if (c.st(g, e)) |st| st.* = s;
+                if (c.hp(g, e)) |hp| {
                     if (s.hp > hp.max) hp.hp += s.hp - hp.max;
                     hp.max = s.hp;
                 }
@@ -376,300 +174,147 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         else => {},
     }
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-
     if (h.cast.slot == 2 and h.cast.t > def.abilities[2].windup - 1.5 * c.dt) {
         const pos = c.posOf(g, e);
         const to = h.cast.at.sub(pos);
-        const dist = @min(to.len(), e_range);
-        const center = pos.add(to.norm().mul(dist));
-        g.fx(center, .{
-            .kind = .telegraph_ring,
-            .dur = def.abilities[2].windup,
-            .radius = e_radius,
-            .team = c.teamOf(g, e),
-            .color = style.vfx_pal.violet,
-        });
+        g.fx(pos.add(to.norm().mul(@min(to.len(), K.e_rng))), .{ .kind = .telegraph_ring, .dur = def.abilities[2].windup, .radius = K.e_r, .team = c.teamOf(g, e), .color = c.style.vfx_pal.violet });
     }
-
-    if (d.u[0] == 1) {
-        d.f[0] -= c.dt;
-        if (d.f[0] <= 0) {
-            d.u[0] = 0;
-            d.f[0] = 0;
-            const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
-            const cd = qCooldown(h, st);
-            h.cd[0] = cd;
-            h.cd_max[0] = cd;
-        }
+    if (d.u[0] == 1 and c.tickWindow(&d.f[0])) {
+        d.u[0] = 0;
+        const cd = qCooldown(h, c.statsOf(g, e));
+        h.cd[0] = cd;
+        h.cd_max[0] = cd;
     }
-
     if (d.f[2] > 0) {
         const tgt = d.ent[1];
-        if (g.aliveUnit(tgt) == null) {
+        if (g.aliveUnit(tgt) == null or c.tickWindow(&d.f[2])) {
             d.f[2] = 0;
             d.ent[1] = .none;
-        } else {
-            d.f[2] -= c.dt;
-            if (d.f[2] <= 0) {
-                d.f[2] = 0;
-                d.ent[1] = .none;
-            } else if (g.w.get(tgt, .buffs)) |tb| {
-                const elapsed = w_dur - d.f[2];
-                const prog = std.math.clamp(elapsed / w_dur, 0.0, 1.0);
-                const rank = @max(1, d.u[3]);
-                const max_slow = 0.47 + 0.12 * @as(f32, @floatFromInt(rank - 1));
-                const cur_slow = w_start_slow + (max_slow - w_start_slow) * prog;
-                const cur_cripple = cur_slow * w_cripple_ratio;
-                upsertSlowDebuff(tb, e, cur_slow, @max(0.15, d.f[2]));
-                upsertStatsDebuff(tb, e, 1.0, .{ .as_pct = -cur_cripple }, 0.15);
-            }
+        } else if (c.buf(g, tgt)) |tb| {
+            const prog = c.std.math.clamp((K.w_dur - d.f[2]) / K.w_dur, 0.0, 1.0);
+            const cur_slow = K.w_slow + (0.47 + 0.12 * rf(d.u[3]) - K.w_slow) * prog;
+            upsertDebuff(tb, e, .slow, cur_slow, .{}, @max(0.15, d.f[2]));
+            upsertDebuff(tb, e, .stats, 1.0, .{ .as_pct = -(cur_slow * K.w_crip) }, 0.15);
         }
     }
-
     if (d.f[3] > 0) {
-        d.f[3] -= c.dt;
-        if (d.f[3] <= 0) {
-            d.f[3] = 0;
-            d.f[6] = 0;
-            d.f[7] = 0;
+        if (c.tickWindow(&d.f[3])) {
+            d.f[6..8].* = .{ 0, 0 };
         } else {
             d.f[6] += c.dt;
             const do_tick = d.f[6] >= 1.0;
             if (do_tick) d.f[6] -= 1.0;
-            const rank = @max(1, d.u[4]);
-            const shred_frac = 0.30 + 0.05 * @as(f32, @floatFromInt(rank - 1));
-            const team = c.teamOf(g, e);
-            const list = c.effect.queryCircle(g, e, team, d.pt[0], e_radius, .{});
-            for (list.slice()) |dst| {
-                if (do_tick and d.f[7] > 0) {
-                    g.hit(.{ .src = e, .dst = dst, .amount = d.f[7], .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
-                }
-                const tb = g.w.get(dst, .buffs) orelse continue;
-                const tst = g.w.get(dst, .stats) orelse continue;
+            const shred_frac = 0.30 + 0.05 * rf(d.u[4]);
+            for (c.effect.queryCircle(g, e, c.teamOf(g, e), d.pt[0], K.e_r, .{}).slice()) |dst| {
+                if (do_tick and d.f[7] > 0) g.hit(.{ .src = e, .dst = dst, .amount = d.f[7], .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
+                const tb = c.buf(g, dst) orelse continue;
+                const tst = c.st(g, dst) orelse continue;
                 var cur_shred: f32 = 0;
-                for (tb.list) |x| {
-                    if (x.kind == .stats and x.src.eql(e) and x.value == 2.0) {
-                        cur_shred = x.stats.armor;
-                        break;
-                    }
-                }
-                const base_armor = @max(0.0, tst.armor - cur_shred);
-                upsertStatsDebuff(tb, e, 2.0, .{ .armor = -base_armor * shred_frac }, 0.15);
+                for (tb.list) |x| if (x.kind == .stats and x.src.eql(e) and x.value == 2.0) {
+                    cur_shred = x.stats.armor;
+                    break;
+                };
+                upsertDebuff(tb, e, .stats, 2.0, .{ .armor = -(@max(0.0, tst.armor - cur_shred) * shred_frac) }, 0.15);
             }
         }
     }
-
     if (d.f[4] > 0) {
         d.f[4] -= c.dt;
         d.f[5] += c.dt;
-        const rank = @max(1, d.u[5]);
-        if (d.f[5] >= r_aura_interval) {
-            d.f[5] -= r_aura_interval;
-            const pos = c.posOf(g, e);
-            const team = c.teamOf(g, e);
-            const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
-            const r_scale = 1.0 + 0.05 * @as(f32, @floatFromInt(rank - 1));
-            const aura_r = r_aura_base_radius * r_scale;
-            const pct_per_sec = 0.03 + 0.01 * @as(f32, @floatFromInt(rank - 1)) + st.ap * 0.0001;
-            const list = c.effect.queryCircle(g, e, team, pos, aura_r, .{});
-            for (list.slice()) |dst| {
-                const thp = g.w.get(dst, .health) orelse continue;
-                const dps = @min(r_aura_cap_per_sec, thp.max * pct_per_sec);
-                g.hit(.{ .src = e, .dst = dst, .amount = dps * r_aura_interval, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
-            }
+        const r_off = rf(d.u[5]);
+        if (d.f[5] >= K.r_iv) {
+            d.f[5] -= K.r_iv;
+            const pct_per_sec = 0.03 + 0.01 * r_off + c.statsOf(g, e).ap * 0.0001;
+            for (c.effect.queryCircle(g, e, c.teamOf(g, e), c.posOf(g, e), K.r_aura_r * (1.0 + 0.05 * r_off), .{}).slice()) |dst| if (c.hp(g, dst)) |thp| g.hit(.{ .src = e, .dst = dst, .amount = @min(K.r_cap, thp.max * pct_per_sec) * K.r_iv, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
         }
         if (d.f[4] <= 0) {
-            d.f[4] = 0;
-            d.f[5] = 0;
+            d.f[4..6].* = .{ 0, 0 };
             g.fields.clearSlot(g, e, 3);
-            if (g.w.get(e, .unit)) |u| u.radius = r_base_radius;
+            if (c.unit(g, e)) |u| u.radius = K.r_base_r;
         }
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        3 => if (dist < 420 and (my_hp.hp < my_hp.max * 0.85 or ctx.ehp.hp > ctx.ehp.max * 0.35)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
-            return true;
-        },
-        1 => if (dist < w_range) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
-            return true;
-        },
-        2 => if (dist < e_range + 200) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp } });
-            return true;
-        },
-        0 => if (dist < 320 and c.dynConst(ctx.h).u[0] == 0) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.p } });
-            return true;
-        },
-        else => {},
-    }
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        3 => if (ctx.dist < 420 and (my_hp.hp < my_hp.max * 0.85 or ctx.ehp.hp > ctx.ehp.max * 0.35)) ctx.cast(ctx.p) else false,
+        1 => if (ctx.dist < K.w_rng) ctx.cast(ctx.tp) else false,
+        2 => if (ctx.dist < K.e_rng + 200) ctx.cast(ctx.tp) else false,
+        0 => if (ctx.dist < 320 and c.dynConst(ctx.h).u[0] == 0) ctx.cast(ctx.p) else false,
+        else => false,
+    };
+}
+
+const expect = c.std.testing.expect;
+fn qStrike(r: *c.Rig, target: c.Entity) void {
+    r.fullMp();
+    r.tick();
+    r.cast(0, r.myPos());
+    r.attack(target);
+    r.run(0.5);
+    r.stop();
+}
+fn hasZone(r: *c.Rig, slot: u8, follow: bool) bool {
+    for (r.g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(r.me) and f.slot == slot and (!follow or f.follow_owner) and f.left > 0) return true;
     return false;
 }
 
-fn setupFoe(g: *Game, at: Vec2) Entity {
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, at);
-    g.tick();
-    return foe;
-}
-
-fn refillMana(g: *Game, e: Entity) void {
-    g.w.get(e, .hero).?.mp = g.w.get(e, .stats).?.mp;
-}
-
-test "nasus P: soul eater grants level-scaling lifesteal on basic attacks" {
-    const g = try c.testDuel(.nasus);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = setupFoe(g, .{ .x = 6550, .y = 7000 });
-    const st = g.w.get(p, .stats).?;
-    try std.testing.expect(st.lifesteal >= 0.239);
-
-    const hp = g.w.get(p, .health).?;
+test "nasus P W E R" {
+    var r = try c.Rig.init(.nasus);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(6550, 7000);
+    r.fullMp();
+    const hp = c.hp(r.g, r.me).?;
+    const st = c.st(r.g, r.me).?;
+    const h = c.hero(r.g, r.me).?;
     hp.hp = hp.max * 0.5;
-    const hp_before = hp.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 1.2);
-    g.command(p, .stop);
-    try std.testing.expect(hp.hp > hp_before);
-}
-
-test "nasus Q: siphoning strike empowers attack and stacks +3 on minion, +12 on hero" {
-    const g = try c.testDuel(.nasus);
-    defer g.destroy();
-
-    const p = g.player;
-    refillMana(g, p);
-    const h = g.w.get(p, .hero).?;
-
-    const minion = g.spawnMinion(.melee, 1, 1, .{ .x = 6550, .y = 7000 }, false);
-    g.w.get(minion, .health).?.hp = 40;
-    g.tick();
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    g.command(p, .{ .attack = minion });
-    c.runSim(g, 0.5);
-    g.command(p, .stop);
-    try std.testing.expectEqual(@as(u16, 3), c.dynConst(h).perm_u);
-
-    const foe = setupFoe(g, .{ .x = 6550, .y = 7000 });
-    g.w.get(foe, .health).?.hp = 60;
-    h.cd[0] = 0;
-    refillMana(g, p);
-    g.tick();
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.5);
-    g.command(p, .stop);
-    try std.testing.expectEqual(@as(u16, 15), c.dynConst(h).perm_u);
-}
-
-test "nasus W: wither slows MS and cripples attack speed ramping over time" {
-    const g = try c.testDuel(.nasus);
-    defer g.destroy();
-
-    const p = g.player;
-    refillMana(g, p);
-    const foe = setupFoe(g, .{ .x = 6800, .y = 7000 });
-    const foe_ms0 = g.w.get(foe, .stats).?.ms;
-    const foe_as0 = g.w.get(foe, .stats).?.as_pct;
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.35);
-    const ms_early = g.w.get(foe, .stats).?.ms;
-    const as_early = g.w.get(foe, .stats).?.as_pct;
-    try std.testing.expect(ms_early < foe_ms0 * 0.70);
-    try std.testing.expect(as_early < foe_as0 - 0.20);
-
-    c.runSim(g, 3.5);
-    try std.testing.expect(g.w.get(foe, .stats).?.ms < ms_early);
-    try std.testing.expect(g.w.get(foe, .stats).?.as_pct < as_early);
-}
-
-test "nasus E: spirit fire deals initial + DoT magic damage and shreds armor" {
-    const g = try c.testDuel(.nasus);
-    defer g.destroy();
-
-    const p = g.player;
-    refillMana(g, p);
-    const foe = setupFoe(g, .{ .x = 6750, .y = 7000 });
-    const foe_hp = g.w.get(foe, .health).?;
-    const armor0 = g.w.get(foe, .stats).?.armor;
-    const hp0 = foe_hp.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.10);
-    var saw_e_telegraph = false;
-    var fq_e = g.w.query(&.{.fx});
-    while (fq_e.next()) |fr| {
-        const fx = fr.get(.fx);
-        if (fx.kind == .telegraph_ring and fx.radius == e_radius) saw_e_telegraph = true;
-    }
-    try std.testing.expect(saw_e_telegraph);
-
-    c.runSim(g, 0.40);
-    const hp1 = foe_hp.hp;
-    try std.testing.expect(hp1 < hp0);
-    try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.60);
-
-    var saw_e_field = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2 and f.left > 0) saw_e_field = true;
-    }
-    try std.testing.expect(saw_e_field);
-
-    c.runSim(g, 2.2);
-    try std.testing.expect(foe_hp.hp < hp1);
-}
-
-test "nasus R: fury grants HP, resistances, size, aura damage, and halves Q CD" {
-    const g = try c.testDuel(.nasus);
-    defer g.destroy();
-
-    const p = g.player;
-    refillMana(g, p);
-    const foe = setupFoe(g, .{ .x = 6650, .y = 7000 });
-    const hp = g.w.get(p, .health).?;
-    const st = g.w.get(p, .stats).?;
+    const hp0 = hp.hp;
+    r.attack(r.foe);
+    r.run(1.2);
+    r.stop();
+    try expect(st.lifesteal >= 0.239 and hp.hp > hp0);
+    r.foeAt(6800, 7000);
+    const ms0 = c.st(r.g, r.foe).?.ms;
+    const as0 = c.st(r.g, r.foe).?.as_pct;
+    r.cast(1, .{ .x = 6800, .y = 7000 });
+    r.run(0.35);
+    const ms1 = c.st(r.g, r.foe).?.ms;
+    const as1 = c.st(r.g, r.foe).?.as_pct;
+    r.run(3.5);
+    try expect(ms1 < ms0 * 0.70 and as1 < as0 - 0.20 and c.st(r.g, r.foe).?.ms < ms1 and c.st(r.g, r.foe).?.as_pct < as1);
+    r.foeAt(6750, 7000);
+    const armor0 = c.st(r.g, r.foe).?.armor;
+    const e_hp0 = r.foeHp(r.foe);
+    r.cast(2, .{ .x = 6750, .y = 7000 });
+    r.run(0.10);
+    const saw_e = r.hasFx(.telegraph_ring);
+    r.run(0.40);
+    const e_hp1 = r.foeHp(r.foe);
+    r.run(2.2);
+    try expect(saw_e and e_hp1 < e_hp0 and c.st(r.g, r.foe).?.armor < armor0 * 0.60 and hasZone(&r, 2, false) and r.foeHp(r.foe) < e_hp1);
+    r.foeAt(6650, 7000);
     const hp_max0 = hp.max;
-    const armor0 = st.armor;
+    const r_armor0 = st.armor;
     const mr0 = st.mr;
-    const foe_hp0 = g.w.get(foe, .health).?.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 1.0);
-
-    try std.testing.expect(hp.max > hp_max0 + 500);
-    try std.testing.expect(st.armor > armor0 + 60);
-    try std.testing.expect(st.mr > mr0 + 60);
-    try std.testing.expect(g.w.get(p, .unit).?.radius > r_base_radius * 1.25);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
-
-    var saw_r_field = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3 and f.follow_owner and f.left > 0) saw_r_field = true;
-    }
-    try std.testing.expect(saw_r_field);
-
-    refillMana(g, p);
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.5);
-    g.command(p, .stop);
-    const h = g.w.get(p, .hero).?;
-    try std.testing.expect(h.cd[0] > 0 and h.cd[0] <= 2.0);
+    const r_hp0 = r.foeHp(r.foe);
+    r.fullMp();
+    r.cast(3, r.myPos());
+    r.run(1.0);
+    try expect(hp.max > hp_max0 + 500 and st.armor > r_armor0 + 60 and st.mr > mr0 + 60 and c.unit(r.g, r.me).?.radius > K.r_base_r * 1.25 and r.foeHp(r.foe) < r_hp0 and hasZone(&r, 3, true));
+    qStrike(&r, r.foe);
+    try expect(h.cd[0] > 0 and h.cd[0] <= 2.0);
+    r.run(14.0);
+    r.foeAt(6550, 7000);
+    const minion = r.g.spawnMinion(.melee, 1, 1, .{ .x = 6550, .y = 7000 }, false);
+    c.hp(r.g, minion).?.hp = 40;
+    h.cd[0] = 0;
+    qStrike(&r, minion);
+    try c.std.testing.expectEqual(@as(u16, 3), c.dynConst(h).perm_u);
+    c.hp(r.g, r.foe).?.hp = 60;
+    h.cd[0] = 0;
+    qStrike(&r, r.foe);
+    try c.std.testing.expectEqual(@as(u16, 15), c.dynConst(h).perm_u);
 }

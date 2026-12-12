@@ -10,40 +10,15 @@ const Vec3 = math.Vec3;
 const LandmarkAtlas = ansur.LandmarkAtlas;
 const AnatomyScene = sys.AnatomyScene;
 const MAX_ST = sys.MAX_STATIONS;
-
-inline fn clamp01(x: f32) f32 {
-    return std.math.clamp(x, 0.0, 1.0);
-}
-
-inline fn lerp(a: f32, b: f32, t: f32) f32 {
-    return a + (b - a) * t;
-}
-
-inline fn lerpV(a: Vec3, b: Vec3, t: f32) Vec3 {
-    return a.mul(1.0 - t).add(b.mul(t));
-}
-
-fn safeNorm(v: Vec3, fb: Vec3) Vec3 {
-    const l2 = v.dot(v);
-    return if (l2 > 1e-10) v.mul(1.0 / @sqrt(l2)) else fb;
-}
-
-inline fn evalQuad(p0: Vec3, pmid: Vec3, p1: Vec3, t: f32) Vec3 {
-    const om = 1.0 - t;
-    return p0.mul(om * om).add(pmid.mul(2.0 * om * t)).add(p1.mul(t * t));
-}
+const clamp01 = sys.clamp01;
+const lerp = sys.lerp;
+const lerpV = sys.lerpV;
+const safeNorm = sys.safeNorm;
 
 fn asymProfile(t: f32, peak_t: f32, exp0: f32, exp1: f32, end0: f32, end1: f32) f32 {
     const pt = std.math.clamp(peak_t, 0.12, 0.88);
-    if (t <= pt) {
-        const u = clamp01(t / pt);
-        const s = std.math.pow(f32, @sin(u * (std.math.pi * 0.5)), exp0);
-        return lerp(end0, 1.0, s);
-    } else {
-        const u = clamp01((1.0 - t) / (1.0 - pt));
-        const s = std.math.pow(f32, @sin(u * (std.math.pi * 0.5)), exp1);
-        return lerp(end1, 1.0, s);
-    }
+    if (t <= pt) return lerp(end0, 1.0, std.math.pow(f32, @sin(clamp01(t / pt) * (std.math.pi * 0.5)), exp0));
+    return lerp(end1, 1.0, std.math.pow(f32, @sin(clamp01((1.0 - t) / (1.0 - pt)) * (std.math.pi * 0.5)), exp1));
 }
 
 const SheetSpec = struct {
@@ -68,21 +43,15 @@ const SheetSpec = struct {
     surface_offset_mm: f32 = 2.0,
 };
 
-fn emitSurfaceFatSheet(
-    scene: *AnatomyScene,
-    surface: ?*const ba.TissueSurfaceSnapper,
-    trace: ?*trace_mod.SculptTrace,
-    cfg: SheetSpec,
-) !void {
+fn emitSurfaceFatSheet(scene: *AnatomyScene, surface: ?*const ba.TissueSurfaceSnapper, trace: ?*trace_mod.SculptTrace, cfg: SheetSpec) !void {
     const n = std.math.clamp(cfg.n_pts, 3, MAX_ST);
     var max_ru: f32 = 0;
     var max_rv: f32 = 0;
     for (0..n) |i| {
-        if (cfg.ru[i] > max_ru) max_ru = cfg.ru[i];
-        if (cfg.rv[i] > max_rv) max_rv = cfg.rv[i];
+        max_ru = @max(max_ru, cfg.ru[i]);
+        max_rv = @max(max_rv, cfg.rv[i]);
     }
     if (max_ru < 0.0022 or max_rv < 0.0010) return;
-
     var surf_pts: [MAX_ST]Vec3 = undefined;
     var surf_nrms: [MAX_ST]Vec3 = undefined;
     var base_final: [MAX_ST]Vec3 = undefined;
@@ -90,140 +59,101 @@ fn emitSurfaceFatSheet(
     var kinds: [MAX_ST]u8 = @splat(1);
     var shift_sum: f32 = 0.0;
     var gap_sum: f32 = 0.0;
-
+    const snap = if (cfg.snap_to_muscle) surface else null;
     for (0..n) |i| {
         const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n - 1));
         const end_w = @sin(t * std.math.pi);
-        const embed = lerp(cfg.embed_end, cfg.embed_mid, end_w);
         const hint = safeNorm(cfg.out_hints[i], Vec3.init(0, 0, 1));
-        const lift_mm = cfg.surface_offset_mm * cfg.offset_scale * (0.25 + 0.75 * end_w) +
-            cfg.rv[i] * 1000.0 * embed +
-            cfg.extra_lift_m[i] * 1000.0;
-
-        if (cfg.snap_to_muscle) {
-            if (surface) |snapper| {
-                const res = snapper.snapToOuterSurface(cfg.raw_pts[i], cfg.snap_mask, lift_mm, hint);
-                surf_pts[i] = res.surface_pos;
-                const nb = clamp01(cfg.normal_blend);
-                const blended_n = safeNorm(res.normal.mul(nb).add(hint.mul(1.0 - nb)), hint);
-                surf_nrms[i] = blended_n;
-                base_final[i] = res.surface_pos.add(blended_n.mul(lift_mm * 0.001));
-                final_pts[i] = base_final[i];
-                kinds[i] = res.kind;
-                shift_sum += res.shift_mm;
-                gap_sum += res.gap_mm;
-                continue;
-            }
+        const lift_mm = cfg.surface_offset_mm * cfg.offset_scale * (0.25 + 0.75 * end_w) + cfg.rv[i] * 1000.0 * lerp(cfg.embed_end, cfg.embed_mid, end_w) + cfg.extra_lift_m[i] * 1000.0;
+        if (snap) |snapper| {
+            const res = snapper.snapToOuterSurface(cfg.raw_pts[i], cfg.snap_mask, lift_mm, hint);
+            const nb = clamp01(cfg.normal_blend);
+            const bn = safeNorm(res.normal.mul(nb).add(hint.mul(1.0 - nb)), hint);
+            surf_pts[i] = res.surface_pos;
+            surf_nrms[i] = bn;
+            base_final[i] = res.surface_pos.add(bn.mul(lift_mm * 0.001));
+            kinds[i] = res.kind;
+            shift_sum += res.shift_mm;
+            gap_sum += res.gap_mm;
+        } else {
+            surf_pts[i] = cfg.raw_pts[i];
+            surf_nrms[i] = hint;
+            base_final[i] = cfg.raw_pts[i].add(hint.mul(lift_mm * 0.001));
+            kinds[i] = 1;
+            gap_sum += @abs(lift_mm);
         }
-        surf_pts[i] = cfg.raw_pts[i];
-        surf_nrms[i] = hint;
-        base_final[i] = cfg.raw_pts[i].add(hint.mul(lift_mm * 0.001));
         final_pts[i] = base_final[i];
-        kinds[i] = 1;
-        gap_sum += @abs(lift_mm);
     }
-
     if (cfg.bridge_valleys) {
-        var b_iter: u8 = 0;
-        while (b_iter < 2) : (b_iter += 1) {
+        for (0..2) |_| {
             var tmp_p = final_pts;
             for (1..n - 1) |i| {
-                const chord = final_pts[i - 1].add(final_pts[i + 1]).mul(0.5);
-                const diff = chord.sub(final_pts[i]).dot(surf_nrms[i]);
-                if (diff > 0.0) {
-                    const lift = @min(diff * 0.80, 0.0045);
-                    tmp_p[i] = final_pts[i].add(surf_nrms[i].mul(lift));
-                }
+                const diff = final_pts[i - 1].add(final_pts[i + 1]).mul(0.5).sub(final_pts[i]).dot(surf_nrms[i]);
+                if (diff > 0.0) tmp_p[i] = final_pts[i].add(surf_nrms[i].mul(@min(diff * 0.80, 0.0045)));
             }
-            const d0 = final_pts[1].sub(final_pts[0]).dot(surf_nrms[0]);
-            if (d0 > 0.0012) tmp_p[0] = final_pts[0].add(surf_nrms[0].mul(@min((d0 - 0.0012) * 0.65, 0.0035)));
-            const d1 = final_pts[n - 2].sub(final_pts[n - 1]).dot(surf_nrms[n - 1]);
-            if (d1 > 0.0012) tmp_p[n - 1] = final_pts[n - 1].add(surf_nrms[n - 1].mul(@min((d1 - 0.0012) * 0.65, 0.0035)));
+            for ([2][2]usize{ .{ 0, 1 }, .{ n - 1, n - 2 } }) |ep| {
+                const d = final_pts[ep[1]].sub(final_pts[ep[0]]).dot(surf_nrms[ep[0]]);
+                if (d > 0.0012) tmp_p[ep[0]] = final_pts[ep[0]].add(surf_nrms[ep[0]].mul(@min((d - 0.0012) * 0.65, 0.0035)));
+            }
             final_pts = tmp_p;
         }
         base_final = final_pts;
     }
-
-    var iter: u8 = 0;
-    while (iter < cfg.fair_iters) : (iter += 1) {
+    for (0..cfg.fair_iters) |_| {
         var tmp_p = final_pts;
         var tmp_n = surf_nrms;
         for (1..n - 1) |i| {
-            const avg_p = final_pts[i - 1].add(final_pts[i + 1]).mul(0.5);
-            var np = final_pts[i].mul(0.65).add(avg_p.mul(0.35));
+            var np = final_pts[i].mul(0.65).add(final_pts[i - 1].add(final_pts[i + 1]).mul(0.175));
             const sink = np.sub(base_final[i]).dot(surf_nrms[i]);
-            if (sink < 0.0) {
-                np = np.add(surf_nrms[i].mul(-sink));
-            }
+            if (sink < 0.0) np = np.add(surf_nrms[i].mul(-sink));
             tmp_p[i] = np;
             tmp_n[i] = safeNorm(surf_nrms[i - 1].mul(0.22).add(surf_nrms[i].mul(0.56)).add(surf_nrms[i + 1].mul(0.22)), surf_nrms[i]);
         }
         final_pts = tmp_p;
         surf_nrms = tmp_n;
     }
-
     var n_acc = Vec3{};
     for (0..n) |i| {
         const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n - 1));
-        const w = 0.6 + 1.2 * @sin(t * std.math.pi);
-        n_acc = n_acc.add(surf_nrms[i].mul(w));
+        n_acc = n_acc.add(surf_nrms[i].mul(0.6 + 1.2 * @sin(t * std.math.pi)));
     }
-    var up_hint = safeNorm(n_acc, safeNorm(cfg.out_hints[n / 2], Vec3.init(0, 0, 1)));
+    const mid_fb = safeNorm(cfg.out_hints[n / 2], Vec3.init(0, 0, 1));
+    var up_hint = safeNorm(n_acc, mid_fb);
     const tan0 = safeNorm(final_pts[1].sub(final_pts[0]), Vec3.init(0, -1, 0));
-    if (@abs(up_hint.dot(tan0)) > 0.80) {
-        const perp = up_hint.sub(tan0.mul(up_hint.dot(tan0)));
-        up_hint = safeNorm(perp, safeNorm(cfg.out_hints[n / 2], Vec3.init(0, 0, 1)));
-    }
-
-    var st: sys.AnatStrand = .{
-        .name = cfg.name,
-        .layer = .fat,
-        .n_pts = n,
-        .pts = undefined,
-        .ru = undefined,
-        .rv = undefined,
-        .up_hint = up_hint,
-        .radial_segs = cfg.radial_segs,
-        .skin_blend = cfg.skin_blend,
-        .supports_skin = true,
-        .visible = true,
-        .part_mask = cfg.part_mask,
-    };
+    if (@abs(up_hint.dot(tan0)) > 0.80) up_hint = safeNorm(up_hint.sub(tan0.mul(up_hint.dot(tan0))), mid_fb);
+    var st: sys.AnatStrand = .{ .name = cfg.name, .layer = .fat, .n_pts = n, .pts = undefined, .ru = undefined, .rv = undefined, .up_hint = up_hint, .radial_segs = cfg.radial_segs, .skin_blend = cfg.skin_blend, .supports_skin = true, .visible = true, .part_mask = cfg.part_mask };
     for (0..n) |i| {
         st.pts[i] = final_pts[i];
         st.ru[i] = @max(cfg.ru[i], 0.0020);
         st.rv[i] = @max(cfg.rv[i], 0.0012);
     }
     try scene.addStrand(st);
-
     if (trace) |tr| {
-        const mid_i = n / 2;
-        const last_i = n - 1;
-        try tr.fats.append(tr.gpa, .{
-            .name = cfg.name,
-            .raw_pts = .{ cfg.raw_pts[0], cfg.raw_pts[mid_i], cfg.raw_pts[last_i] },
-            .surface_pts = .{ surf_pts[0], surf_pts[mid_i], surf_pts[last_i] },
-            .surface_normals = .{ surf_nrms[0], surf_nrms[mid_i], surf_nrms[last_i] },
-            .final_pts = .{ final_pts[0], final_pts[mid_i], final_pts[last_i] },
-            .support_kind = .{ kinds[0], kinds[mid_i], kinds[last_i] },
-            .attach_shift_mm = shift_sum / @as(f32, @floatFromInt(n)),
-            .surface_gap_mm = gap_sum / @as(f32, @floatFromInt(n)),
-        });
+        const m = n / 2;
+        const l = n - 1;
+        try tr.fats.append(tr.gpa, .{ .name = cfg.name, .raw_pts = .{ cfg.raw_pts[0], cfg.raw_pts[m], cfg.raw_pts[l] }, .surface_pts = .{ surf_pts[0], surf_pts[m], surf_pts[l] }, .surface_normals = .{ surf_nrms[0], surf_nrms[m], surf_nrms[l] }, .final_pts = .{ final_pts[0], final_pts[m], final_pts[l] }, .support_kind = .{ kinds[0], kinds[m], kinds[l] }, .attach_shift_mm = shift_sum / @as(f32, @floatFromInt(n)), .surface_gap_mm = gap_sum / @as(f32, @floatFromInt(n)) });
     }
 }
 
 const QuadOpt = struct {
     peak_t: f32 = 0.50,
+    peak_d: ?f32 = null,
     exp_w0: f32 = 0.72,
     exp_w1: f32 = 0.72,
     exp_d0: f32 = 0.85,
     exp_d1: f32 = 0.85,
     end_w: f32 = 0.22,
+    end_w1: ?f32 = null,
     end_d: f32 = 0.16,
+    end_d1: ?f32 = null,
     embed_mid: f32 = 0.48,
     embed_end: f32 = 0.14,
     offset_scale: f32 = 0.45,
     extra_mid_m: f32 = 0.0,
+    extra_peak: ?f32 = null,
+    extra_exp0: f32 = 1.15,
+    extra_exp1: f32 = 0.90,
+    extra_end0: f32 = 0.0,
     n_pts: usize = 9,
     radial_segs: u8 = 10,
     fair_iters: u8 = 2,
@@ -232,65 +162,35 @@ const QuadOpt = struct {
     skin_blend: f32 = 0.018,
 };
 
-fn addQuadSheet(
+const QuadSheetDef = struct { name: []const u8, p0: Vec3, pmid: Vec3, p1: Vec3, ru: f32, rv: f32, h0: Vec3, h1: Vec3, snap: u16, part: u16, opt: QuadOpt = .{} };
+
+const FatEmitter = struct {
     scene: *AnatomyScene,
     surface: ?*const ba.TissueSurfaceSnapper,
     trace: ?*trace_mod.SculptTrace,
-    name: []const u8,
-    p0: Vec3,
-    pmid: Vec3,
-    p1: Vec3,
-    ru_max: f32,
-    rv_max: f32,
-    hint0: Vec3,
-    hint1: Vec3,
-    snap_mask: u16,
-    part_mask: u16,
-    opt: QuadOpt,
     snap_on: bool,
     off_mm: f32,
-) !void {
-    if (ru_max < 0.0022 or rv_max < 0.0010) return;
-    const n = std.math.clamp(opt.n_pts, 5, MAX_ST);
-    var cfg: SheetSpec = .{
-        .name = name,
-        .n_pts = n,
-        .snap_mask = snap_mask,
-        .part_mask = part_mask,
-        .embed_mid = opt.embed_mid,
-        .embed_end = opt.embed_end,
-        .offset_scale = opt.offset_scale,
-        .fair_iters = opt.fair_iters,
-        .bridge_valleys = opt.bridge_valleys,
-        .radial_segs = opt.radial_segs,
-        .skin_blend = opt.skin_blend,
-        .normal_blend = opt.normal_blend,
-        .snap_to_muscle = snap_on,
-        .surface_offset_mm = off_mm,
-    };
-    const h0 = safeNorm(hint0, Vec3.init(0, 0, 1));
-    const h1 = safeNorm(hint1, h0);
-    for (0..n) |i| {
-        const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n - 1));
-        cfg.raw_pts[i] = evalQuad(p0, pmid, p1, t);
-        const pw = asymProfile(t, opt.peak_t, opt.exp_w0, opt.exp_w1, opt.end_w, opt.end_w);
-        const pt = asymProfile(t, opt.peak_t, opt.exp_d0, opt.exp_d1, opt.end_d, opt.end_d);
-        cfg.ru[i] = ru_max * pw;
-        cfg.rv[i] = rv_max * pt;
-        cfg.out_hints[i] = safeNorm(lerpV(h0, h1, t), h0);
-        const extra_env = asymProfile(t, opt.peak_t, 1.15, 0.90, 0.0, 0.0);
-        cfg.extra_lift_m[i] = opt.extra_mid_m * extra_env;
-    }
-    try emitSurfaceFatSheet(scene, surface, trace, cfg);
-}
 
-pub fn build(
-    scene: *AnatomyScene,
-    atlas: *const LandmarkAtlas,
-    anc: *const ba.OsteoAnchors,
-    surface: ?*const ba.TissueSurfaceSnapper,
-    trace: ?*trace_mod.SculptTrace,
-) !void {
+    fn emit(self: FatEmitter, d: QuadSheetDef) !void {
+        if (d.ru < 0.0022 or d.rv < 0.0010) return;
+        const opt = d.opt;
+        const n = std.math.clamp(opt.n_pts, 5, MAX_ST);
+        var cfg: SheetSpec = .{ .name = d.name, .n_pts = n, .snap_mask = d.snap, .part_mask = d.part, .embed_mid = opt.embed_mid, .embed_end = opt.embed_end, .offset_scale = opt.offset_scale, .fair_iters = opt.fair_iters, .bridge_valleys = opt.bridge_valleys, .radial_segs = opt.radial_segs, .skin_blend = opt.skin_blend, .normal_blend = opt.normal_blend, .snap_to_muscle = self.snap_on, .surface_offset_mm = self.off_mm };
+        const h0 = safeNorm(d.h0, Vec3.init(0, 0, 1));
+        const h1 = safeNorm(d.h1, h0);
+        for (0..n) |i| {
+            const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n - 1));
+            cfg.raw_pts[i] = sys.evalQuad(d.p0, d.pmid, d.p1, t);
+            cfg.ru[i] = d.ru * asymProfile(t, opt.peak_t, opt.exp_w0, opt.exp_w1, opt.end_w, opt.end_w1 orelse opt.end_w);
+            cfg.rv[i] = d.rv * asymProfile(t, opt.peak_d orelse opt.peak_t, opt.exp_d0, opt.exp_d1, opt.end_d, opt.end_d1 orelse opt.end_d);
+            cfg.out_hints[i] = safeNorm(lerpV(h0, h1, t), h0);
+            cfg.extra_lift_m[i] = opt.extra_mid_m * asymProfile(t, opt.extra_peak orelse opt.peak_t, opt.extra_exp0, opt.extra_exp1, opt.extra_end0, 0.0);
+        }
+        try emitSurfaceFatSheet(self.scene, self.surface, self.trace, cfg);
+    }
+};
+
+pub fn build(scene: *AnatomyScene, atlas: *const LandmarkAtlas, anc: *const ba.OsteoAnchors, surface: ?*const ba.TissueSurfaceSnapper, trace: ?*trace_mod.SculptTrace) !void {
     const sp = atlas.sp;
     const fp = sp.fat_params;
     const k = sp.height / 1.629;
@@ -299,639 +199,110 @@ pub fn build(
     const soft = std.math.clamp(fp.pad_softness, 0.50, 1.65);
     const fem = clamp01(fp.gynoid_bias);
     const male_w = 1.0 - fem;
-    const snap_on = fp.snap_to_muscle;
-    const off_mm = std.math.clamp(fp.surface_offset_mm, 0.0, 12.0);
     const lax = clamp01(sp.skin_laxity);
-
+    const e: FatEmitter = .{ .scene = scene, .surface = surface, .trace = trace, .snap_on = fp.snap_to_muscle, .off_mm = std.math.clamp(fp.surface_offset_mm, 0.0, 12.0) };
     const torso_m: u16 = spec.partBit(.torso);
     const hn_m: u16 = spec.partBit(.head_neck);
-
     if (fp.buccal > 0.02) {
         const g_b = std.math.clamp(fp.buccal, 0.0, 2.0);
         const f_scale = (0.64 + 0.36 * fem) * (0.54 + 0.46 * fat_k) * g_b;
         const chin = anc.chin_menton;
-        const hyoid = anc.hyoid;
-
-        const mn0 = chin.add(Vec3.init(-0.015 * k, 0.008 * k, 0.005 * k));
-        const mn1 = chin.add(Vec3.init(0.015 * k, 0.008 * k, 0.005 * k));
-        const mnm = chin.add(Vec3.init(0.0, 0.006 * k, 0.012 * k));
-        try addQuadSheet(
-            scene,
-            surface,
-            trace,
-            "f_face_mental",
-            mn0,
-            mnm,
-            mn1,
-            0.0090 * k * soft * (0.78 + 0.22 * f_scale),
-            0.0028 * k * f_scale,
-            Vec3.init(-0.22, -0.16, 0.96),
-            Vec3.init(0.22, -0.16, 0.96),
-            hn_m,
-            hn_m,
-            .{ .embed_mid = 0.85, .embed_end = 0.38, .offset_scale = 0.35, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.42 },
-            snap_on,
-            off_mm,
-        );
-
         const sm0 = chin.add(Vec3.init(0, -0.002 * k, 0.003 * k));
-        const sm1 = hyoid.add(Vec3.init(0, 0.005 * k, 0.010 * k));
-        const smm = lerpV(sm0, sm1, 0.48).add(Vec3.init(0, -0.004 * k, 0.003 * k));
-        try addQuadSheet(
-            scene,
-            surface,
-            trace,
-            "f_face_submental",
-            sm0,
-            smm,
-            sm1,
-            0.0160 * k * soft * (0.78 + 0.22 * f_scale),
-            0.0028 * k * (f_scale + 0.42 * lax),
-            Vec3.init(0, -0.82, 0.57),
-            Vec3.init(0, -0.88, 0.47),
-            hn_m,
-            hn_m,
-            .{ .peak_t = 0.46, .embed_mid = 0.82, .embed_end = 0.36, .offset_scale = 0.35, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.40 },
-            snap_on,
-            off_mm,
-        );
+        const sm1 = anc.hyoid.add(Vec3.init(0, 0.005 * k, 0.010 * k));
+        try e.emit(.{ .name = "f_face_mental", .p0 = chin.add(Vec3.init(-0.015 * k, 0.008 * k, 0.005 * k)), .pmid = chin.add(Vec3.init(0, 0.006 * k, 0.012 * k)), .p1 = chin.add(Vec3.init(0.015 * k, 0.008 * k, 0.005 * k)), .ru = 0.0090 * k * soft * (0.78 + 0.22 * f_scale), .rv = 0.0028 * k * f_scale, .h0 = Vec3.init(-0.22, -0.16, 0.96), .h1 = Vec3.init(0.22, -0.16, 0.96), .snap = hn_m, .part = hn_m, .opt = .{ .embed_mid = 0.85, .embed_end = 0.38, .offset_scale = 0.35, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.42 } });
+        try e.emit(.{ .name = "f_face_submental", .p0 = sm0, .pmid = lerpV(sm0, sm1, 0.48).add(Vec3.init(0, -0.004 * k, 0.003 * k)), .p1 = sm1, .ru = 0.0160 * k * soft * (0.78 + 0.22 * f_scale), .rv = 0.0028 * k * (f_scale + 0.42 * lax), .h0 = Vec3.init(0, -0.82, 0.57), .h1 = Vec3.init(0, -0.88, 0.47), .snap = hn_m, .part = hn_m, .opt = .{ .peak_t = 0.46, .embed_mid = 0.82, .embed_end = 0.36, .offset_scale = 0.35, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.40 } });
     }
-
     if (fp.abdominal > 0.02) {
         const g_a = std.math.clamp(fp.abdominal, 0.0, 2.0);
         const xiph = anc.sternum_line[5];
         const sym = anc.pubic_symphysis;
-
-        const c_top = anc.spinous[5].add(Vec3.init(0, 0.002 * k, -0.007 * k));
-        const c_bot = anc.spinous[9].add(Vec3.init(0, -0.002 * k, -0.007 * k));
-        const c_mid = anc.spinous[7].add(Vec3.init(0, 0, -0.009 * k));
-        try addQuadSheet(
-            scene,
-            surface,
-            trace,
-            "f_cervicodorsal",
-            c_top,
-            c_mid,
-            c_bot,
-            (0.014 + 0.004 * fem) * k * lean_floor * soft * (0.65 + 0.35 * g_a),
-            (0.0024 + 0.0014 * fem) * k * lean_floor * (0.65 + 0.35 * g_a),
-            Vec3.init(0, 0.16, -0.98),
-            Vec3.init(0, -0.08, -0.99),
-            torso_m | hn_m,
-            torso_m,
-            .{ .peak_t = 0.48, .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.30, .n_pts = 7 },
-            snap_on,
-            off_mm,
-        );
-
         const jug = anc.sternum_line[0];
-        try addQuadSheet(
-            scene,
-            surface,
-            trace,
-            "f_suprasternal_notch",
-            jug.add(Vec3.init(0, 0.010 * k, 0.004 * k)),
-            jug.add(Vec3.init(0, 0.0, 0.006 * k)),
-            jug.add(Vec3.init(0, -0.012 * k, 0.006 * k)),
-            (0.0080 + 0.0022 * fem) * k * lean_floor * soft,
-            (0.0018 + 0.0008 * fem) * k * lean_floor,
-            Vec3.init(0, 0.08, 0.99),
-            Vec3.init(0, 0.0, 1.0),
-            torso_m | hn_m,
-            torso_m,
-            .{ .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.22, .n_pts = 5, .fair_iters = 1 },
-            snap_on,
-            off_mm,
-        );
-
+        try e.emit(.{ .name = "f_cervicodorsal", .p0 = anc.spinous[5].add(Vec3.init(0, 0.002 * k, -0.007 * k)), .pmid = anc.spinous[7].add(Vec3.init(0, 0, -0.009 * k)), .p1 = anc.spinous[9].add(Vec3.init(0, -0.002 * k, -0.007 * k)), .ru = (0.014 + 0.004 * fem) * k * lean_floor * soft * (0.65 + 0.35 * g_a), .rv = (0.0024 + 0.0014 * fem) * k * lean_floor * (0.65 + 0.35 * g_a), .h0 = Vec3.init(0, 0.16, -0.98), .h1 = Vec3.init(0, -0.08, -0.99), .snap = torso_m | hn_m, .part = torso_m, .opt = .{ .peak_t = 0.48, .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.30, .n_pts = 7 } });
+        try e.emit(.{ .name = "f_suprasternal_notch", .p0 = jug.add(Vec3.init(0, 0.010 * k, 0.004 * k)), .pmid = jug.add(Vec3.init(0, 0, 0.006 * k)), .p1 = jug.add(Vec3.init(0, -0.012 * k, 0.006 * k)), .ru = (0.0080 + 0.0022 * fem) * k * lean_floor * soft, .rv = (0.0018 + 0.0008 * fem) * k * lean_floor, .h0 = Vec3.init(0, 0.08, 0.99), .h1 = Vec3.init(0, 0, 1), .snap = torso_m | hn_m, .part = torso_m, .opt = .{ .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.22, .n_pts = 5, .fair_iters = 1 } });
         const ab_presence = clamp01((fem * 0.85 + (fat_k - 0.55) * 1.10) * g_a);
         if (ab_presence > 0.12) {
-            const y_umb = lerp(xiph.y, sym.y, 0.56);
             const z_top = lerp(xiph.z, sym.z, 0.54) + 0.010 * k;
             const z_bot = sym.z + 0.010 * k;
-            const ab0 = Vec3.init(0, y_umb + 0.014 * k, z_top);
+            const ab0 = Vec3.init(0, lerp(xiph.y, sym.y, 0.56) + 0.014 * k, z_top);
             const ab1 = Vec3.init(0, sym.y + 0.024 * k, z_bot + 0.003 * k);
-            const abm = Vec3.init(0, lerp(ab0.y, ab1.y, 0.52), lerp(z_top, z_bot, 0.50) + 0.006 * k);
             const shield_ru = @min(sp.waist_rx * (0.64 + 0.10 * fem), (0.052 + 0.012 * fem) * k) * soft * (0.76 + 0.24 * fat_k) * (0.60 + 0.40 * ab_presence);
-            const shield_rv = (0.0055 + 0.0040 * fem) * k * fat_k * g_a * ab_presence;
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_abdominal_infraumbilical",
-                ab0,
-                abm,
-                ab1,
-                shield_ru,
-                shield_rv,
-                Vec3.init(0, 0.06, 0.99),
-                Vec3.init(0, -0.10, 0.99),
-                torso_m,
-                torso_m,
-                .{
-                    .peak_t = 0.54,
-                    .exp_w0 = 0.64,
-                    .exp_w1 = 0.70,
-                    .exp_d0 = 0.84,
-                    .exp_d1 = 0.80,
-                    .end_w = 0.24,
-                    .end_d = 0.18,
-                    .embed_mid = 0.44,
-                    .embed_end = 0.12,
-                    .offset_scale = 0.35,
-                    .extra_mid_m = 0.0014 * k * fem * fat_k * g_a,
-                    .n_pts = 11,
-                    .radial_segs = 12,
-                },
-                snap_on,
-                off_mm,
-            );
+            try e.emit(.{ .name = "f_abdominal_infraumbilical", .p0 = ab0, .pmid = Vec3.init(0, lerp(ab0.y, ab1.y, 0.52), lerp(z_top, z_bot, 0.50) + 0.006 * k), .p1 = ab1, .ru = shield_ru, .rv = (0.0055 + 0.0040 * fem) * k * fat_k * g_a * ab_presence, .h0 = Vec3.init(0, 0.06, 0.99), .h1 = Vec3.init(0, -0.10, 0.99), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.54, .exp_w0 = 0.64, .exp_w1 = 0.70, .exp_d0 = 0.84, .exp_d1 = 0.80, .end_w = 0.24, .end_d = 0.18, .embed_mid = 0.44, .embed_end = 0.12, .offset_scale = 0.35, .extra_mid_m = 0.0014 * k * fem * fat_k * g_a, .n_pts = 11, .radial_segs = 12 } });
         }
-
-        const pb0 = sym.add(Vec3.init(0, 0.022 * k, 0.010 * k));
-        const pb1 = sym.add(Vec3.init(0, -0.022 * k, 0.002 * k));
-        const pbm = sym.add(Vec3.init(0, 0.004 * k, 0.014 * k));
-        const pb_ru = (0.024 + 0.012 * fem) * k * lean_floor * soft * (0.70 + 0.30 * g_a);
-        const pb_rv = (0.0050 + 0.0038 * fem) * k * lean_floor * (0.70 + 0.30 * g_a);
-        try addQuadSheet(
-            scene,
-            surface,
-            trace,
-            "f_pubic_mons",
-            pb0,
-            pbm,
-            pb1,
-            pb_ru,
-            pb_rv,
-            Vec3.init(0, 0.04, 0.99),
-            Vec3.init(0, -0.45, 0.89),
-            torso_m,
-            torso_m,
-            .{
-                .peak_t = 0.34,
-                .exp_w0 = 0.62,
-                .exp_w1 = 0.92,
-                .end_w = 0.26,
-                .end_d = 0.18,
-                .embed_mid = 0.58,
-                .embed_end = 0.18,
-                .offset_scale = 0.35,
-                .extra_mid_m = 0.0010 * k * fem * fat_k,
-                .n_pts = 9,
-                .radial_segs = 10,
-            },
-            snap_on,
-            off_mm,
-        );
+        try e.emit(.{ .name = "f_pubic_mons", .p0 = sym.add(Vec3.init(0, 0.022 * k, 0.010 * k)), .pmid = sym.add(Vec3.init(0, 0.004 * k, 0.014 * k)), .p1 = sym.add(Vec3.init(0, -0.022 * k, 0.002 * k)), .ru = (0.024 + 0.012 * fem) * k * lean_floor * soft * (0.70 + 0.30 * g_a), .rv = (0.0050 + 0.0038 * fem) * k * lean_floor * (0.70 + 0.30 * g_a), .h0 = Vec3.init(0, 0.04, 0.99), .h1 = Vec3.init(0, -0.45, 0.89), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.34, .exp_w0 = 0.62, .exp_w1 = 0.92, .end_w = 0.26, .end_d = 0.18, .embed_mid = 0.58, .embed_end = 0.18, .offset_scale = 0.35, .extra_mid_m = 0.0010 * k * fem * fat_k, .n_pts = 9, .radial_segs = 10 } });
     }
-
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const leg_m = ba.legMask(side);
         const foot_m = ba.footMask(side);
         const arm_m = ba.armMask(side);
-
         if (fp.buccal > 0.02) {
             const g_b = std.math.clamp(fp.buccal, 0.0, 2.0);
             const f_scale = (0.62 + 0.38 * fem) * (0.52 + 0.48 * fat_k) * g_b;
             const zyg0 = anc.zygomatic_arch[si][0];
             const zyg1 = anc.zygomatic_arch[si][1];
-            const zyg2 = anc.zygomatic_arch[si][2];
             const gon = anc.gonial_angle[si];
             const mand = anc.mandible_body_lat[si];
             const chin = anc.chin_menton;
-
-            const mal0 = Vec3.init(side * 0.024 * k, zyg0.y - 0.008 * k, zyg0.z + 0.020 * k);
-            const mal1 = zyg2.add(Vec3.init(side * 0.006 * k, -0.006 * k, 0.008 * k));
-            const malm = lerpV(zyg0, zyg1, 0.30).add(Vec3.init(side * 0.004 * k, -0.008 * k, 0.017 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_face_malar_cheek",
-                mal0,
-                malm,
-                mal1,
-                0.0128 * k * soft * (0.78 + 0.22 * f_scale),
-                0.0032 * k * f_scale,
-                Vec3.init(side * 0.34, 0.02, 0.94),
-                Vec3.init(side * 0.84, 0.02, 0.54),
-                hn_m,
-                hn_m,
-                .{
-                    .peak_t = 0.45,
-                    .end_w = 0.28,
-                    .end_d = 0.26,
-                    .embed_mid = 0.96,
-                    .embed_end = 0.48,
-                    .offset_scale = 0.42,
-                    .extra_mid_m = 0.0012 * k * f_scale,
-                    .n_pts = 8,
-                    .fair_iters = 2,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.38,
-                },
-                snap_on,
-                off_mm,
-            );
-
             const nl0 = Vec3.init(side * 0.018 * k, zyg0.y - 0.013 * k, zyg0.z + 0.027 * k);
             const nl1 = Vec3.init(side * 0.029 * k, lerp(zyg0.y, chin.y, 0.62), lerp(zyg0.z, chin.z, 0.46) + 0.016 * k);
-            const nlm = lerpV(nl0, nl1, 0.48).add(Vec3.init(side * 0.004 * k, 0.0, 0.008 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_face_nasolabial",
-                nl0,
-                nlm,
-                nl1,
-                0.0094 * k * soft * (0.76 + 0.24 * f_scale),
-                0.0029 * k * f_scale,
-                Vec3.init(side * 0.34, 0.04, 0.94),
-                Vec3.init(side * 0.50, -0.04, 0.86),
-                hn_m,
-                hn_m,
-                .{
-                    .peak_t = 0.46,
-                    .end_w = 0.28,
-                    .end_d = 0.26,
-                    .embed_mid = 0.98,
-                    .embed_end = 0.48,
-                    .offset_scale = 0.42,
-                    .extra_mid_m = 0.0013 * k * f_scale,
-                    .n_pts = 8,
-                    .fair_iters = 2,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.36,
-                },
-                snap_on,
-                off_mm,
-            );
-
             const bc0 = lerpV(zyg0, zyg1, 0.62).add(Vec3.init(side * 0.006 * k, -0.014 * k, 0.010 * k));
             const bc1 = lerpV(mand, gon, 0.44).add(Vec3.init(side * 0.007 * k, 0.009 * k, 0.010 * k));
-            const bcm = lerpV(bc0, bc1, 0.50).add(Vec3.init(side * 0.008 * k, 0.0, 0.009 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_face_buccal",
-                bc0,
-                bcm,
-                bc1,
-                0.0142 * k * soft * (0.78 + 0.22 * f_scale),
-                0.0033 * k * f_scale,
-                Vec3.init(side * 0.74, 0.0, 0.67),
-                Vec3.init(side * 0.72, -0.08, 0.69),
-                hn_m,
-                hn_m,
-                .{
-                    .peak_t = 0.50,
-                    .end_w = 0.28,
-                    .end_d = 0.26,
-                    .embed_mid = 0.95,
-                    .embed_end = 0.46,
-                    .offset_scale = 0.42,
-                    .extra_mid_m = 0.0010 * k * f_scale,
-                    .n_pts = 8,
-                    .fair_iters = 2,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.40,
-                },
-                snap_on,
-                off_mm,
-            );
-
             const jw0 = lerpV(nl1, bc1, 0.45).add(Vec3.init(side * 0.004 * k, -0.002 * k, 0.008 * k));
             const jw1 = lerpV(mand, chin, 0.48).add(Vec3.init(side * 0.005 * k, 0.004 * k, 0.009 * k));
-            const jwm = lerpV(jw0, jw1, 0.50).add(Vec3.init(side * 0.006 * k, -0.001 * k, 0.008 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_face_jowl",
-                jw0,
-                jwm,
-                jw1,
-                0.0102 * k * soft * (0.76 + 0.24 * f_scale),
-                0.0026 * k * (f_scale + 0.35 * lax),
-                Vec3.init(side * 0.56, -0.14, 0.82),
-                Vec3.init(side * 0.36, -0.22, 0.91),
-                hn_m,
-                hn_m,
-                .{
-                    .peak_t = 0.50,
-                    .end_w = 0.28,
-                    .end_d = 0.24,
-                    .embed_mid = 0.94,
-                    .embed_end = 0.44,
-                    .offset_scale = 0.40,
-                    .extra_mid_m = 0.0009 * k * f_scale,
-                    .n_pts = 7,
-                    .fair_iters = 2,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.40,
-                },
-                snap_on,
-                off_mm,
-            );
+            try e.emit(.{ .name = "f_face_malar_cheek", .p0 = Vec3.init(side * 0.024 * k, zyg0.y - 0.008 * k, zyg0.z + 0.020 * k), .pmid = lerpV(zyg0, zyg1, 0.30).add(Vec3.init(side * 0.004 * k, -0.008 * k, 0.017 * k)), .p1 = anc.zygomatic_arch[si][2].add(Vec3.init(side * 0.006 * k, -0.006 * k, 0.008 * k)), .ru = 0.0128 * k * soft * (0.78 + 0.22 * f_scale), .rv = 0.0032 * k * f_scale, .h0 = Vec3.init(side * 0.34, 0.02, 0.94), .h1 = Vec3.init(side * 0.84, 0.02, 0.54), .snap = hn_m, .part = hn_m, .opt = .{ .peak_t = 0.45, .end_w = 0.28, .end_d = 0.26, .embed_mid = 0.96, .embed_end = 0.48, .offset_scale = 0.42, .extra_mid_m = 0.0012 * k * f_scale, .n_pts = 8, .fair_iters = 2, .bridge_valleys = true, .normal_blend = 0.38 } });
+            try e.emit(.{ .name = "f_face_nasolabial", .p0 = nl0, .pmid = lerpV(nl0, nl1, 0.48).add(Vec3.init(side * 0.004 * k, 0, 0.008 * k)), .p1 = nl1, .ru = 0.0094 * k * soft * (0.76 + 0.24 * f_scale), .rv = 0.0029 * k * f_scale, .h0 = Vec3.init(side * 0.34, 0.04, 0.94), .h1 = Vec3.init(side * 0.50, -0.04, 0.86), .snap = hn_m, .part = hn_m, .opt = .{ .peak_t = 0.46, .end_w = 0.28, .end_d = 0.26, .embed_mid = 0.98, .embed_end = 0.48, .offset_scale = 0.42, .extra_mid_m = 0.0013 * k * f_scale, .n_pts = 8, .fair_iters = 2, .bridge_valleys = true, .normal_blend = 0.36 } });
+            try e.emit(.{ .name = "f_face_buccal", .p0 = bc0, .pmid = lerpV(bc0, bc1, 0.50).add(Vec3.init(side * 0.008 * k, 0, 0.009 * k)), .p1 = bc1, .ru = 0.0142 * k * soft * (0.78 + 0.22 * f_scale), .rv = 0.0033 * k * f_scale, .h0 = Vec3.init(side * 0.74, 0, 0.67), .h1 = Vec3.init(side * 0.72, -0.08, 0.69), .snap = hn_m, .part = hn_m, .opt = .{ .peak_t = 0.50, .end_w = 0.28, .end_d = 0.26, .embed_mid = 0.95, .embed_end = 0.46, .offset_scale = 0.42, .extra_mid_m = 0.0010 * k * f_scale, .n_pts = 8, .fair_iters = 2, .bridge_valleys = true, .normal_blend = 0.40 } });
+            try e.emit(.{ .name = "f_face_jowl", .p0 = jw0, .pmid = lerpV(jw0, jw1, 0.50).add(Vec3.init(side * 0.006 * k, -0.001 * k, 0.008 * k)), .p1 = jw1, .ru = 0.0102 * k * soft * (0.76 + 0.24 * f_scale), .rv = 0.0026 * k * (f_scale + 0.35 * lax), .h0 = Vec3.init(side * 0.56, -0.14, 0.82), .h1 = Vec3.init(side * 0.36, -0.22, 0.91), .snap = hn_m, .part = hn_m, .opt = .{ .peak_t = 0.50, .end_w = 0.28, .end_d = 0.24, .embed_mid = 0.94, .embed_end = 0.44, .offset_scale = 0.40, .extra_mid_m = 0.0009 * k * f_scale, .n_pts = 7, .fair_iters = 2, .bridge_valleys = true, .normal_blend = 0.40 } });
         }
-
         if (fem > 0.12 and fp.mammary > 0.02) {
             const g_m = std.math.clamp(fp.mammary, 0.0, 2.0);
             const b_scale = fem * (0.55 + 0.45 * g_m) * (0.80 + 0.20 * fat_k);
             const drop = sp.bust_drop * (0.72 + 0.55 * lax);
             const proj = std.math.clamp(sp.bust_protrusion * (0.52 + 0.14 * fat_k) * g_m * fem, 0.006 * k, 0.030 * k);
-
-            const r2 = anc.rib_ant_mid[si][1];
-            const r3 = anc.rib_ant_mid[si][2];
-            const r4 = anc.rib_ant_mid[si][3];
-            const r5 = anc.rib_ant_mid[si][4];
-            const r6 = anc.rib_ant_mid[si][5];
-            const ax_lat = lerpV(anc.rib_lat[si][1], anc.rib_lat[si][3], 0.48);
-
-            const b_cx = side * @max(@abs(r4.x) + 0.017 * k, sp.bust_sep_x * 0.98);
-            const b_top_y = lerp(r2.y, r3.y, 0.62);
-            const b_inf_y = lerp(r5.y, r6.y, 0.60) - drop * 0.30;
+            const b_cx = side * @max(@abs(anc.rib_ant_mid[si][3].x) + 0.017 * k, sp.bust_sep_x * 0.98);
+            const b_top_y = lerp(anc.rib_ant_mid[si][1].y, anc.rib_ant_mid[si][2].y, 0.62);
+            const b_inf_y = lerp(anc.rib_ant_mid[si][4].y, anc.rib_ant_mid[si][5].y, 0.60) - drop * 0.30;
             const b_mid_y = lerp(b_top_y, b_inf_y, 0.57) - drop * 0.38;
-            const b_z = lerp(r3.z, r5.z, 0.50) + 0.010 * k;
-
-            const p0 = Vec3.init(b_cx - side * 0.005 * k, b_top_y, b_z - 0.001 * k);
-            const pm = Vec3.init(b_cx + side * 0.004 * k, b_mid_y, b_z + 0.006 * k);
-            const p1 = Vec3.init(b_cx + side * 0.006 * k, b_inf_y, b_z - 0.003 * k);
-
+            const b_z = lerp(anc.rib_ant_mid[si][2].z, anc.rib_ant_mid[si][4].z, 0.50) + 0.010 * k;
             const ru_dome = (0.049 + 0.008 * fat_k) * k * b_scale * soft;
-            const rv_dome = (0.0148 + 0.0035 * fat_k) * k * b_scale;
-
-            var cfg: SheetSpec = .{
-                .name = "f_mammary_teardrop",
-                .n_pts = 11,
-                .snap_mask = torso_m,
-                .part_mask = torso_m,
-                .embed_mid = 0.46,
-                .embed_end = 0.22,
-                .offset_scale = 0.40,
-                .fair_iters = 2,
-                .bridge_valleys = true,
-                .radial_segs = 12,
-                .skin_blend = 0.022,
-                .normal_blend = 0.44,
-                .snap_to_muscle = snap_on,
-                .surface_offset_mm = off_mm,
-            };
-            const h_top = safeNorm(Vec3.init(side * 0.15, 0.16, 0.97), Vec3.init(0, 0, 1));
-            const h_bot = safeNorm(Vec3.init(side * 0.24, -0.24, 0.94), Vec3.init(0, 0, 1));
-            for (0..11) |i| {
-                const t = @as(f32, @floatFromInt(i)) / 10.0;
-                cfg.raw_pts[i] = evalQuad(p0, pm, p1, t);
-                const w_env = asymProfile(t, 0.58, 0.64, 0.54, 0.24, 0.26);
-                const d_env = asymProfile(t, 0.65, 1.18, 0.56, 0.24, 0.22);
-                const p_env = asymProfile(t, 0.66, 1.42, 0.54, 0.04, 0.0);
-                cfg.ru[i] = ru_dome * w_env;
-                cfg.rv[i] = rv_dome * d_env;
-                cfg.extra_lift_m[i] = proj * p_env;
-                cfg.out_hints[i] = safeNorm(lerpV(h_top, h_bot, t), h_top);
-            }
-            try emitSurfaceFatSheet(scene, surface, trace, cfg);
-
+            try e.emit(.{ .name = "f_mammary_teardrop", .p0 = Vec3.init(b_cx - side * 0.005 * k, b_top_y, b_z - 0.001 * k), .pmid = Vec3.init(b_cx + side * 0.004 * k, b_mid_y, b_z + 0.006 * k), .p1 = Vec3.init(b_cx + side * 0.006 * k, b_inf_y, b_z - 0.003 * k), .ru = ru_dome, .rv = (0.0148 + 0.0035 * fat_k) * k * b_scale, .h0 = Vec3.init(side * 0.15, 0.16, 0.97), .h1 = Vec3.init(side * 0.24, -0.24, 0.94), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.58, .peak_d = 0.65, .exp_w0 = 0.64, .exp_w1 = 0.54, .exp_d0 = 1.18, .exp_d1 = 0.56, .end_w = 0.24, .end_w1 = 0.26, .end_d = 0.24, .end_d1 = 0.22, .embed_mid = 0.46, .embed_end = 0.22, .offset_scale = 0.40, .extra_mid_m = proj, .extra_peak = 0.66, .extra_exp0 = 1.42, .extra_exp1 = 0.54, .extra_end0 = 0.04, .n_pts = 11, .radial_segs = 12, .fair_iters = 2, .bridge_valleys = true, .normal_blend = 0.44, .skin_blend = 0.022 } });
             const ax0 = Vec3.init(b_cx + side * ru_dome * 0.36, lerp(b_top_y, b_mid_y, 0.58), b_z - 0.004 * k);
-            const ax1 = lerpV(ax_lat, anc.coracoid[si], 0.38).add(Vec3.init(side * 0.002 * k, -0.024 * k, 0.012 * k));
-            const axm = lerpV(ax0, ax1, 0.52).add(Vec3.init(side * 0.004 * k, -0.004 * k, 0.006 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_mammary_axillary_tail",
-                ax0,
-                axm,
-                ax1,
-                (0.019 + 0.003 * fat_k) * k * b_scale * soft,
-                (0.0034 + 0.0010 * fat_k) * k * b_scale,
-                Vec3.init(side * 0.38, 0.04, 0.92),
-                Vec3.init(side * 0.62, 0.02, 0.78),
-                torso_m,
-                torso_m,
-                .{ .peak_t = 0.28, .end_w = 0.22, .end_d = 0.16, .embed_mid = 0.42, .embed_end = 0.10, .offset_scale = 0.28, .n_pts = 7, .radial_segs = 10, .fair_iters = 2 },
-                snap_on,
-                off_mm,
-            );
+            const ax1 = lerpV(lerpV(anc.rib_lat[si][1], anc.rib_lat[si][3], 0.48), anc.coracoid[si], 0.38).add(Vec3.init(side * 0.002 * k, -0.024 * k, 0.012 * k));
+            try e.emit(.{ .name = "f_mammary_axillary_tail", .p0 = ax0, .pmid = lerpV(ax0, ax1, 0.52).add(Vec3.init(side * 0.004 * k, -0.004 * k, 0.006 * k)), .p1 = ax1, .ru = (0.019 + 0.003 * fat_k) * k * b_scale * soft, .rv = (0.0034 + 0.0010 * fat_k) * k * b_scale, .h0 = Vec3.init(side * 0.38, 0.04, 0.92), .h1 = Vec3.init(side * 0.62, 0.02, 0.78), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.28, .embed_mid = 0.42, .embed_end = 0.10, .offset_scale = 0.28, .n_pts = 7 } });
         } else if (fp.mammary > 0.02 or male_w > 0.4) {
             const g_m = @max(std.math.clamp(fp.mammary, 0.0, 2.0), 0.85 * male_w);
-            const p_chest_z = sp.chest_rz * 0.72;
-            const pm0 = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.70, sp.y_underbust + 0.014 * k, p_chest_z));
-            const pm1 = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.98, sp.y_axilla - 0.016 * k, sp.chest_rz * 0.32));
-            const pmm = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.88, lerp(sp.y_underbust, sp.y_axilla, 0.42), sp.chest_rz * 0.56));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_male_pectoral_pad",
-                pm0,
-                pmm,
-                pm1,
-                0.0145 * k * lean_floor * soft * (0.70 + 0.30 * g_m),
-                0.0046 * k * lean_floor * (0.70 + 0.30 * g_m),
-                Vec3.init(side * 0.48, -0.16, 0.86),
-                Vec3.init(side * 0.78, -0.06, 0.62),
-                torso_m,
-                torso_m,
-                .{
-                    .peak_t = 0.46,
-                    .end_w = 0.24,
-                    .end_d = 0.22,
-                    .embed_mid = 0.90,
-                    .embed_end = 0.36,
-                    .offset_scale = 0.46,
-                    .extra_mid_m = 0.0016 * k * lean_floor,
-                    .n_pts = 8,
-                    .fair_iters = 1,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.45,
-                },
-                snap_on,
-                off_mm,
-            );
+            try e.emit(.{ .name = "f_male_pectoral_pad", .p0 = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.70, sp.y_underbust + 0.014 * k, sp.chest_rz * 0.72)), .pmid = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.88, lerp(sp.y_underbust, sp.y_axilla, 0.42), sp.chest_rz * 0.56)), .p1 = atlas.pt(.chest, Vec3.init(side * sp.chest_rx * 0.98, sp.y_axilla - 0.016 * k, sp.chest_rz * 0.32)), .ru = 0.0145 * k * lean_floor * soft * (0.70 + 0.30 * g_m), .rv = 0.0046 * k * lean_floor * (0.70 + 0.30 * g_m), .h0 = Vec3.init(side * 0.48, -0.16, 0.86), .h1 = Vec3.init(side * 0.78, -0.06, 0.62), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.46, .end_w = 0.24, .end_d = 0.22, .embed_mid = 0.90, .embed_end = 0.36, .offset_scale = 0.46, .extra_mid_m = 0.0016 * k * lean_floor, .n_pts = 8, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.45 } });
         }
-
         if (fp.abdominal > 0.02) {
             const g_a = std.math.clamp(fp.abdominal, 0.0, 2.0);
-            const asis = anc.asis[si];
-            const psis = anc.psis[si];
-            const fl_post = lerpV(psis, anc.iliac_crest[si][6], 0.48).add(Vec3.init(side * 0.016 * k, 0.024 * k, -0.010 * k));
-            const fl_mid = anc.iliac_crest[si][3].add(Vec3.init(side * 0.018 * k, 0.016 * k, 0.004 * k));
-            const fl_ant = lerpV(anc.iliac_crest[si][1], asis, 0.74).add(Vec3.init(side * 0.014 * k, 0.012 * k, 0.012 * k));
-            const fl_ru = (0.018 + 0.008 * fem) * k * lean_floor * g_a * soft;
-            const fl_rv = (0.0054 + 0.0026 * fem) * k * lean_floor * g_a;
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_flank_iliac_crest",
-                fl_post,
-                fl_mid,
-                fl_ant,
-                fl_ru,
-                fl_rv,
-                Vec3.init(side * 0.56, 0.14, -0.82),
-                Vec3.init(side * 0.88, 0.04, 0.47),
-                torso_m,
-                torso_m,
-                .{
-                    .peak_t = 0.36,
-                    .end_w = 0.24,
-                    .end_d = 0.22,
-                    .embed_mid = 0.82,
-                    .embed_end = 0.30,
-                    .offset_scale = 0.44,
-                    .extra_mid_m = 0.0012 * k * lean_floor,
-                    .n_pts = 9,
-                    .fair_iters = 1,
-                    .bridge_valleys = true,
-                    .normal_blend = 0.50,
-                },
-                snap_on,
-                off_mm,
-            );
+            try e.emit(.{ .name = "f_flank_iliac_crest", .p0 = lerpV(anc.psis[si], anc.iliac_crest[si][6], 0.48).add(Vec3.init(side * 0.016 * k, 0.024 * k, -0.010 * k)), .pmid = anc.iliac_crest[si][3].add(Vec3.init(side * 0.018 * k, 0.016 * k, 0.004 * k)), .p1 = lerpV(anc.iliac_crest[si][1], anc.asis[si], 0.74).add(Vec3.init(side * 0.014 * k, 0.012 * k, 0.012 * k)), .ru = (0.018 + 0.008 * fem) * k * lean_floor * g_a * soft, .rv = (0.0054 + 0.0026 * fem) * k * lean_floor * g_a, .h0 = Vec3.init(side * 0.56, 0.14, -0.82), .h1 = Vec3.init(side * 0.88, 0.04, 0.47), .snap = torso_m, .part = torso_m, .opt = .{ .peak_t = 0.36, .end_w = 0.24, .end_d = 0.22, .embed_mid = 0.82, .embed_end = 0.30, .offset_scale = 0.44, .extra_mid_m = 0.0012 * k * lean_floor, .n_pts = 9, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.50 } });
         }
-
         if (fp.gluteal > 0.02) {
             const g_g = std.math.clamp(fp.gluteal, 0.0, 2.0);
             const psis = anc.psis[si];
             const isch = anc.ischial_tub[si];
             const troch = anc.greater_troch[si];
-            const il_mid = anc.iliac_crest[si][4];
             const il_post = anc.iliac_crest[si][7];
-            const sac_mid = anc.sacrum_lat[si][2];
             const g_drop = 0.009 * k * lax;
             const g_y_fold = isch.y - (0.010 + 0.005 * fem) * k - g_drop;
-
+            const gl_m = torso_m | leg_m;
             if (fem > 0.22) {
-                const lg0 = lerpV(il_post, il_mid, 0.46).add(Vec3.init(side * 0.010 * k, -0.010 * k, -0.012 * k));
+                const lg0 = lerpV(il_post, anc.iliac_crest[si][4], 0.46).add(Vec3.init(side * 0.010 * k, -0.010 * k, -0.012 * k));
                 const lg1 = troch.add(Vec3.init(side * 0.008 * k, 0.006 * k, -0.002 * k));
-                const lgm = lerpV(lg0, lg1, 0.50).add(Vec3.init(side * 0.012 * k, -0.002 * k, -0.008 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_gluteal_lateral",
-                    lg0,
-                    lgm,
-                    lg1,
-                    (0.032 + 0.014 * fem) * k * fat_k * g_g * soft,
-                    (0.0044 + 0.0042 * fem) * k * fat_k * g_g,
-                    Vec3.init(side * 0.78, 0.06, -0.62),
-                    Vec3.init(side * 0.94, -0.02, -0.34),
-                    torso_m | leg_m,
-                    torso_m | leg_m,
-                    .{
-                        .peak_t = 0.48,
-                        .exp_w0 = 0.58,
-                        .exp_w1 = 0.62,
-                        .embed_mid = 0.44,
-                        .embed_end = 0.14,
-                        .offset_scale = 0.34,
-                        .n_pts = 9,
-                        .radial_segs = 12,
-                    },
-                    snap_on,
-                    off_mm,
-                );
-            }
-
-            if (fem > 0.22) {
-                const gx_top = side * lerp(@abs(sac_mid.x) + 0.018 * k, @abs(il_post.x) + 0.012 * k, 0.50);
-                const gx_mid = side * lerp(@abs(isch.x) + 0.014 * k, @abs(troch.x) - 0.014 * k, 0.52);
-                const gx_bot = side * lerp(@abs(isch.x) + 0.010 * k, @abs(troch.x) - 0.022 * k, 0.44);
-
-                const gp0 = Vec3.init(gx_top, psis.y + 0.002 * k, psis.z - 0.010 * k);
-                const gp1 = Vec3.init(gx_bot, g_y_fold, isch.z - 0.018 * k);
-                const gpm = Vec3.init(gx_mid, lerp(gp0.y, gp1.y, 0.56) - g_drop * 0.4, lerp(gp0.z, gp1.z, 0.52) - (0.011 + 0.005 * fem) * k);
-
-                const gp_ru = (0.050 + 0.018 * fem) * k * (0.62 + 0.38 * fat_k) * g_g * soft;
-                const gp_rv = (0.0085 + 0.0078 * fem) * k * (0.60 + 0.40 * fat_k) * g_g;
-
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_gluteal_posterior_dome",
-                    gp0,
-                    gpm,
-                    gp1,
-                    gp_ru,
-                    gp_rv,
-                    Vec3.init(side * 0.22, 0.14, -0.96),
-                    Vec3.init(side * 0.22, -0.24, -0.94),
-                    torso_m | leg_m,
-                    torso_m | leg_m,
-                    .{
-                        .peak_t = 0.56,
-                        .exp_w0 = 0.54,
-                        .exp_w1 = 0.58,
-                        .exp_d0 = 0.88,
-                        .exp_d1 = 0.64,
-                        .end_w = 0.28,
-                        .end_d = 0.18,
-                        .embed_mid = 0.32,
-                        .embed_end = 0.08,
-                        .offset_scale = 0.30,
-                        .extra_mid_m = 0.0022 * k * fem * fat_k * g_g,
-                        .n_pts = 11,
-                        .radial_segs = 12,
-                        .skin_blend = 0.022,
-                        .normal_blend = 0.52,
-                    },
-                    snap_on,
-                    off_mm,
-                );
+                const gp0 = Vec3.init(side * lerp(@abs(anc.sacrum_lat[si][2].x) + 0.018 * k, @abs(il_post.x) + 0.012 * k, 0.50), psis.y + 0.002 * k, psis.z - 0.010 * k);
+                const gp1 = Vec3.init(side * lerp(@abs(isch.x) + 0.010 * k, @abs(troch.x) - 0.022 * k, 0.44), g_y_fold, isch.z - 0.018 * k);
+                const gpm = Vec3.init(side * lerp(@abs(isch.x) + 0.014 * k, @abs(troch.x) - 0.014 * k, 0.52), lerp(gp0.y, gp1.y, 0.56) - g_drop * 0.4, lerp(gp0.z, gp1.z, 0.52) - (0.011 + 0.005 * fem) * k);
+                try e.emit(.{ .name = "f_gluteal_lateral", .p0 = lg0, .pmid = lerpV(lg0, lg1, 0.50).add(Vec3.init(side * 0.012 * k, -0.002 * k, -0.008 * k)), .p1 = lg1, .ru = (0.032 + 0.014 * fem) * k * fat_k * g_g * soft, .rv = (0.0044 + 0.0042 * fem) * k * fat_k * g_g, .h0 = Vec3.init(side * 0.78, 0.06, -0.62), .h1 = Vec3.init(side * 0.94, -0.02, -0.34), .snap = gl_m, .part = gl_m, .opt = .{ .peak_t = 0.48, .exp_w0 = 0.58, .exp_w1 = 0.62, .embed_mid = 0.44, .embed_end = 0.14, .offset_scale = 0.34, .n_pts = 9, .radial_segs = 12 } });
+                try e.emit(.{ .name = "f_gluteal_posterior_dome", .p0 = gp0, .pmid = gpm, .p1 = gp1, .ru = (0.050 + 0.018 * fem) * k * (0.62 + 0.38 * fat_k) * g_g * soft, .rv = (0.0085 + 0.0078 * fem) * k * (0.60 + 0.40 * fat_k) * g_g, .h0 = Vec3.init(side * 0.22, 0.14, -0.96), .h1 = Vec3.init(side * 0.22, -0.24, -0.94), .snap = gl_m, .part = gl_m, .opt = .{ .peak_t = 0.56, .exp_w0 = 0.54, .exp_w1 = 0.58, .exp_d0 = 0.88, .exp_d1 = 0.64, .end_w = 0.28, .end_d = 0.18, .embed_mid = 0.32, .embed_end = 0.08, .offset_scale = 0.30, .extra_mid_m = 0.0022 * k * fem * fat_k * g_g, .n_pts = 11, .radial_segs = 12, .skin_blend = 0.022, .normal_blend = 0.52 } });
             } else {
                 const mg0 = lerpV(il_post, troch, 0.56).add(Vec3.init(side * 0.012 * k, 0.014 * k, -0.022 * k));
                 const mg1 = Vec3.init(side * lerp(@abs(isch.x), @abs(troch.x), 0.38), g_y_fold + 0.004 * k, isch.z - 0.026 * k);
-                const mgm = lerpV(mg0, mg1, 0.50).add(Vec3.init(side * 0.008 * k, -0.008 * k, -0.016 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_gluteal_male_lateral",
-                    mg0,
-                    mgm,
-                    mg1,
-                    0.027 * k * lean_floor * g_g * soft,
-                    0.0070 * k * lean_floor * g_g,
-                    Vec3.init(side * 0.56, -0.08, -0.82),
-                    Vec3.init(side * 0.26, -0.22, -0.94),
-                    torso_m | leg_m,
-                    torso_m | leg_m,
-                    .{ .peak_t = 0.48, .embed_mid = 0.62, .embed_end = 0.18, .offset_scale = 0.36, .n_pts = 9, .radial_segs = 10 },
-                    snap_on,
-                    off_mm,
-                );
+                try e.emit(.{ .name = "f_gluteal_male_lateral", .p0 = mg0, .pmid = lerpV(mg0, mg1, 0.50).add(Vec3.init(side * 0.008 * k, -0.008 * k, -0.016 * k)), .p1 = mg1, .ru = 0.027 * k * lean_floor * g_g * soft, .rv = 0.0070 * k * lean_floor * g_g, .h0 = Vec3.init(side * 0.56, -0.08, -0.82), .h1 = Vec3.init(side * 0.26, -0.22, -0.94), .snap = gl_m, .part = gl_m, .opt = .{ .peak_t = 0.48, .embed_mid = 0.62, .embed_end = 0.18, .offset_scale = 0.36, .n_pts = 9 } });
             }
-
             const ig0 = Vec3.init(side * (@abs(isch.x) + 0.004 * k), g_y_fold - 0.006 * k, isch.z - 0.018 * k);
             const ig1 = Vec3.init(side * lerp(@abs(isch.x), @abs(troch.x), 0.78), g_y_fold + 0.004 * k, troch.z - 0.018 * k);
-            const igm = lerpV(ig0, ig1, 0.48).add(Vec3.init(side * 0.002 * k, -0.006 * k, -0.010 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_gluteal_inf_extension",
-                ig0,
-                igm,
-                ig1,
-                (0.013 + 0.006 * fem) * k * lean_floor * g_g * soft,
-                (0.0048 + 0.0024 * fem) * k * lean_floor * g_g,
-                Vec3.init(side * 0.12, -0.34, -0.93),
-                Vec3.init(side * 0.48, -0.22, -0.85),
-                torso_m | leg_m,
-                torso_m | leg_m,
-                .{ .peak_t = 0.46, .embed_mid = 0.52, .embed_end = 0.16, .offset_scale = 0.32, .n_pts = 8, .radial_segs = 10 },
-                snap_on,
-                off_mm,
-            );
+            try e.emit(.{ .name = "f_gluteal_inf_extension", .p0 = ig0, .pmid = lerpV(ig0, ig1, 0.48).add(Vec3.init(side * 0.002 * k, -0.006 * k, -0.010 * k)), .p1 = ig1, .ru = (0.013 + 0.006 * fem) * k * lean_floor * g_g * soft, .rv = (0.0048 + 0.0024 * fem) * k * lean_floor * g_g, .h0 = Vec3.init(side * 0.12, -0.34, -0.93), .h1 = Vec3.init(side * 0.48, -0.22, -0.85), .snap = gl_m, .part = gl_m, .opt = .{ .peak_t = 0.46, .embed_mid = 0.52, .embed_end = 0.16, .offset_scale = 0.32, .n_pts = 8 } });
         }
-
         if (fp.limb > 0.02) {
             const g_l = std.math.clamp(fp.limb, 0.0, 2.0);
             const hip = anc.fem_head[si];
@@ -942,313 +313,66 @@ pub fn build(
             const pat_sup = anc.patella_sup[si];
             const pat_inf = anc.patella_inf[si];
             const tib_tub = anc.tibial_tub[si];
-            const pes = anc.pes_anserinus[si];
             const calc = anc.calcaneal_tub[si];
-
-            const ot_vis = (0.20 + 0.80 * fem) * fat_k * g_l;
-            if (ot_vis > 0.16) {
+            if ((0.20 + 0.80 * fem) * fat_k * g_l > 0.16) {
                 const ot0 = troch.add(Vec3.init(side * 0.008 * k, 0.012 * k, -0.010 * k));
                 const ot1 = lerpV(troch, lat_c, 0.64).add(Vec3.init(side * 0.010 * k, 0, -0.002 * k));
-                const otm = lerpV(ot0, ot1, 0.42).add(Vec3.init(side * (0.008 + 0.005 * fem) * k, 0, -0.006 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_thigh_trochanteric_outer",
-                    ot0,
-                    otm,
-                    ot1,
-                    (0.024 + 0.012 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft,
-                    (0.0038 + 0.0052 * fem) * k * (0.58 + 0.42 * fat_k) * g_l,
-                    Vec3.init(side * 0.90, 0.0, -0.42),
-                    Vec3.init(side * 0.97, 0.0, -0.22),
-                    torso_m | leg_m,
-                    leg_m,
-                    .{
-                        .peak_t = 0.40,
-                        .embed_mid = 0.38,
-                        .embed_end = 0.12,
-                        .offset_scale = 0.32,
-                        .extra_mid_m = 0.0010 * k * fem * fat_k * g_l,
-                        .n_pts = 10,
-                        .radial_segs = 10,
-                    },
-                    snap_on,
-                    off_mm,
-                );
-
+                try e.emit(.{ .name = "f_thigh_trochanteric_outer", .p0 = ot0, .pmid = lerpV(ot0, ot1, 0.42).add(Vec3.init(side * (0.008 + 0.005 * fem) * k, 0, -0.006 * k)), .p1 = ot1, .ru = (0.024 + 0.012 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft, .rv = (0.0038 + 0.0052 * fem) * k * (0.58 + 0.42 * fat_k) * g_l, .h0 = Vec3.init(side * 0.90, 0, -0.42), .h1 = Vec3.init(side * 0.97, 0, -0.22), .snap = torso_m | leg_m, .part = leg_m, .opt = .{ .peak_t = 0.40, .embed_mid = 0.38, .embed_end = 0.12, .offset_scale = 0.32, .extra_mid_m = 0.0010 * k * fem * fat_k * g_l, .n_pts = 10 } });
                 if (fem > 0.32) {
                     const al0 = troch.add(Vec3.init(side * 0.004 * k, -0.052 * k, 0.018 * k));
                     const al1 = lerpV(troch, lat_c, 0.74).add(Vec3.init(side * 0.008 * k, 0, 0.018 * k));
-                    const alm = lerpV(al0, al1, 0.48).add(Vec3.init(side * 0.006 * k, 0, 0.010 * k));
-                    try addQuadSheet(
-                        scene,
-                        surface,
-                        trace,
-                        "f_thigh_anterolateral",
-                        al0,
-                        alm,
-                        al1,
-                        (0.020 * fem) * k * fat_k * g_l * soft,
-                        (0.0042 * fem) * k * fat_k * g_l,
-                        Vec3.init(side * 0.78, 0.0, 0.62),
-                        Vec3.init(side * 0.72, 0.0, 0.69),
-                        leg_m,
-                        leg_m,
-                        .{ .peak_t = 0.46, .embed_mid = 0.42, .embed_end = 0.12, .offset_scale = 0.30, .n_pts = 8 },
-                        snap_on,
-                        off_mm,
-                    );
+                    try e.emit(.{ .name = "f_thigh_anterolateral", .p0 = al0, .pmid = lerpV(al0, al1, 0.48).add(Vec3.init(side * 0.006 * k, 0, 0.010 * k)), .p1 = al1, .ru = (0.020 * fem) * k * fat_k * g_l * soft, .rv = (0.0042 * fem) * k * fat_k * g_l, .h0 = Vec3.init(side * 0.78, 0, 0.62), .h1 = Vec3.init(side * 0.72, 0, 0.69), .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.46, .embed_mid = 0.42, .embed_end = 0.12, .offset_scale = 0.30, .n_pts = 8 } });
                 }
             }
-
-            const it_vis = (0.22 + 0.78 * fem) * fat_k * g_l;
-            if (it_vis > 0.16) {
+            if ((0.22 + 0.78 * fem) * fat_k * g_l > 0.16) {
                 const it0 = hip.add(Vec3.init(-side * 0.024 * k, -0.056 * k, -0.003 * k));
                 const it1 = lerpV(hip, med_c, 0.66).add(Vec3.init(-side * 0.020 * k, 0, -0.001 * k));
-                const itm = lerpV(it0, it1, 0.42).add(Vec3.init(-side * (0.011 + 0.005 * fem) * k, 0, 0.002 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_thigh_medial",
-                    it0,
-                    itm,
-                    it1,
-                    (0.018 + 0.010 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft,
-                    (0.0036 + 0.0048 * fem) * k * (0.58 + 0.42 * fat_k) * g_l,
-                    Vec3.init(-side * 0.96, 0.0, 0.24),
-                    Vec3.init(-side * 0.94, 0.0, 0.18),
-                    leg_m,
-                    leg_m,
-                    .{ .peak_t = 0.36, .embed_mid = 0.42, .embed_end = 0.12, .offset_scale = 0.30, .n_pts = 9 },
-                    snap_on,
-                    off_mm,
-                );
+                try e.emit(.{ .name = "f_thigh_medial", .p0 = it0, .pmid = lerpV(it0, it1, 0.42).add(Vec3.init(-side * (0.011 + 0.005 * fem) * k, 0, 0.002 * k)), .p1 = it1, .ru = (0.018 + 0.010 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft, .rv = (0.0036 + 0.0048 * fem) * k * (0.58 + 0.42 * fat_k) * g_l, .h0 = Vec3.init(-side * 0.96, 0, 0.24), .h1 = Vec3.init(-side * 0.94, 0, 0.18), .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.36, .embed_mid = 0.42, .embed_end = 0.12, .offset_scale = 0.30, .n_pts = 9 } });
             }
-
             if (fem > 0.25) {
                 const la0 = pat_sup.add(Vec3.init(-side * 0.002 * k, 0.058 * k, 0.012 * k));
                 const la1 = pat_sup.add(Vec3.init(0, 0.006 * k, 0.012 * k));
-                const lam = lerpV(la0, la1, 0.52).add(Vec3.init(0, 0, 0.010 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_thigh_lower_anterior",
-                    la0,
-                    lam,
-                    la1,
-                    (0.0170 * fem) * k * fat_k * g_l * soft,
-                    (0.0042 * fem) * k * fat_k * g_l,
-                    Vec3.init(side * 0.04, 0.08, 0.99),
-                    Vec3.init(0, 0.04, 1.0),
-                    leg_m,
-                    leg_m,
-                    .{
-                        .peak_t = 0.54,
-                        .embed_mid = 0.80,
-                        .embed_end = 0.30,
-                        .offset_scale = 0.38,
-                        .extra_mid_m = 0.0010 * k * fem * fat_k,
-                        .n_pts = 7,
-                        .fair_iters = 1,
-                        .bridge_valleys = true,
-                    },
-                    snap_on,
-                    off_mm,
-                );
+                try e.emit(.{ .name = "f_thigh_lower_anterior", .p0 = la0, .pmid = lerpV(la0, la1, 0.52).add(Vec3.init(0, 0, 0.010 * k)), .p1 = la1, .ru = (0.0170 * fem) * k * fat_k * g_l * soft, .rv = (0.0042 * fem) * k * fat_k * g_l, .h0 = Vec3.init(side * 0.04, 0.08, 0.99), .h1 = Vec3.init(0, 0.04, 1), .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.54, .embed_mid = 0.80, .embed_end = 0.30, .offset_scale = 0.38, .extra_mid_m = 0.0010 * k * fem * fat_k, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true } });
             }
-
             for ([2]f32{ -1.0, 1.0 }) |hs| {
                 const h_x = side * hs * 0.0185 * k;
                 const hp0 = pat_inf.add(Vec3.init(h_x * 0.95, 0.003 * k, 0.014 * k));
                 const hp1 = tib_tub.add(Vec3.init(h_x * 0.85, 0.007 * k, 0.012 * k));
-                const hpm = lerpV(hp0, hp1, 0.48).add(Vec3.init(h_x * 0.20, 0, 0.012 * k));
-                const h_nrm = safeNorm(Vec3.init(side * hs * 0.48, -0.05, 0.88), Vec3.init(0, 0, 1));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    if (hs < 0) "f_knee_hoffa_med" else "f_knee_hoffa_lat",
-                    hp0,
-                    hpm,
-                    hp1,
-                    0.0094 * k * lean_floor * soft * (0.72 + 0.28 * g_l),
-                    0.0046 * k * lean_floor * (0.72 + 0.28 * g_l),
-                    h_nrm,
-                    h_nrm,
-                    leg_m,
-                    leg_m,
-                    .{
-                        .peak_t = 0.46,
-                        .end_w = 0.26,
-                        .end_d = 0.24,
-                        .embed_mid = 0.90,
-                        .embed_end = 0.36,
-                        .offset_scale = 0.42,
-                        .extra_mid_m = 0.0014 * k * lean_floor,
-                        .n_pts = 6,
-                        .fair_iters = 1,
-                        .bridge_valleys = true,
-                        .normal_blend = 0.42,
-                    },
-                    snap_on,
-                    off_mm,
-                );
+                const hn = Vec3.init(side * hs * 0.48, -0.05, 0.88);
+                try e.emit(.{ .name = if (hs < 0) "f_knee_hoffa_med" else "f_knee_hoffa_lat", .p0 = hp0, .pmid = lerpV(hp0, hp1, 0.48).add(Vec3.init(h_x * 0.20, 0, 0.012 * k)), .p1 = hp1, .ru = 0.0094 * k * lean_floor * soft * (0.72 + 0.28 * g_l), .rv = 0.0046 * k * lean_floor * (0.72 + 0.28 * g_l), .h0 = hn, .h1 = hn, .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.46, .end_w = 0.26, .end_d = 0.24, .embed_mid = 0.90, .embed_end = 0.36, .offset_scale = 0.42, .extra_mid_m = 0.0014 * k * lean_floor, .n_pts = 6, .fair_iters = 1, .bridge_valleys = true, .normal_blend = 0.42 } });
             }
-
             const pa0 = med_c.add(Vec3.init(-side * 0.018 * k, 0.016 * k, 0.005 * k));
-            const pa1 = pes.add(Vec3.init(-side * 0.014 * k, -0.022 * k, -0.002 * k));
-            const pam = lerpV(pa0, pa1, 0.50).add(Vec3.init(-side * 0.014 * k, 0, 0.002 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_knee_pes_anserinus",
-                pa0,
-                pam,
-                pa1,
-                (0.0135 + 0.006 * fem) * k * lean_floor * g_l * soft,
-                (0.0034 + 0.0034 * fem) * k * lean_floor * g_l,
-                Vec3.init(-side * 0.88, 0.0, 0.46),
-                Vec3.init(-side * 0.92, -0.04, 0.38),
-                leg_m,
-                leg_m,
-                .{
-                    .peak_t = 0.48,
-                    .embed_mid = 0.78,
-                    .embed_end = 0.28,
-                    .offset_scale = 0.38,
-                    .extra_mid_m = 0.0010 * k * lean_floor,
-                    .n_pts = 7,
-                    .fair_iters = 1,
-                    .bridge_valleys = true,
-                },
-                snap_on,
-                off_mm,
-            );
-
+            const pa1 = anc.pes_anserinus[si].add(Vec3.init(-side * 0.014 * k, -0.022 * k, -0.002 * k));
             const pop_c = kn_c.add(Vec3.init(0, -0.006 * k, -0.022 * k));
-            try addQuadSheet(
-                scene,
-                surface,
-                trace,
-                "f_knee_popliteal",
-                pop_c.add(Vec3.init(0, 0.044 * k, -0.004 * k)),
-                pop_c.add(Vec3.init(0, 0.002 * k, -0.008 * k)),
-                pop_c.add(Vec3.init(0, -0.040 * k, -0.002 * k)),
-                (0.014 + 0.005 * fem) * k * lean_floor * soft * (0.72 + 0.28 * g_l),
-                (0.0044 + 0.0022 * fem) * k * lean_floor * (0.72 + 0.28 * g_l),
-                Vec3.init(0, 0.06, -0.99),
-                Vec3.init(0, -0.06, -0.99),
-                leg_m,
-                leg_m,
-                .{ .peak_t = 0.50, .embed_mid = 0.62, .embed_end = 0.20, .offset_scale = 0.36, .n_pts = 7 },
-                snap_on,
-                off_mm,
-            );
-
+            try e.emit(.{ .name = "f_knee_pes_anserinus", .p0 = pa0, .pmid = lerpV(pa0, pa1, 0.50).add(Vec3.init(-side * 0.014 * k, 0, 0.002 * k)), .p1 = pa1, .ru = (0.0135 + 0.006 * fem) * k * lean_floor * g_l * soft, .rv = (0.0034 + 0.0034 * fem) * k * lean_floor * g_l, .h0 = Vec3.init(-side * 0.88, 0, 0.46), .h1 = Vec3.init(-side * 0.92, -0.04, 0.38), .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.48, .embed_mid = 0.78, .embed_end = 0.28, .offset_scale = 0.38, .extra_mid_m = 0.0010 * k * lean_floor, .n_pts = 7, .fair_iters = 1, .bridge_valleys = true } });
+            try e.emit(.{ .name = "f_knee_popliteal", .p0 = pop_c.add(Vec3.init(0, 0.044 * k, -0.004 * k)), .pmid = pop_c.add(Vec3.init(0, 0.002 * k, -0.008 * k)), .p1 = pop_c.add(Vec3.init(0, -0.040 * k, -0.002 * k)), .ru = (0.014 + 0.005 * fem) * k * lean_floor * soft * (0.72 + 0.28 * g_l), .rv = (0.0044 + 0.0022 * fem) * k * lean_floor * (0.72 + 0.28 * g_l), .h0 = Vec3.init(0, 0.06, -0.99), .h1 = Vec3.init(0, -0.06, -0.99), .snap = leg_m, .part = leg_m, .opt = .{ .peak_t = 0.50, .embed_mid = 0.62, .embed_end = 0.20, .offset_scale = 0.36, .n_pts = 7 } });
             const ach_top = lerpV(kn_c, calc, 0.74).add(Vec3.init(0, 0, -0.018 * k));
             const ach_bot = calc.add(Vec3.init(0, 0.014 * k, 0.006 * k));
             for ([2]f32{ -1.0, 1.0 }) |ks| {
                 const kx = side * ks * 0.0115 * k;
                 const k0 = ach_top.add(Vec3.init(kx * 0.85, 0, 0.004 * k));
                 const k1 = ach_bot.add(Vec3.init(kx * 0.98, 0, 0.002 * k));
-                const km = lerpV(k0, k1, 0.56).add(Vec3.init(kx * 0.32, 0, 0.002 * k));
-                const knrm = safeNorm(Vec3.init(side * ks * 0.78, -0.05, -0.62), Vec3.init(0, 0, -1));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    if (ks < 0) "f_ankle_kager_med" else "f_ankle_kager_lat",
-                    k0,
-                    km,
-                    k1,
-                    0.0076 * k * lean_floor * soft * (0.72 + 0.28 * g_l),
-                    0.0038 * k * lean_floor * (0.72 + 0.28 * g_l),
-                    knrm,
-                    knrm,
-                    leg_m | foot_m,
-                    leg_m | foot_m,
-                    .{ .peak_t = 0.62, .embed_mid = 0.66, .embed_end = 0.20, .offset_scale = 0.30, .n_pts = 6, .fair_iters = 1 },
-                    snap_on,
-                    off_mm,
-                );
+                const kn = Vec3.init(side * ks * 0.78, -0.05, -0.62);
+                try e.emit(.{ .name = if (ks < 0) "f_ankle_kager_med" else "f_ankle_kager_lat", .p0 = k0, .pmid = lerpV(k0, k1, 0.56).add(Vec3.init(kx * 0.32, 0, 0.002 * k)), .p1 = k1, .ru = 0.0076 * k * lean_floor * soft * (0.72 + 0.28 * g_l), .rv = 0.0038 * k * lean_floor * (0.72 + 0.28 * g_l), .h0 = kn, .h1 = kn, .snap = leg_m | foot_m, .part = leg_m | foot_m, .opt = .{ .peak_t = 0.62, .embed_mid = 0.66, .embed_end = 0.20, .offset_scale = 0.30, .n_pts = 6, .fair_iters = 1 } });
             }
-
-            const sh = anc.hum_head[si];
-            const delt = anc.deltoid_tub[si];
-            const el = anc.olecranon[si];
-            const arm_vis = (0.28 + 0.72 * fem) * fat_k * g_l;
-            if (arm_vis > 0.16) {
-                const ua0 = lerpV(sh, delt, 0.52).add(Vec3.init(side * 0.012 * k, -0.004 * k, -0.017 * k));
-                const ua1 = lerpV(sh, el, 0.83).add(Vec3.init(side * 0.002 * k, 0.004 * k, -0.017 * k));
-                const uam = lerpV(ua0, ua1, 0.44).add(Vec3.init(side * 0.008 * k, 0, -0.014 * k));
-                try addQuadSheet(
-                    scene,
-                    surface,
-                    trace,
-                    "f_arm_posterior",
-                    ua0,
-                    uam,
-                    ua1,
-                    (0.016 + 0.009 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft,
-                    (0.0036 + 0.0042 * fem) * k * (0.58 + 0.42 * fat_k) * g_l,
-                    Vec3.init(side * 0.44, 0.0, -0.90),
-                    Vec3.init(side * 0.22, 0.0, -0.97),
-                    arm_m,
-                    arm_m,
-                    .{ .peak_t = 0.42, .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.34, .n_pts = 10, .radial_segs = 12 },
-                    snap_on,
-                    off_mm,
-                );
+            if ((0.28 + 0.72 * fem) * fat_k * g_l > 0.16) {
+                const sh = anc.hum_head[si];
+                const ua0 = lerpV(sh, anc.deltoid_tub[si], 0.52).add(Vec3.init(side * 0.012 * k, -0.004 * k, -0.017 * k));
+                const ua1 = lerpV(sh, anc.olecranon[si], 0.83).add(Vec3.init(side * 0.002 * k, 0.004 * k, -0.017 * k));
+                try e.emit(.{ .name = "f_arm_posterior", .p0 = ua0, .pmid = lerpV(ua0, ua1, 0.44).add(Vec3.init(side * 0.008 * k, 0, -0.014 * k)), .p1 = ua1, .ru = (0.016 + 0.009 * fem) * k * (0.60 + 0.40 * fat_k) * g_l * soft, .rv = (0.0036 + 0.0042 * fem) * k * (0.58 + 0.42 * fat_k) * g_l, .h0 = Vec3.init(side * 0.44, 0, -0.90), .h1 = Vec3.init(side * 0.22, 0, -0.97), .snap = arm_m, .part = arm_m, .opt = .{ .peak_t = 0.42, .embed_mid = 0.46, .embed_end = 0.14, .offset_scale = 0.34, .n_pts = 10, .radial_segs = 12 } });
             }
         }
     }
-
-    {
-        const cerv_fill_x = (0.91 - 0.09 * sp.sex) * (1.0 - sp.stylize_anime) + 0.94 * sp.stylize_anime;
-        const cerv_fill_z = (0.89 - 0.08 * sp.sex) * (1.0 - sp.stylize_anime) + 0.92 * sp.stylize_anime;
-        const visc_pts = [_]Vec3{
-            atlas.pt(.pelvis, Vec3.init(0, sp.y_crotch + 0.028, -0.006)),
-            atlas.pt(.pelvis, Vec3.init(0, sp.y_hip_wide, -0.006)),
-            atlas.pt(.spine_low, Vec3.init(0, sp.y_iliac, 0.002)),
-            atlas.pt(.spine_low, Vec3.init(0, sp.y_waist, 0.008)),
-            atlas.pt(.spine_mid, Vec3.init(0, sp.y_underbust, -0.002)),
-            atlas.pt(.chest, Vec3.init(0, sp.y_bust, -0.006)),
-            atlas.pt(.chest, Vec3.init(0, sp.y_axilla, -0.008)),
-            atlas.pt(.chest, Vec3.init(0, sp.y_clavicle, -0.004)),
-            atlas.pt(.neck, Vec3.init(0, sp.y_neck_base + 0.012, -0.002 * k)),
-            atlas.pt(.neck, Vec3.init(0, sp.y_chin - 0.006, -0.001 * k)),
-            atlas.pt(.head, Vec3.init(0, sp.y_chin + 0.012, 0.008)),
-        };
-        const visc_ru = [_]f32{
-            sp.hip_rx * 0.62,
-            sp.hip_rx * 0.84,
-            sp.waist_rx * 0.90,
-            sp.waist_rx * 0.88,
-            sp.chest_rx * 0.84,
-            sp.chest_rx * 0.88,
-            sp.chest_rx * 0.86,
-            sp.neck_rx * (1.05 * cerv_fill_x),
-            sp.neck_rx * (1.00 * cerv_fill_x),
-            sp.neck_rx * (1.01 * cerv_fill_x),
-            sp.neck_rx * (1.05 * cerv_fill_x),
-        };
-        const visc_rv = [_]f32{
-            sp.hip_rz_front * 0.65,
-            sp.hip_rz_front * 0.82,
-            sp.waist_rz * 0.86,
-            sp.waist_rz * 0.84,
-            sp.chest_rz * 0.82,
-            sp.chest_rz * 0.84,
-            sp.chest_rz * 0.78,
-            sp.neck_rz * (1.00 * cerv_fill_z),
-            sp.neck_rz * (0.98 * cerv_fill_z),
-            sp.neck_rz * (0.99 * cerv_fill_z),
-            sp.neck_rz * (1.04 * cerv_fill_z),
-        };
-        try scene.addFasciaCore("fc_torso_visceral_core", &visc_pts, &visc_ru, &visc_rv, Vec3.init(0, 0, 1));
+    const cerv_fill_x = (0.91 - 0.09 * sp.sex) * (1.0 - sp.stylize_anime) + 0.94 * sp.stylize_anime;
+    const cerv_fill_z = (0.89 - 0.08 * sp.sex) * (1.0 - sp.stylize_anime) + 0.92 * sp.stylize_anime;
+    const visc_rows = [_]struct { bone: spec.Bone, y: f32, z: f32, ru: f32, rv: f32 }{ .{ .bone = .pelvis, .y = sp.y_crotch + 0.028, .z = -0.006, .ru = sp.hip_rx * 0.62, .rv = sp.hip_rz_front * 0.65 }, .{ .bone = .pelvis, .y = sp.y_hip_wide, .z = -0.006, .ru = sp.hip_rx * 0.84, .rv = sp.hip_rz_front * 0.82 }, .{ .bone = .spine_low, .y = sp.y_iliac, .z = 0.002, .ru = sp.waist_rx * 0.90, .rv = sp.waist_rz * 0.86 }, .{ .bone = .spine_low, .y = sp.y_waist, .z = 0.008, .ru = sp.waist_rx * 0.88, .rv = sp.waist_rz * 0.84 }, .{ .bone = .spine_mid, .y = sp.y_underbust, .z = -0.002, .ru = sp.chest_rx * 0.84, .rv = sp.chest_rz * 0.82 }, .{ .bone = .chest, .y = sp.y_bust, .z = -0.006, .ru = sp.chest_rx * 0.88, .rv = sp.chest_rz * 0.84 }, .{ .bone = .chest, .y = sp.y_axilla, .z = -0.008, .ru = sp.chest_rx * 0.86, .rv = sp.chest_rz * 0.78 }, .{ .bone = .chest, .y = sp.y_clavicle, .z = -0.004, .ru = sp.neck_rx * (1.05 * cerv_fill_x), .rv = sp.neck_rz * (1.00 * cerv_fill_z) }, .{ .bone = .neck, .y = sp.y_neck_base + 0.012, .z = -0.002 * k, .ru = sp.neck_rx * (1.00 * cerv_fill_x), .rv = sp.neck_rz * (0.98 * cerv_fill_z) }, .{ .bone = .neck, .y = sp.y_chin - 0.006, .z = -0.001 * k, .ru = sp.neck_rx * (1.01 * cerv_fill_x), .rv = sp.neck_rz * (0.99 * cerv_fill_z) }, .{ .bone = .head, .y = sp.y_chin + 0.012, .z = 0.008, .ru = sp.neck_rx * (1.05 * cerv_fill_x), .rv = sp.neck_rz * (1.04 * cerv_fill_z) } };
+    var visc_pts: [11]Vec3 = undefined;
+    var visc_ru: [11]f32 = undefined;
+    var visc_rv: [11]f32 = undefined;
+    for (visc_rows, 0..) |row, i| {
+        visc_pts[i] = atlas.pt(row.bone, Vec3.init(0, row.y, row.z));
+        visc_ru[i] = row.ru;
+        visc_rv[i] = row.rv;
     }
+    try scene.addFasciaCore("fc_torso_visceral_core", &visc_pts, &visc_ru, &visc_rv, Vec3.init(0, 0, 1));
 }

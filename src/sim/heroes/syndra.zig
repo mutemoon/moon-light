@@ -1,683 +1,284 @@
 const c = @import("common.zig");
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
-const std = c.std;
 
-const q_pending_tag: u8 = 87;
-const sphere_tag: u8 = 88;
-const sphere_grabbed_tag: u8 = 89;
-const e_flying_sphere_tag: u8 = 90;
-const w_tether_tag: u8 = 91;
-const r_queued_sphere_tag: u8 = 92;
-const r_drop_tracker_tag: u8 = 93;
+const K = .{ .t_q = @as(u8, 87), .t_sph = @as(u8, 88), .t_grab = @as(u8, 89), .t_fly = @as(u8, 90), .t_w = @as(u8, 91), .t_r_q = @as(u8, 92), .t_r_drop = @as(u8, 93), .sph_dur = @as(f32, 6.0), .sph_r = @as(f32, 70), .q_r = @as(f32, 210), .q_del = @as(f32, 0.60), .w_pick = @as(f32, 925), .w_throw = @as(f32, 950), .w_r = @as(f32, 225), .w_hold = @as(f32, 5.0), .e_r = @as(f32, 700), .e_spd = @as(f32, 2200), .e_ang = @as(f32, 0.38), .e_evo = @as(f32, 0.55), .e_stun = @as(f32, 1.25), .r_r = @as(f32, 675), .r_dt = @as(f32, 0.07) };
 
-const sphere_dur: f32 = 6.0;
-const sphere_max: u8 = 7;
-const sphere_radius: f32 = 70;
-
-const q_radius: f32 = 210;
-const q_delay: f32 = 0.60;
-
-const w_pickup_range: f32 = 925;
-const w_throw_range: f32 = 950;
-const w_radius: f32 = 225;
-const w_slow: f32 = 0.25;
-const w_slow_dur: f32 = 1.5;
-const w_hold_dur: f32 = 5.0;
-const w_throw_speed: f32 = 2100;
-
-const e_cone_range: f32 = 700;
-const e_sphere_push_range: f32 = 1200;
-const e_sphere_speed: f32 = 2200;
-const e_half_angle_base: f32 = 0.38;
-const e_half_angle_evo: f32 = 0.55;
-const e_stun_dur: f32 = 1.25;
-
-const r_range: f32 = 675;
-const r_max_bonus_spheres: usize = 4;
-const r_stagger_dt: f32 = 0.07;
-
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "辛德拉",
     .title = "暗黑元首",
     .role = "法师 / 爆发",
     .lore = "驾驭纯粹暗黑魔力的艾欧尼亚术士辛德拉，以愤怒碎片不断解放极限潜能，操控悬浮法球粉碎一切阻挡。",
     .passive = .{ "卓尔不凡", "通过连击命中英雄、击杀攻城车与升级收集至多 120 枚愤怒碎片：40 层 Q 双充能、60 层 W 附加真实伤害、80 层 E 广角减速、100 层 R 斩杀 15% 以下生命英雄、120 层 +15% 总法强" },
-    .base = .{
-        .hp = 563,
-        .mp = 480,
-        .hp_regen = 1.3,
-        .mp_regen = 1.6,
-        .ad = 54,
-        .armor = 25,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 330,
-        .range = 550,
-    },
-    .per = .{
-        .hp = 104,
-        .mp = 40,
-        .hp_regen = 0.12,
-        .mp_regen = 0.16,
-        .ad = 2.9,
-        .armor = 4.6,
-        .mr = 1.3,
-        .as_pct = 0.02,
-    },
+    .base = .{ .hp = 563, .mp = 480, .hp_regen = 1.3, .mp_regen = 1.6, .ad = 54, .armor = 25, .mr = 30, .attack_speed = 0.658, .ms = 330, .range = 550 },
+    .per = .{ .hp = 104, .mp = 40, .hp_regen = 0.12, .mp_regen = 0.16, .ad = 2.9, .armor = 4.6, .mr = 1.3, .as_pct = 0.02 },
     .projectile_speed = 1800,
-    .abilities = .{
-        .{
-            .name = "暗黑法球",
-            .desc = "召唤存在 6 秒的黑暗法球（至多 7 枚），造成 80/115/150/185/220 (+65% AP) 魔法伤害；40 层碎片获得 2 层充能。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 7.0,
-            .cd_per = 0.0,
-            .mana = 40,
-            .dmg = 80,
-            .dmg_per = 35,
-            .ap = 0.65,
-            .dtype = .magic,
-            .range = 800,
-            .radius = q_radius,
-            .windup = 0.0,
-            .recover = 0.0,
-        },
-        .{
-            .name = "意志之力",
-            .desc = "抓取最近黑暗法球或小兵掷向目标区域，造成 70/100/130/160/190 (+65% AP) 魔法伤害并减速 25%；60 层碎片额外造成 12% 真实伤害。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 12.0,
-            .cd_per = 1.0,
-            .mana = 60,
-            .dmg = 70,
-            .dmg_per = 30,
-            .ap = 0.65,
-            .dtype = .magic,
-            .range = w_throw_range,
-            .radius = w_radius,
-            .windup = 0.0,
-            .recover = 0.0,
-        },
-        .{
-            .name = "弱者退散",
-            .desc = "扇形击退敌人造成 60/95/130/165/200 (+60% AP) 魔法伤害，并将锥内法球沿直线推出眩晕沿途敌人 1.25 秒；80 层碎片扩大角度并附加 45% 减速。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 15.0,
-            .cd_per = 0.0,
-            .mana = 50,
-            .dmg = 60,
-            .dmg_per = 35,
-            .ap = 0.60,
-            .dtype = .magic,
-            .range = e_cone_range,
-            .radius = e_half_angle_base,
-            .windup = 0.25,
-            .recover = 0.10,
-        },
-        .{
-            .name = "能量倾泻",
-            .desc = "向目标敌方英雄发射 3 枚基础法球与至多 4 枚场上法球，每枚造成 80/120/160 (+20% AP) 魔法伤害；100 层碎片斩杀 15% 生命以下英雄。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 120.0,
-            .cd_per = 20.0,
-            .mana = 100,
-            .dmg = 80,
-            .dmg_per = 40,
-            .ap = 0.20,
-            .dtype = .magic,
-            .range = r_range,
-            .radius = r_range,
-            .windup = 0.25,
-            .recover = 0.10,
-        },
-    },
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rabadons, .zhonyas, .void_staff },
+    .abilities = .{
+        .{ .name = "暗黑法球", .desc = "召唤存在 6 秒的黑暗法球（至多 7 枚），造成 80/115/150/185/220 (+65% AP) 魔法伤害；40 层碎片获得 2 层充能。", .kind = .special, .style = .zone_magic, .cd = 7.0, .cd_per = 0.0, .mana = 40, .dmg = 80, .dmg_per = 35, .ap = 0.65, .dtype = .magic, .range = 800, .radius = K.q_r, .windup = 0.0, .recover = 0.0 },
+        .{ .name = "意志之力", .desc = "抓取最近黑暗法球或小兵掷向目标区域，造成 70/100/130/160/190 (+65% AP) 魔法伤害并减速 25%；60 层碎片额外造成 12% 真实伤害。", .kind = .special, .style = .zone_magic, .cd = 12.0, .cd_per = 1.0, .mana = 60, .dmg = 70, .dmg_per = 30, .ap = 0.65, .dtype = .magic, .range = K.w_throw, .radius = K.w_r, .windup = 0.0, .recover = 0.0 },
+        .{ .name = "弱者退散", .desc = "扇形击退敌人造成 60/95/130/165/200 (+60% AP) 魔法伤害，并将锥内法球沿直线推出眩晕沿途敌人 1.25 秒；80 层碎片扩大角度并附加 45% 减速。", .kind = .special, .style = .ult_control, .cd = 15.0, .cd_per = 0.0, .mana = 50, .dmg = 60, .dmg_per = 35, .ap = 0.60, .dtype = .magic, .range = K.e_r, .radius = K.e_ang, .windup = 0.25, .recover = 0.10 },
+        .{ .name = "能量倾泻", .desc = "向目标敌方英雄发射 3 枚基础法球与至多 4 枚场上法球，每枚造成 80/120/160 (+20% AP) 魔法伤害；100 层碎片斩杀 15% 生命以下英雄。", .kind = .special, .style = .ult_burst, .cd = 120.0, .cd_per = 20.0, .mana = 100, .dmg = 80, .dmg_per = 40, .ap = 0.20, .dtype = .magic, .range = K.r_r, .radius = K.r_r, .windup = 0.25, .recover = 0.10 },
+    },
 };
 
-fn isSphereField(f: c.field.Field, owner: Entity) bool {
-    return f.kind == .ground_zone and f.left > 0 and f.owner.eql(owner) and
-        (f.tag == sphere_tag or f.tag == sphere_grabbed_tag or f.tag == r_queued_sphere_tag);
-}
-
-fn countSpheres(g: *const Game, owner: Entity) u8 {
-    var n: u8 = 0;
-    for (g.fields.list) |f| {
-        if (isSphereField(f, owner)) n +|= 1;
+fn addUnique(list: []c.Entity, len: anytype, ent: c.Entity) bool {
+    for (list[0..len.*]) |x| if (x.eql(ent)) return false;
+    if (len.* < list.len) {
+        list[len.*] = ent;
+        len.* += 1;
     }
+    return true;
+}
+fn countSpheres(g: *const c.Game, owner: c.Entity) u8 {
+    var n: u8 = 0;
+    for (g.fields.list) |f| n += @intFromBool(f.kind == .ground_zone and f.left > 0 and f.owner.eql(owner) and (f.tag == K.t_sph or f.tag == K.t_grab or f.tag == K.t_r_q));
     return n;
 }
-
-fn spawnSphere(g: *Game, owner: Entity, team: u8, p: Vec2) void {
-    while (countSpheres(g, owner) >= sphere_max) {
+fn spawnSphere(g: *c.Game, owner: c.Entity, p: c.Vec2) void {
+    while (countSpheres(g, owner) >= 7) {
         var oldest_idx: ?usize = null;
-        var oldest_left: f32 = std.math.floatMax(f32);
-        for (g.fields.list, 0..) |f, i| {
-            if (f.kind == .ground_zone and (f.tag == sphere_tag or f.tag == r_queued_sphere_tag) and f.left > 0 and f.owner.eql(owner)) {
-                if (f.left < oldest_left) {
-                    oldest_left = f.left;
-                    oldest_idx = i;
-                }
-            }
-        }
-        if (oldest_idx) |idx| {
-            g.fields.list[idx] = .{};
-        } else break;
+        for (g.fields.list, 0..) |f, i| if (f.kind == .ground_zone and (f.tag == K.t_sph or f.tag == K.t_r_q) and f.left > 0 and f.owner.eql(owner) and (oldest_idx == null or f.left < g.fields.list[oldest_idx.?].left)) {
+            oldest_idx = i;
+        };
+        if (oldest_idx) |idx| g.fields.list[idx] = .{} else break;
     }
-    if (g.fields.spawnGroundZone(owner, team, p, sphere_radius, sphere_dur, 0, 0, .magic)) |idx| {
-        g.fields.list[idx].tag = sphere_tag;
-        g.fields.list[idx].slot = 0;
-    }
+    _ = c.spawnZone(g, owner, p, K.sph_r, K.sph_dur, .{ .slot = 0, .tag = K.t_sph });
 }
-
-fn findGrabbedSphere(g: *Game, owner: Entity) ?*c.field.Field {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.tag == sphere_grabbed_tag and f.left > 0 and f.owner.eql(owner)) return f;
-    }
+fn findOwnField(g: *c.Game, owner: c.Entity, kind: c.field.Kind, tag: u8) ?*c.field.Field {
+    for (&g.fields.list) |*f| if (f.kind == kind and f.tag == tag and f.left > 0 and f.owner.eql(owner)) return f;
     return null;
 }
-
-fn findWTether(g: *Game, owner: Entity) ?*c.field.Field {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .tether and f.tag == w_tether_tag and f.left > 0 and f.owner.eql(owner)) return f;
+fn snapTarget(g: *c.Game, dst: c.Entity, p: c.Vec2, stop_mov: bool) void {
+    if (c.pos(g, dst)) |gp| {
+        gp.p = p;
+        gp.prev = p;
     }
-    return null;
+    if (stop_mov) if (c.mov(g, dst)) |gm| c.movement.stop(gm);
 }
-
-fn wHoverPos(g: *const Game, e: Entity) Vec2 {
-    const pos = c.posOf(g, e);
-    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-    return g.nav.snap(pos.add(Vec2.fromAngle(face - 2.35).mul(110.0)));
+fn spawnRSphereBolt(g: *c.Game, e: c.Entity, start: c.Vec2, tgt: c.Entity, dmg: f32, speed: f32, bi: u8) void {
+    const pe = c.spawnHoming(g, e, tgt, &def.abilities[3], dmg, .{ .start = start, .speed = speed, .dtype = .magic, .size = 28, .arc_h = 0.25 + @as(f32, @floatFromInt(bi % 2)) * 0.25, .curve = (if ((bi & 1) == 0) @as(f32, -1.0) else 1.0) * (165.0 + @as(f32, @floatFromInt(bi % 3)) * 50.0) });
+    if (c.spawnZone(g, e, c.posOf(g, tgt), 24, 3.0, .{ .slot = 3, .tag = K.t_r_drop, .no_vfx = true })) |f| f.target = pe;
 }
-
-fn landW(g: *Game, e: Entity, h: *comp.Hero, team: u8, land_p: Vec2) void {
-    const d = c.dyn(h);
-    const was_sphere = (d.u[6] == 3);
-    const grabbed = d.ent[1];
-    d.u[6] = 0;
-    d.ent[1] = .none;
-    d.ent[2] = .none;
-    d.pt[3].x = 0;
-
-    if (was_sphere) {
-        spawnSphere(g, e, team, land_p);
-    } else if (!grabbed.isNone() and g.aliveUnit(grabbed) != null) {
-        if (g.w.get(grabbed, .pos)) |gp| {
-            gp.p = land_p;
-            gp.prev = land_p;
-        }
-        if (g.w.get(grabbed, .mover)) |gm| c.movement.stop(gm);
-    }
-
-    const w_a = &def.abilities[1];
-    const dmg = if (d.f[0] > 0) d.f[0] else c.spellbook.resolveSlot(h, 1).def.damage(h.rank[1], g.w.get(e, .stats).?.*);
-    d.f[0] = 0;
-
-    g.emit(.{ .area = .{ .p = land_p, .dir = 0, .radius = w_radius, .a = w_a, .src = e } });
-    const hits = c.effect.queryCircle(g, e, team, land_p, w_radius, .{});
-    const bonus_true: f32 = if (d.perm_u >= 60) dmg * 0.12 else 0;
-    for (hits.slice()) |dst| {
-        if (c.kits.realmIsolated(g, e, dst)) continue;
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
-        if (bonus_true > 0) {
-            g.hit(.{ .src = e, .dst = dst, .amount = bonus_true, .dtype = .true_damage, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
-        }
-        _ = c.effect.applyCc(g, e, dst, .slow, w_slow_dur, w_slow);
-    }
-}
-
-fn spawnRSphereBolt(g: *Game, e: Entity, h: *comp.Hero, team: u8, start: Vec2, tgt: Entity, dmg: f32, speed: f32, bolt_idx: u8) void {
-    const tp = c.posOf(g, tgt);
-    const curve_sign: f32 = if ((bolt_idx & 1) == 0) -1.0 else 1.0;
-    const curve_mag: f32 = 165.0 + @as(f32, @floatFromInt(bolt_idx % 3)) * 50.0;
-    const arc_h: f32 = 0.25 + @as(f32, @floatFromInt(bolt_idx % 2)) * 0.25;
-    const pe = c.projectile.spawnHoming(g, .{
-        .src = e,
-        .team = team,
-        .start = start,
-        .target = tgt,
-        .speed = speed,
-        .dmg = dmg,
-        .dtype = .magic,
-        .flags = .{ .ability = true },
-        .ability = &def.abilities[3],
-        .color = def.abilities[3].color,
-        .size = 28,
-        .arc_h = arc_h,
-        .curve = curve_sign * curve_mag,
-    });
-    _ = h;
-    if (g.fields.spawnGroundZone(e, team, tp, 24, 3.0, 0, 0, .magic)) |idx| {
-        g.fields.list[idx].tag = r_drop_tracker_tag;
-        g.fields.list[idx].slot = 3;
-        g.fields.list[idx].no_vfx = true;
-        g.fields.list[idx].target = pe;
-    }
-}
-
-fn nearestSphereIdx(g: *const Game, owner: Entity, origin: Vec2, max_range: f32) ?usize {
-    var best: ?usize = null;
-    var best_d: f32 = max_range;
-    for (g.fields.list, 0..) |f, i| {
-        if (f.kind != .ground_zone or f.tag != sphere_tag or f.left <= 0 or !f.owner.eql(owner)) continue;
-        const d = f.p.dist(origin);
-        if (d <= best_d) {
-            best_d = d;
-            best = i;
-        }
-    }
+fn nearestSphere(g: *c.Game, owner: c.Entity, origin: c.Vec2) ?*c.field.Field {
+    var best: ?*c.field.Field = null;
+    var best_d: f32 = K.w_pick;
+    for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.tag == K.t_sph and f.left > 0 and f.owner.eql(owner) and f.p.dist(origin) <= best_d) {
+        best_d = f.p.dist(origin);
+        best = f;
+    };
     return best;
 }
-
-fn nearestGrabMinion(g: *Game, owner: Entity, team: u8, origin: Vec2, max_range: f32) Entity {
-    var best: Entity = .none;
-    var best_d: f32 = max_range;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind == .hero or tu.kind.structure() or !g.targetable(r.e, team)) continue;
-        if (c.kits.realmIsolated(g, owner, r.e)) continue;
-        const d = r.get(.pos).p.dist(origin) - tu.radius;
-        if (d <= best_d) {
-            best_d = d;
-            best = r.e;
-        }
-    }
-    return best;
-}
-
-fn findRTarget(g: *Game, owner: Entity, origin: Vec2, cursor: Vec2) Entity {
+fn findUnitTarget(g: *c.Game, owner: c.Entity, origin: c.Vec2, ref: c.Vec2, hero_only: bool) c.Entity {
     const team = c.teamOf(g, owner);
-    var best: Entity = .none;
-    var best_score: f32 = std.math.floatMax(f32);
+    var best: c.Entity = .none;
+    var best_score: f32 = if (hero_only) c.std.math.floatMax(f32) else K.w_pick;
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const tu = r.get(.unit);
-        if (tu.kind != .hero or !g.targetable(r.e, team) or c.kits.realmIsolated(g, owner, r.e)) continue;
         const tp = r.get(.pos).p;
-        if (tp.dist(origin) > r_range + tu.radius) continue;
-        const score = tp.dist(cursor);
-        if (score < best_score) {
+        const d = tp.dist(origin);
+        if ((hero_only != (tu.kind == .hero)) or tu.kind.structure() or !g.targetable(r.e, team) or c.kits.realmIsolated(g, owner, r.e) or (if (hero_only) d > K.r_r + tu.radius else d - tu.radius > K.w_pick)) continue;
+        const score = if (hero_only) tp.dist(ref) else d - tu.radius;
+        if (if (hero_only) score < best_score else score <= best_score) {
             best_score = score;
             best = r.e;
         }
     }
     return best;
 }
-
-pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
-    if (slot >= 4) return 0;
-    if (slot == 1 and c.dynConst(h).recast.active()) return 0;
-    const r: f32 = @floatFromInt(@max(@as(u8, 1), h.rank[slot]) - 1);
-    return switch (slot) {
-        0 => 40.0 + 5.0 * r,
-        1 => 60.0 + 10.0 * r,
-        2 => 50.0,
-        3 => 100.0,
-        else => 0.0,
-    };
+pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
+    if (slot >= 4 or (slot == 1 and c.dynConst(h).recast.active())) return 0;
+    return c.manaLinear(h.rank[slot], ([4]f32{ 40, 60, 50, 100 })[slot], ([4]f32{ 5, 10, 0, 0 })[slot]);
 }
-
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    if (c.dynConst(h).perm_u >= 120) {
-        s.ap *= 1.15;
-    }
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
+    if (c.dynConst(h).perm_u >= 120) s.ap *= 1.15;
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    _ = cursor;
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, _: ?c.Vec2) bool {
     const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
     return switch (slot) {
-        1 => c.dynConst(h).recast.active() or nearestSphereIdx(g, e, pos, w_pickup_range) != null or !nearestGrabMinion(g, e, team, pos, w_pickup_range).isNone(),
-        3 => !findRTarget(g, e, pos, pos).isNone(),
+        1 => c.dynConst(h).recast.active() or nearestSphere(g, e, pos) != null or !findUnitTarget(g, e, pos, pos, false).isNone(),
+        3 => !findUnitTarget(g, e, pos, pos, true).isNone(),
         else => true,
     };
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
     const d = c.dyn(h);
-    if (slot != 1 or !d.recast.active()) return false;
-    if (h.cast_lock > 0 or h.cd[1] > 0) return false;
-    if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
-
+    if (slot != 1 or !d.recast.active() or h.cast_lock > 0 or h.cd[1] > 0) return false;
+    if (c.buf(g, e)) |b| if (c.effect.blocksCast(b)) return false;
     const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
     const delta = cursor.sub(pos);
-    const throw_dist = @min(delta.len(), w_throw_range);
-    const throw_p = g.nav.snap(pos.add(delta.norm().mul(throw_dist)));
-
-    if (g.w.get(e, .pos)) |ep| ep.face = c.dirTo(pos, throw_p).angle();
+    const throw_p = g.nav.snap(pos.add(delta.norm().mul(@min(delta.len(), K.w_throw))));
+    if (c.pos(g, e)) |ep| ep.face = c.dirTo(pos, throw_p).angle();
     g.fields.clearSlot(g, e, 1);
-
-    const rem_cd = @max(1.0, d.recast.full_cd - d.recast.elapsed);
-    const full_cd = d.recast.full_cd;
+    h.cd[1] = @max(1.0, d.recast.full_cd - d.recast.elapsed);
+    h.cd_max[1] = d.recast.full_cd;
     d.recast.reset();
-    h.cd[1] = rem_cd;
-    h.cd_max[1] = full_cd;
-
     if (d.u[6] == 1) {
-        if (findGrabbedSphere(g, e)) |sf| sf.* = .{};
+        if (findOwnField(g, e, .ground_zone, K.t_grab)) |sf| sf.* = .{};
         d.u[6] = 3;
-    } else if (d.u[6] == 2) {
-        d.u[6] = 4;
-    } else {
-        return false;
-    }
-
-    const start_p = d.pt[0];
-    const flight_dist = @max(40.0, start_p.dist(throw_p));
-    const flight_dur = std.math.clamp(flight_dist / w_throw_speed, 0.25, 0.45);
-    const speed = flight_dist / flight_dur;
-    const w_a = &def.abilities[1];
-
-    g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos, .dir = c.dirTo(pos, throw_p).angle(), .a = w_a } });
-    g.fx(throw_p, .{ .kind = .telegraph_ring, .dur = flight_dur, .radius = w_radius, .team = team, .color = w_a.color });
-
+    } else if (d.u[6] == 2) d.u[6] = 4 else return false;
+    const flight_dist = @max(40.0, d.pt[0].dist(throw_p));
+    const flight_dur = c.std.math.clamp(flight_dist / 2100.0, 0.25, 0.45);
+    g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos, .dir = c.dirTo(pos, throw_p).angle(), .a = &def.abilities[1] } });
+    g.fx(throw_p, .{ .kind = .telegraph_ring, .dur = flight_dur, .radius = K.w_r, .team = c.teamOf(g, e), .color = def.abilities[1].color });
     d.pt[1] = throw_p;
     d.pt[3].x = flight_dur + 0.10;
-    d.ent[2] = c.projectile.spawnLinear(g, .{
-        .src = e,
-        .team = team,
-        .start = start_p,
-        .dir = c.dirTo(start_p, throw_p),
-        .speed = speed,
-        .range = flight_dist,
-        .width = 40,
-        .dmg = 0,
-        .ability = w_a,
-        .color = w_a.color,
-        .size = 34,
-        .blockable = false,
-        .reflectable = false,
-        .arc_h = 1.35,
-        .no_collide = true,
-    });
+    d.ent[2] = c.spawnLinear(g, e, throw_p, &def.abilities[1], 0, .{ .start = d.pt[0], .dir = c.dirTo(d.pt[0], throw_p), .speed = flight_dist / flight_dur, .range = flight_dist, .width = 40, .dtype = .magic, .size = 34, .blockable = false, .reflectable = false, .arc_h = 1.35, .no_collide = true });
     return true;
 }
-
-pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
-    _ = g;
-    _ = e;
-    if (slot == 0 and h.spell.charges[0].max >= 2) {
-        h.cd[0] = if (h.spell.charges[0].charges > 0) @min(h.cd[0], 1.25) else h.spell.charges[0].timer;
-    }
+pub fn onAbilityCast(_: *c.Game, _: c.Entity, h: *c.comp.Hero, slot: u8) void {
+    if (slot == 0 and h.spell.charges[0].max >= 2) h.cd[0] = if (h.spell.charges[0].charges > 0) @min(h.cd[0], 1.25) else h.spell.charges[0].timer;
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = dealt;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (!flags.ability or flags.proc or tu.kind != .hero) return;
     const d = c.dyn(h);
-
-    if (g.w.get(dst, .hero)) |dh| {
-        if (dh.slot < 5) {
-            const idx: usize = dh.slot;
-            if (d.f[6 + idx] <= 0) {
-                if (d.f[1 + idx] <= 0) d.u[1 + idx] = 0;
-                d.f[1 + idx] = 4.0;
-                d.u[1 + idx] +|= 1;
-                if (d.u[1 + idx] >= 2) {
-                    d.perm_u = @min(@as(u16, 120), d.perm_u + 2);
-                    const st = g.w.get(src, .stats).?.*;
-                    h.mp = @min(st.mp, h.mp + 20.0);
-                    d.u[1 + idx] = 0;
-                    d.f[1 + idx] = 0;
-                    d.f[6 + idx] = 8.0;
-                }
-            }
+    if (c.hero(g, dst)) |dh| if (dh.slot < 5 and d.f[6 + dh.slot] <= 0) {
+        if (d.f[1 + dh.slot] <= 0) d.u[1 + dh.slot] = 0;
+        d.f[1 + dh.slot] = 4.0;
+        d.u[1 + dh.slot] +|= 1;
+        if (d.u[1 + dh.slot] >= 2) {
+            d.perm_u = @min(@as(u16, 120), d.perm_u + 2);
+            h.mp = @min(c.st(g, src).?.mp, h.mp + 20.0);
+            d.u[1 + dh.slot] = 0;
+            d.f[1 + dh.slot] = 0;
+            d.f[6 + dh.slot] = 8.0;
         }
-    }
-
-    if (d.perm_u >= 100 and d.f[11] > 0 and dst.eql(d.ent[3])) {
-        if (g.w.get(dst, .health)) |dhp| {
-            if (dhp.hp > 0 and dhp.hp < dhp.max * 0.15) {
-                g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 180, .a = &def.abilities[3], .src = src, .variant = 2 } });
-                g.hit(.{ .src = src, .dst = dst, .amount = dhp.hp + dhp.shield + 999.0, .dtype = .true_damage, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
-            }
-        }
-    }
+    };
+    if (d.perm_u >= 100 and d.f[11] > 0 and dst.eql(d.ent[3])) if (c.hp(g, dst)) |dhp| if (dhp.hp > 0 and dhp.hp < dhp.max * 0.15) {
+        g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 180, .a = &def.abilities[3], .src = src, .variant = 2 } });
+        g.hit(.{ .src = src, .dst = dst, .amount = dhp.hp + dhp.shield + 999.0, .dtype = .true_damage, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
+    };
 }
-
-pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_kind: data.UnitKind) void {
-    _ = g;
-    _ = killer;
-    _ = victim;
-    if (victim_kind == .siege) {
-        const d = c.dyn(kh);
-        d.perm_u = @min(@as(u16, 120), d.perm_u + 1);
-    }
+pub fn onKill(_: *c.Game, _: c.Entity, kh: *c.comp.Hero, _: c.Entity, victim_kind: c.data.UnitKind) void {
+    if (victim_kind == .siege) c.dyn(kh).perm_u = @min(@as(u16, 120), c.dyn(kh).perm_u + 1);
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const d = c.dyn(h);
-    const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-
+    const d = c.dyn(ctx.h);
+    const pos = c.posOf(ctx.g, ctx.e);
+    const team = c.teamOf(ctx.g, ctx.e);
     switch (ctx.slot) {
         0 => {
             const delta = ctx.cursor.sub(pos);
-            const dist = @min(delta.len(), ctx.spell.def.range);
-            const dst = g.nav.snap(pos.add(delta.norm().mul(dist)));
-            g.fx(dst, .{ .kind = .telegraph_ring, .dur = q_delay, .radius = q_radius, .team = team, .color = ctx.spell.def.color });
-            g.emit(.{ .area = .{ .p = dst, .dir = 0, .radius = q_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
-            if (g.fields.spawnGroundZone(e, team, dst, q_radius, q_delay + 0.20, 0, ctx.dmg, .magic)) |idx| {
-                g.fields.list[idx].tag = q_pending_tag;
-                g.fields.list[idx].slot = 0;
-                g.fields.list[idx].no_vfx = true;
-            }
+            const dst = ctx.g.nav.snap(pos.add(delta.norm().mul(@min(delta.len(), ctx.spell.def.range))));
+            ctx.g.fx(dst, .{ .kind = .telegraph_ring, .dur = K.q_del, .radius = K.q_r, .team = team, .color = ctx.spell.def.color });
+            ctx.g.emit(.{ .area = .{ .p = dst, .dir = 0, .radius = K.q_r, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
+            _ = c.spawnZone(ctx.g, ctx.e, dst, K.q_r, K.q_del + 0.20, .{ .slot = 0, .tag = K.t_q, .dmg = ctx.dmg, .no_vfx = true });
         },
         1 => {
-            if (nearestSphereIdx(g, e, pos, w_pickup_range)) |s_idx| {
-                const sf = &g.fields.list[s_idx];
-                sf.tag = sphere_grabbed_tag;
+            if (nearestSphere(ctx.g, ctx.e, pos)) |sf| {
+                sf.tag = K.t_grab;
                 sf.slot = 1;
-                sf.left = sphere_dur;
-                sf.dur = sphere_dur;
+                sf.left = K.sph_dur;
+                sf.dur = K.sph_dur;
                 d.u[6] = 1;
                 d.ent[1] = .none;
                 d.pt[0] = sf.p;
             } else {
-                const grab = nearestGrabMinion(g, e, team, pos, w_pickup_range);
+                const grab = findUnitTarget(ctx.g, ctx.e, pos, pos, false);
                 if (grab.isNone()) return;
                 d.u[6] = 2;
                 d.ent[1] = grab;
-                d.pt[0] = c.posOf(g, grab);
-                if (g.w.get(grab, .mover)) |gm| c.movement.stop(gm);
+                d.pt[0] = c.posOf(ctx.g, grab);
+                if (c.mov(ctx.g, grab)) |gm| c.movement.stop(gm);
             }
-            const full_cd = h.cd[1];
             d.f[0] = ctx.dmg;
-            h.cd[1] = 0.25;
-            d.recast.arm(full_cd, w_hold_dur, 2);
-            if (g.fields.spawnTether(e, if (d.u[6] == 2) d.ent[1] else .none, team, pos, 1400, w_hold_dur + 0.5, 0, .magic)) |tidx| {
-                g.fields.list[tidx].tag = w_tether_tag;
-                g.fields.list[tidx].slot = 1;
-                g.fields.list[tidx].resolve_pull = false;
-                g.fields.list[tidx].static_target = true;
-                g.fields.list[tidx].p2 = d.pt[0];
-            }
+            d.recast.arm(ctx.h.cd[1], K.w_hold, 2);
+            ctx.h.cd[1] = 0.25;
+            if (ctx.g.fields.allocSlot()) |fi| ctx.g.fields.list[fi] = .{ .kind = .tether, .owner = ctx.e, .target = if (d.u[6] == 2) d.ent[1] else .none, .team = team, .p = pos, .p2 = d.pt[0], .radius = 1400, .left = K.w_hold + 0.5, .dur = K.w_hold + 0.5, .tag = K.t_w, .slot = 1, .resolve_pull = false, .static_target = true };
         },
         2 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const cone_angle = dir.angle();
             const evolved = d.perm_u >= 80;
-            const half_ang: f32 = if (evolved) e_half_angle_evo else e_half_angle_base;
-
-            var damaged: [32]Entity = @splat(.none);
+            const half_ang = if (evolved) K.e_evo else K.e_ang;
+            var damaged: [32]c.Entity = @splat(.none);
             var damaged_n: usize = 0;
-
-            g.emit(.{ .area = .{ .p = pos, .dir = cone_angle, .radius = e_cone_range, .a = ctx.spell.def, .src = e } });
-            const cone_hits = c.effect.queryCone(g, e, team, pos, cone_angle, e_cone_range, half_ang, .{});
-            for (cone_hits.slice()) |dst| {
-                if (c.kits.realmIsolated(g, e, dst)) continue;
-                g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                const push_amt = @max(400.0, 800.0 - pos.dist(c.posOf(g, dst)) * 0.5);
-                c.effect.displaceUnit(g, dst, pos, push_amt);
-                if (evolved) _ = c.effect.applyCc(g, e, dst, .slow, e_stun_dur, 0.45);
-                if (damaged_n < damaged.len) {
-                    damaged[damaged_n] = dst;
-                    damaged_n += 1;
-                }
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = cone_angle, .radius = K.e_r, .a = ctx.spell.def, .src = ctx.e } });
+            for (c.effect.queryCone(ctx.g, ctx.e, team, pos, cone_angle, K.e_r, half_ang, .{}).slice()) |dst| {
+                if (c.kits.realmIsolated(ctx.g, ctx.e, dst)) continue;
+                ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+                c.displaceUnit(ctx.g, dst, pos, @max(400.0, 800.0 - pos.dist(c.posOf(ctx.g, dst)) * 0.5));
+                if (evolved) _ = c.applyCc(ctx.g, ctx.e, dst, .slow, K.e_stun, 0.45);
+                _ = addUnique(&damaged, &damaged_n, dst);
             }
-
-            for (&g.fields.list) |*f| {
-                if (f.kind != .ground_zone or f.tag != sphere_tag or f.left <= 0 or !f.owner.eql(e)) continue;
+            for (&ctx.g.fields.list) |*f| {
+                if (f.kind != .ground_zone or f.tag != K.t_sph or f.left <= 0 or !f.owner.eql(ctx.e)) continue;
                 const rel = f.p.sub(pos);
                 const dist = rel.len();
-                if (dist > e_cone_range + sphere_radius) continue;
-                if (dist > 80 and @abs(c.math.lerpAngle(0, rel.angle() - cone_angle, 1)) > half_ang + 0.15) continue;
-
+                if (dist > K.e_r + K.sph_r or (dist > 80 and @abs(c.math.lerpAngle(0, rel.angle() - cone_angle, 1)) > half_ang + 0.15)) continue;
                 const sdir = if (dist < 5) dir else rel.norm();
                 const old_p = f.p;
-                const end_p = g.nav.snap(pos.add(sdir.mul(e_sphere_push_range)));
+                const end_p = ctx.g.nav.snap(pos.add(sdir.mul(1200)));
                 const travel = @max(80.0, old_p.dist(end_p));
-                const travel_dur = travel / e_sphere_speed;
                 f.* = .{};
-
-                const pe = c.projectile.spawnLinear(g, .{
-                    .src = e,
-                    .team = team,
-                    .start = old_p,
-                    .dir = sdir,
-                    .speed = e_sphere_speed,
-                    .range = travel,
-                    .width = 85,
-                    .dmg = 0,
-                    .dtype = .magic,
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .size = 36,
-                    .blockable = true,
-                    .reflectable = false,
-                    .no_collide = true,
-                });
-                if (g.w.get(pe, .proj)) |pr| {
+                const pe = c.spawnLinear(ctx.g, ctx.e, end_p, ctx.spell.def, 0, .{ .start = old_p, .dir = sdir, .speed = K.e_spd, .range = travel, .width = 85, .dtype = .magic, .size = 36, .reflectable = false, .no_collide = true });
+                if (ctx.g.w.get(pe, .proj)) |pr| {
                     const copy_n = @min(damaged_n, pr.hits.len);
-                    for (0..copy_n) |ci| pr.hits[ci] = damaged[ci];
+                    @memcpy(pr.hits[0..copy_n], damaged[0..copy_n]);
                     pr.nhits = @intCast(copy_n);
                 }
-                if (g.fields.spawnGroundZone(e, team, old_p, 85, travel_dur + 0.4, 0, ctx.dmg, .magic)) |tidx| {
-                    g.fields.list[tidx].tag = e_flying_sphere_tag;
-                    g.fields.list[tidx].slot = 2;
-                    g.fields.list[tidx].no_vfx = true;
-                    g.fields.list[tidx].target = pe;
-                    g.fields.list[tidx].p2 = end_p;
-                }
+                if (ctx.g.fields.allocSlot()) |fi| ctx.g.fields.list[fi] = .{ .kind = .ground_zone, .owner = ctx.e, .target = pe, .team = team, .p = old_p, .p2 = end_p, .radius = 85, .left = travel / K.e_spd + 0.4, .dur = travel / K.e_spd + 0.4, .slot = 2, .tag = K.t_fly, .dmg = ctx.dmg, .no_vfx = true };
             }
         },
         3 => {
-            const tgt = findRTarget(g, e, pos, ctx.cursor);
+            const tgt = findUnitTarget(ctx.g, ctx.e, pos, ctx.cursor, true);
             if (tgt.isNone()) return;
             d.ent[3] = tgt;
             d.f[11] = 1.5;
-
             var queued: usize = 0;
-            for (&g.fields.list) |*f| {
-                if (queued >= r_max_bonus_spheres) break;
-                if (f.kind != .ground_zone or f.tag != sphere_tag or f.left <= 0 or !f.owner.eql(e)) continue;
-                f.tag = r_queued_sphere_tag;
-                f.left = sphere_dur;
-                f.dur = sphere_dur;
-                queued += 1;
+            for (&ctx.g.fields.list) |*f| {
+                if (queued >= 4) break;
+                if (f.kind == .ground_zone and f.tag == K.t_sph and f.left > 0 and f.owner.eql(ctx.e)) {
+                    f.tag = K.t_r_q;
+                    f.left = K.sph_dur;
+                    f.dur = K.sph_dur;
+                    queued += 1;
+                }
             }
-
-            const base_ang = c.dirTo(pos, c.posOf(g, tgt)).angle() - 0.55;
-            const start0 = pos.add(Vec2.fromAngle(base_ang).mul(55.0));
-            spawnRSphereBolt(g, e, h, team, start0, tgt, ctx.dmg, 1650.0, 0);
+            spawnRSphereBolt(ctx.g, ctx.e, pos.add(c.Vec2.fromAngle(c.dirTo(pos, c.posOf(ctx.g, tgt)).angle() - 0.55).mul(55.0)), tgt, ctx.dmg, 1650.0, 0);
             d.u[7] = 2 | (1 << 4);
-            d.pt[2].x = r_stagger_dt;
-            d.pt[2].y = ctx.dmg;
+            d.pt[2] = .{ .x = K.r_dt, .y = ctx.dmg };
         },
         else => {},
     }
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
-
     if (d.u[0] == 0) d.u[0] = 1;
     if (h.level > d.u[0]) {
-        const gained = @as(u16, h.level - d.u[0]) * 5;
-        d.perm_u = @min(@as(u16, 120), d.perm_u + gained);
+        d.perm_u = @min(@as(u16, 120), d.perm_u + @as(u16, h.level - d.u[0]) * 5);
         d.u[0] = h.level;
     }
-
-    for (d.f[1..6], d.u[1..6]) |*wt, *cnt| {
-        if (wt.* > 0) {
-            wt.* -= c.dt;
-            if (wt.* <= 0) {
-                wt.* = 0;
-                cnt.* = 0;
-            }
-        }
-    }
-    for (d.f[6..11]) |*icd| {
-        if (icd.* > 0) icd.* = @max(0, icd.* - c.dt);
-    }
-
-    if (d.f[11] > 0) {
-        d.f[11] = @max(0, d.f[11] - c.dt);
-        if (d.f[11] <= 0) d.ent[3] = .none;
-    }
-
+    for (d.f[1..6], d.u[1..6]) |*wt, *cnt| if (c.tickWindow(wt)) {
+        cnt.* = 0;
+    };
+    for (d.f[6..11]) |*icd| c.tickDown(icd, c.dt);
+    if (c.tickWindow(&d.f[11])) d.ent[3] = .none;
     if (h.cast_lock > 0 and h.cast.slot == 2) {
         if (d.pt[3].y == 0) {
             d.pt[3].y = 1;
-            const half_ang: f32 = if (d.perm_u >= 80) e_half_angle_evo else e_half_angle_base;
-            g.fx(pos, .{
-                .kind = .telegraph_cone,
-                .dur = h.cast_lock + 0.02,
-                .dir = c.dirTo(pos, h.cast.at).angle(),
-                .radius = e_cone_range,
-                .width = half_ang,
-                .team = team,
-                .color = def.abilities[2].color,
-            });
+            g.fx(pos, .{ .kind = .telegraph_cone, .dur = h.cast_lock + 0.02, .dir = c.dirTo(pos, h.cast.at).angle(), .radius = K.e_r, .width = if (d.perm_u >= 80) K.e_evo else K.e_ang, .team = team, .color = def.abilities[2].color });
         }
-    } else {
-        d.pt[3].y = 0;
-    }
-
+    } else d.pt[3].y = 0;
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
-        if (f.tag == q_pending_tag and (f.dur - f.left) >= q_delay) {
+        if (f.tag == K.t_q and (f.dur - f.left) >= K.q_del) {
             const det_p = f.p;
             const det_dmg = f.dmg;
             f.* = .{};
-            spawnSphere(g, e, team, det_p);
-            g.emit(.{ .area = .{ .p = det_p, .dir = 0, .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 2 } });
-            _ = c.circleHit(g, e, det_p, q_radius, &def.abilities[0], det_dmg, .{}, .{});
-        } else if (f.tag == e_flying_sphere_tag) {
+            spawnSphere(g, e, det_p);
+            _ = c.burstHit(g, e, det_p, K.q_r, &def.abilities[0], det_dmg, .{ .variant = 2 });
+        } else if (f.tag == K.t_fly) {
             if (!f.target.isNone()) if (g.w.get(f.target, .proj)) |pr| {
                 const cur_p = c.posOf(g, f.target);
                 const step_d = f.p.dist(cur_p);
                 if (step_d > 1.0) {
-                    const seg_hits = c.effect.queryRect(g, e, team, f.p, cur_p.sub(f.p).angle(), step_d, 85, .{});
-                    for (seg_hits.slice()) |dst| {
+                    for (c.effect.queryRect(g, e, team, f.p, cur_p.sub(f.p).angle(), step_d, 85, .{}).slice()) |dst| {
                         if (c.kits.realmIsolated(g, e, dst)) continue;
-                        _ = c.effect.applyCc(g, e, dst, .stun, e_stun_dur, 0);
-                        const already = for (pr.hits[0..pr.nhits]) |prev| {
-                            if (prev.eql(dst)) break true;
-                        } else false;
-                        if (!already) {
-                            g.hit(.{ .src = e, .dst = dst, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                            if (pr.nhits < pr.hits.len) {
-                                pr.hits[pr.nhits] = dst;
-                                pr.nhits += 1;
-                            }
-                        }
+                        _ = c.applyCc(g, e, dst, .stun, K.e_stun, 0);
+                        if (addUnique(&pr.hits, &pr.nhits, dst)) g.hit(.{ .src = e, .dst = dst, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
                     }
                     f.p = cur_p;
                 }
@@ -685,226 +286,138 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             };
             if (f.p.dist(f.p2) <= 150.0) {
                 const final_d = f.p.dist(f.p2);
-                if (final_d > 1.0) {
-                    const seg_hits = c.effect.queryRect(g, e, team, f.p, f.p2.sub(f.p).angle(), final_d, 85, .{});
-                    for (seg_hits.slice()) |dst| {
-                        if (c.kits.realmIsolated(g, e, dst)) continue;
-                        _ = c.effect.applyCc(g, e, dst, .stun, e_stun_dur, 0);
-                    }
-                }
-                spawnSphere(g, e, team, f.p2);
+                if (final_d > 1.0) for (c.effect.queryRect(g, e, team, f.p, f.p2.sub(f.p).angle(), final_d, 85, .{}).slice()) |dst| if (!c.kits.realmIsolated(g, e, dst)) {
+                    _ = c.applyCc(g, e, dst, .stun, K.e_stun, 0);
+                };
+                spawnSphere(g, e, f.p2);
             }
             f.* = .{};
-        } else if (f.tag == r_drop_tracker_tag) {
+        } else if (f.tag == K.t_r_drop) {
+            const r3 = if (!d.ent[3].isNone() and g.aliveUnit(d.ent[3]) != null) c.posOf(g, d.ent[3]) else null;
             if (f.target.isNone() or g.w.get(f.target, .proj) == null) {
-                const drop_center = if (!d.ent[3].isNone() and g.aliveUnit(d.ent[3]) != null) c.posOf(g, d.ent[3]) else f.p;
-                const ang = @as(f32, @floatFromInt(countSpheres(g, e))) * 1.85 + 0.4;
-                spawnSphere(g, e, team, g.nav.snap(drop_center.add(Vec2.fromAngle(ang).mul(145.0))));
+                spawnSphere(g, e, g.nav.snap((r3 orelse f.p).add(c.Vec2.fromAngle(@as(f32, @floatFromInt(countSpheres(g, e))) * 1.85 + 0.4).mul(145.0))));
                 f.* = .{};
-            } else if (!d.ent[3].isNone() and g.aliveUnit(d.ent[3]) != null) {
-                f.p = c.posOf(g, d.ent[3]);
-            }
+            } else if (r3) |rp| f.p = rp;
         }
     }
-
     if (d.recast.active()) {
-        const hover = wHoverPos(g, e);
-        d.pt[0] = d.pt[0].lerp(hover, @min(1.0, c.dt * 14.0));
+        d.pt[0] = d.pt[0].lerp(g.nav.snap(pos.add(c.Vec2.fromAngle((if (c.pos(g, e)) |p| p.face else 0) - 2.35).mul(110.0))), @min(1.0, c.dt * 14.0));
         var valid = true;
         if (d.u[6] == 1) {
-            if (findGrabbedSphere(g, e)) |sf| {
+            if (findOwnField(g, e, .ground_zone, K.t_grab)) |sf| {
                 sf.p = d.pt[0];
-                sf.left = sphere_dur;
+                sf.left = K.sph_dur;
             } else valid = false;
-        } else if (d.u[6] == 2) {
-            if (!d.ent[1].isNone() and g.aliveUnit(d.ent[1]) != null) {
-                if (g.w.get(d.ent[1], .pos)) |gp| {
-                    gp.p = d.pt[0];
-                    gp.prev = d.pt[0];
-                }
-                if (g.w.get(d.ent[1], .mover)) |gm| c.movement.stop(gm);
-            } else valid = false;
-        } else valid = false;
-
-        if (findWTether(g, e)) |tf| {
+        } else if (d.u[6] == 2 and !d.ent[1].isNone() and g.aliveUnit(d.ent[1]) != null) snapTarget(g, d.ent[1], d.pt[0], true) else valid = false;
+        if (findOwnField(g, e, .tether, K.t_w)) |tf| {
             tf.p = pos;
             tf.p2 = d.pt[0];
             tf.left = @max(tf.left, 0.5);
         }
-
-        if (!valid) {
-            const rem_cd = @max(1.0, d.recast.full_cd - d.recast.elapsed);
-            d.recast.reset();
+        if (if (!valid) @max(1.0, d.recast.full_cd - d.recast.elapsed) else if (d.recast.tick(c.dt)) |full_cd| blk: {
+            if (d.u[6] == 1) if (findOwnField(g, e, .ground_zone, K.t_grab)) |sf| {
+                sf.tag = K.t_sph;
+                sf.slot = 0;
+            };
+            break :blk @max(1.0, full_cd - K.w_hold);
+        } else null) |cd| {
+            if (!valid) d.recast.reset();
             g.fields.clearSlot(g, e, 1);
             d.u[6] = 0;
             d.ent[1] = .none;
-            h.cd[1] = rem_cd;
-        } else if (d.recast.tick(c.dt)) |full_cd| {
-            if (d.u[6] == 1) {
-                if (findGrabbedSphere(g, e)) |sf| {
-                    sf.tag = sphere_tag;
-                    sf.slot = 0;
-                }
-            }
-            g.fields.clearSlot(g, e, 1);
-            d.u[6] = 0;
-            d.ent[1] = .none;
-            h.cd[1] = @max(1.0, full_cd - w_hold_dur);
+            h.cd[1] = cd;
         }
     } else if (d.u[6] == 3 or d.u[6] == 4) {
         d.pt[3].x -= c.dt;
-        if (d.u[6] == 4 and !d.ent[1].isNone() and g.aliveUnit(d.ent[1]) != null and !d.ent[2].isNone() and g.w.get(d.ent[2], .pos) != null) {
-            const pp = c.posOf(g, d.ent[2]);
-            if (g.w.get(d.ent[1], .pos)) |gp| {
-                gp.p = pp;
-                gp.prev = pp;
+        if (d.u[6] == 4 and !d.ent[1].isNone() and g.aliveUnit(d.ent[1]) != null and !d.ent[2].isNone() and c.pos(g, d.ent[2]) != null) snapTarget(g, d.ent[1], c.posOf(g, d.ent[2]), false);
+        if (d.ent[2].isNone() or g.w.get(d.ent[2], .proj) == null or d.pt[3].x <= 0) {
+            const grabbed = d.ent[1];
+            if (d.u[6] == 3) spawnSphere(g, e, d.pt[1]) else if (!grabbed.isNone() and g.aliveUnit(grabbed) != null) snapTarget(g, grabbed, d.pt[1], true);
+            d.u[6] = 0;
+            d.ent[1..3].* = .{ .none, .none };
+            d.pt[3].x = 0;
+            const dmg = if (d.f[0] > 0) d.f[0] else c.abilityOf(h, 1).damage(h.rank[1], c.st(g, e).?.*);
+            d.f[0] = 0;
+            g.emit(.{ .area = .{ .p = d.pt[1], .dir = 0, .radius = K.w_r, .a = &def.abilities[1], .src = e } });
+            for (c.effect.queryCircle(g, e, team, d.pt[1], K.w_r, .{}).slice()) |dst| {
+                if (c.kits.realmIsolated(g, e, dst)) continue;
+                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
+                if (d.perm_u >= 60) g.hit(.{ .src = e, .dst = dst, .amount = dmg * 0.12, .dtype = .true_damage, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
+                _ = c.applyCc(g, e, dst, .slow, 1.5, 0.25);
             }
         }
-        const landed = d.ent[2].isNone() or g.w.get(d.ent[2], .proj) == null or d.pt[3].x <= 0;
-        if (landed) {
-            landW(g, e, h, team, d.pt[1]);
-        }
     }
-
-    if ((d.u[7] & 0xF) > 0 or blk: {
-        for (g.fields.list) |f| {
-            if (f.kind == .ground_zone and f.tag == r_queued_sphere_tag and f.left > 0 and f.owner.eql(e)) break :blk true;
-        }
-        break :blk false;
-    }) {
+    if ((d.u[7] & 0xF) > 0 or findOwnField(g, e, .ground_zone, K.t_r_q) != null) {
         if (!d.ent[3].isNone() and g.aliveUnit(d.ent[3]) != null) {
             d.pt[2].x -= c.dt;
             while (d.pt[2].x <= 0) {
-                d.pt[2].x += r_stagger_dt;
-                var rem_base: u8 = d.u[7] & 0xF;
-                var bolt_idx: u8 = d.u[7] >> 4;
-                if (rem_base > 0) {
-                    const ang = c.dirTo(pos, c.posOf(g, d.ent[3])).angle() + (@as(f32, @floatFromInt(rem_base)) - 1.5) * 0.55;
-                    const start = pos.add(Vec2.fromAngle(ang).mul(55.0));
-                    spawnRSphereBolt(g, e, h, team, start, d.ent[3], d.pt[2].y, 1700.0, bolt_idx);
-                    rem_base -= 1;
-                    bolt_idx = (bolt_idx + 1) & 0xF;
-                    d.u[7] = rem_base | (bolt_idx << 4);
-                } else {
-                    var found_q: ?*c.field.Field = null;
-                    for (&g.fields.list) |*f| {
-                        if (f.kind == .ground_zone and f.tag == r_queued_sphere_tag and f.left > 0 and f.owner.eql(e)) {
-                            found_q = f;
-                            break;
-                        }
-                    }
-                    if (found_q) |qf| {
-                        const start = qf.p;
-                        qf.* = .{};
-                        spawnRSphereBolt(g, e, h, team, start, d.ent[3], d.pt[2].y, 1800.0, bolt_idx);
-                        bolt_idx = (bolt_idx + 1) & 0xF;
-                        d.u[7] = rem_base | (bolt_idx << 4);
-                    } else break;
-                }
+                d.pt[2].x += K.r_dt;
+                var rem: u8 = d.u[7] & 0xF;
+                const bi: u8 = d.u[7] >> 4;
+                if (rem > 0) {
+                    spawnRSphereBolt(g, e, pos.add(c.Vec2.fromAngle(c.dirTo(pos, c.posOf(g, d.ent[3])).angle() + (@as(f32, @floatFromInt(rem)) - 1.5) * 0.55).mul(55.0)), d.ent[3], d.pt[2].y, 1700.0, bi);
+                    rem -= 1;
+                } else if (findOwnField(g, e, .ground_zone, K.t_r_q)) |qf| {
+                    const start = qf.p;
+                    qf.* = .{};
+                    spawnRSphereBolt(g, e, start, d.ent[3], d.pt[2].y, 1800.0, bi);
+                } else break;
+                d.u[7] = rem | (((bi + 1) & 0xF) << 4);
             }
         } else {
             d.u[7] = 0;
-            for (&g.fields.list) |*f| {
-                if (f.kind == .ground_zone and f.tag == r_queued_sphere_tag and f.owner.eql(e)) f.tag = sphere_tag;
-            }
+            for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.tag == K.t_r_q and f.owner.eql(e)) {
+                f.tag = K.t_sph;
+            };
         }
     }
-
     if (d.perm_u >= 40 and h.rank[0] > 0) {
-        const q_a = &data.hero(h.kind).abilities[0];
-        const q_cd = q_a.cooldown(h.rank[0], g.w.get(e, .stats).?.*);
-        if (h.spell.charges[0].max < 2) {
-            c.spellbook.initCharges(h, 0, 2, q_cd, 2);
-        } else {
-            h.spell.charges[0].recharge = @max(0.1, q_cd);
-        }
-        if (h.spell.charges[0].charges > 0 and h.cd[0] > 1.25) {
-            h.cd[0] = 0;
-        }
+        const q_cd = c.abilityOf(h, 0).cooldown(h.rank[0], c.st(g, e).?.*);
+        if (h.spell.charges[0].max < 2) c.spellbook.initCharges(h, 0, 2, q_cd, 2) else h.spell.charges[0].recharge = @max(0.1, q_cd);
+        if (h.spell.charges[0].charges > 0 and h.cd[0] > 1.25) h.cd[0] = 0;
     }
 }
 
+const t = c.std.testing;
 test "syndra Q delays 0.6s with telegraph and spawns sphere, W grabs with tether and throws in arc, E launches sphere to stun" {
-    const g = try c.testDuel(.syndra);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6850, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    try std.testing.expect(c.dyn(h).perm_u >= 80);
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    var saw_q_telegraph = false;
-    var fq_q = g.w.query(&.{.fx});
-    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
-        saw_q_telegraph = true;
-    };
-    try std.testing.expect(saw_q_telegraph);
-    try std.testing.expectEqual(@as(u8, 0), countSpheres(g, p));
-    c.runSim(g, 0.55);
-    try std.testing.expectEqual(@as(u8, 1), countSpheres(g, p));
-
-    const hp0 = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.30);
-    try std.testing.expect(c.dyn(h).recast.active());
-    var saw_w_tether = false;
-    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 1 and f.owner.eql(p)) {
-        saw_w_tether = true;
-    };
-    try std.testing.expect(saw_w_tether);
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.10);
-    var saw_w_telegraph = false;
-    var fq_w = g.w.query(&.{.fx});
-    while (fq_w.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
-        saw_w_telegraph = true;
-    };
-    try std.testing.expect(saw_w_telegraph);
-    c.runSim(g, 0.45);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-
-    g.teleport(foe, .{ .x = 7200, .y = 7000 });
-    g.tick();
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.70);
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
-    c.runSim(g, 0.10);
-    var saw_e_telegraph = false;
-    var fq_e = g.w.query(&.{.fx});
-    while (fq_e.next()) |r| if (r.get(.fx).kind == .telegraph_cone) {
-        saw_e_telegraph = true;
-    };
-    try std.testing.expect(saw_e_telegraph);
-    c.runSim(g, 0.55);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    var r = try c.Rig.init(.syndra);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(6850, 7000);
+    const h = c.hero(r.g, r.me).?;
+    try t.expect(c.dyn(h).perm_u >= 80);
+    r.cast(0, .{ .x = 6650, .y = 7000 });
+    r.run(0.15);
+    try t.expect(r.hasFx(.telegraph_ring) and countSpheres(r.g, r.me) == 0);
+    r.run(0.55);
+    try t.expectEqual(@as(u8, 1), countSpheres(r.g, r.me));
+    const hp0 = r.foeHp(r.foe);
+    r.cast(1, .{ .x = 6650, .y = 7000 });
+    r.run(0.30);
+    try t.expect(c.dyn(h).recast.active() and findOwnField(r.g, r.me, .tether, K.t_w) != null);
+    r.cast(1, .{ .x = 6850, .y = 7000 });
+    r.run(0.10);
+    try t.expect(r.hasFx(.telegraph_ring));
+    r.run(0.45);
+    try t.expect(r.foeHp(r.foe) < hp0 and r.hasBuff(r.foe, .slow));
+    r.foeAt(7200, 7000);
+    r.cast(0, .{ .x = 6650, .y = 7000 });
+    r.run(0.70);
+    r.cast(2, .{ .x = 7200, .y = 7000 });
+    r.run(0.10);
+    try t.expect(r.hasFx(.telegraph_cone));
+    r.run(0.55);
+    try t.expect(r.hasBuff(r.foe, .stun));
 }
-
 test "syndra R fires 3 base + up to 4 active spheres staggered, drops spheres, and executes at 100 splinters" {
-    const g = try c.testDuel(.syndra);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6750, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    c.dyn(h).perm_u = 120;
-    spawnSphere(g, p, 0, .{ .x = 6500, .y = 7050 });
-    spawnSphere(g, p, 0, .{ .x = 6500, .y = 6950 });
-    spawnSphere(g, p, 0, .{ .x = 6550, .y = 7050 });
-    spawnSphere(g, p, 0, .{ .x = 6550, .y = 6950 });
-
-    const fhp = g.w.get(foe, .health).?;
-    fhp.hp = fhp.max * 0.20;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 1.2);
-    try std.testing.expect(!g.w.get(foe, .unit).?.alive);
+    var r = try c.Rig.init(.syndra);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(6750, 7000);
+    c.dyn(c.hero(r.g, r.me).?).perm_u = 120;
+    for ([_]c.Vec2{ .{ .x = 6500, .y = 7050 }, .{ .x = 6500, .y = 6950 }, .{ .x = 6550, .y = 7050 }, .{ .x = 6550, .y = 6950 } }) |sp| spawnSphere(r.g, r.me, sp);
+    c.hp(r.g, r.foe).?.hp = c.hp(r.g, r.foe).?.max * 0.20;
+    r.cast(3, .{ .x = 6750, .y = 7000 });
+    r.run(1.2);
+    try t.expect(!c.unit(r.g, r.foe).?.alive);
 }

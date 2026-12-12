@@ -1,40 +1,6 @@
 const c = @import("common.zig");
-const style = @import("../../style.zig");
-const std = c.std;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
 
-const bravado_charges_u: usize = 0;
-const q_init_u: usize = 1;
-const bastion_active_u: usize = 2;
-const bravado_timer_f: usize = 0;
-const r_delay_f: usize = 1;
-const r_invuln_f: usize = 2;
-const bastion_ent: usize = 0;
-const e_self_fx_ent: usize = 1;
-const e_ally_fx_ent: usize = 2;
-const r_self_fx_ent: usize = 3;
-const e_dir_pt: usize = 0;
-const e_ally_dir_pt: usize = 1;
-const r_ally_prev_pt: usize = 2;
-
-const bastion_stat_tag: f32 = 2.0;
-const r_invuln_tag: f32 = 3.0;
-
-const bravado_dur: f32 = 4.0;
-const q_radius: f32 = 325.0;
-const q_recharge: f32 = 15.0;
-const q_max_charges: u8 = 5;
-const w_link_range: f32 = 1300.0;
-const w_shield_dur: f32 = 2.5;
-const e_range: f32 = 575.0;
-const e_half_width: f32 = 70.0;
-const e_channel_dur: f32 = 1.0;
-const e_stun_dur: f32 = 1.5;
-const r_radius: f32 = 400.0;
-const r_delay_dur: f32 = 2.5;
-const r_invuln_dur: f32 = 2.5;
+const K = .{ .q_r = @as(f32, 325.0), .w_link = @as(f32, 1300.0), .w_dur = @as(f32, 2.5), .e_r = @as(f32, 575.0), .e_hw = @as(f32, 70.0), .e_dur = @as(f32, 1.0), .e_stun = @as(f32, 1.5), .r_r = @as(f32, 400.0), .r_dur = @as(f32, 2.5), .w_tag = @as(f32, 2.0), .r_tag = @as(f32, 3.0) };
 
 pub const def: c.data.HeroDef = .{
     .name = "塔里克",
@@ -49,307 +15,115 @@ pub const def: c.data.HeroDef = .{
     .skill_order = .{ 2, 1, 0 },
     .build = &.{ .dorans_shield, .steelcaps, .sunfire_aegis, .thornmail, .unending_despair, .jaksho, .spirit_visage },
     .abilities = .{
-        .{
-            .name = "星之触碰",
-            .desc = "消耗全部充能（至多5层）治疗自身、周围友军以及壁垒连接友军周围的同伴。",
-            .kind = .special,
-            .style = .mend,
-            .cd = 3,
-            .mana = 60,
-            .range = q_radius,
-            .radius = q_radius,
-            .windup = 0.25,
-            .recover = 0.1,
-        },
-        .{
-            .name = "壁垒",
-            .desc = "被动提升护甲并与一名友军建立壁垒连接共享护甲和技能释放；主动为自身与目标友军提供基于最大生命值的护盾。",
-            .kind = .special,
-            .style = .buff_shield,
-            .cd = 15,
-            .mana = 60,
-            .range = 800,
-            .buff_dur = w_shield_dur,
-            .windup = 0.2,
-            .recover = 0.1,
-        },
-        .{
-            .name = "炫光",
-            .desc = "1秒延迟后从自身与壁垒友军处射出星光，对沿途敌人造成魔法伤害并眩晕1.5秒。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 16,
-            .cd_per = 1,
-            .mana = 40,
-            .dmg = 90,
-            .dmg_per = 40,
-            .ap = 0.5,
-            .dtype = .magic,
-            .range = e_range,
-            .radius = e_half_width,
-            .windup = 0,
-            .recover = 0.1,
-            .cc = .stun,
-            .cc_dur = e_stun_dur,
-        },
-        .{
-            .name = "宇宙光辉",
-            .desc = "2.5秒延迟后召唤星辉降临自身与壁垒友军周围，使自己与附近友军在2.5秒内免疫伤害。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 180,
-            .cd_per = 30,
-            .mana = 100,
-            .range = r_radius,
-            .radius = r_radius,
-            .windup = 0,
-            .recover = 0.1,
-        },
+        .{ .name = "星之触碰", .desc = "消耗全部充能（至多5层）治疗自身、周围友军以及壁垒连接友军周围的同伴。", .kind = .special, .style = .mend, .cd = 3, .mana = 60, .range = K.q_r, .radius = K.q_r, .windup = 0.25, .recover = 0.1 },
+        .{ .name = "壁垒", .desc = "被动提升护甲并与一名友军建立壁垒连接共享护甲和技能释放；主动为自身与目标友军提供基于最大生命值的护盾。", .kind = .special, .style = .buff_shield, .cd = 15, .mana = 60, .range = 800, .buff_dur = K.w_dur, .windup = 0.2, .recover = 0.1 },
+        .{ .name = "炫光", .desc = "1秒延迟后从自身与壁垒友军处射出星光，对沿途敌人造成魔法伤害并眩晕1.5秒。", .kind = .special, .style = .ult_control, .cd = 16, .cd_per = 1, .mana = 40, .dmg = 90, .dmg_per = 40, .ap = 0.5, .dtype = .magic, .range = K.e_r, .radius = K.e_hw, .windup = 0, .recover = 0.1, .cc = .stun, .cc_dur = K.e_stun },
+        .{ .name = "宇宙光辉", .desc = "2.5秒延迟后召唤星辉降临自身与壁垒友军周围，使自己与附近友军在2.5秒内免疫伤害。", .kind = .special, .style = .ult_burst, .cd = 180, .cd_per = 30, .mana = 100, .range = K.r_r, .radius = K.r_r, .windup = 0, .recover = 0.1 },
     },
 };
 
 fn bonusArmor(h: *const c.comp.Hero, st: c.data.Stats) f32 {
-    const base_armor = def.base.armor + def.per.armor * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, st.armor - base_armor);
+    return @max(0.0, st.armor - (def.base.armor + def.per.armor * @as(f32, @floatFromInt(h.level -| 1))));
 }
-
-fn activeBastionAlly(g: *Game, e: Entity, h: *const c.comp.Hero) Entity {
-    const ally = c.dynConst(h).ent[bastion_ent];
-    if (ally.isNone() or ally.eql(e) or g.aliveUnit(ally) == null) return .none;
-    if (c.posOf(g, e).dist(c.posOf(g, ally)) > w_link_range) return .none;
-    return ally;
+fn activeBastionAlly(g: *c.Game, e: c.Entity, h: *const c.comp.Hero) c.Entity {
+    const ally = c.dynConst(h).ent[0];
+    return if (ally.isNone() or ally.eql(e) or g.aliveUnit(ally) == null or c.posOf(g, e).dist(c.posOf(g, ally)) > K.w_link) .none else ally;
 }
-
-fn findBastionTarget(g: *Game, e: Entity, cursor: Vec2) Entity {
-    const my_pos = c.posOf(g, e);
-    const my_team = c.teamOf(g, e);
-    const max_r = def.abilities[1].range;
-    var best: Entity = .none;
-    var best_score: f32 = std.math.floatMax(f32);
-
-    var q = g.w.query(&.{ .hero, .unit, .pos, .health });
-    while (q.next()) |r| {
-        if (r.e.eql(e)) continue;
-        const u = r.get(.unit);
-        if (!u.alive or u.team != my_team or c.kits.realmIsolated(g, e, r.e)) continue;
-        if (r.get(.pos).p.dist(my_pos) - u.radius > max_r) continue;
-        const score = r.get(.pos).p.dist(cursor);
-        if (score < best_score) {
-            best_score = score;
-            best = r.e;
-        }
-    }
-    return best;
-}
-
-fn refreshBastionBuff(g: *Game, src: Entity, ally: Entity, bonus_armor: f32) void {
-    const ab = g.w.get(ally, .buffs) orelse return;
-    for (&ab.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - bastion_stat_tag) < 0.02) {
-            x.stats = .{ .armor = bonus_armor };
-            x.time = 0.25;
-            x.dur = 0.25;
-            return;
-        }
-    }
-    ab.add(.{ .kind = .stats, .value = bastion_stat_tag, .time = 0.25, .dur = 0.25, .stats = .{ .armor = bonus_armor }, .src = src });
-}
-
-fn clearBastionBuff(g: *Game, src: Entity, ally: Entity) void {
-    if (ally.isNone()) return;
-    const ab = g.w.get(ally, .buffs) orelse return;
+fn setTaggedBuff(g: *c.Game, src: c.Entity, dst: c.Entity, tag_val: f32, dur: f32, st_val: ?c.data.Stats) void {
+    if (dst.isNone()) return;
+    const b = c.buf(g, dst) orelse return;
     var changed = false;
-    for (&ab.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - bastion_stat_tag) < 0.02) {
-            x.* = .{};
-            changed = true;
-        }
-    }
-    if (changed) ab.settle();
-}
-
-fn applySourcedShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
-    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
-    const b = g.w.get(dst, .buffs) orelse return;
-    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
-    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
-    if (g.w.get(dst, .health)) |hp| {
-        var total: f32 = 0;
-        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
-            total += x.value;
-        };
-        hp.shield = total;
-    }
-}
-
-fn applyMarkerBuff(g: *Game, src: Entity, dst: Entity, tag_val: f32, dur: f32) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - tag_val) < 0.02) {
+    for (&b.list) |*x| if (x.kind == .stats and x.src.eql(src) and @abs(x.value - tag_val) < 0.02) {
+        if (st_val) |sv| {
+            x.stats = sv;
             x.time = dur;
             x.dur = dur;
             return;
         }
-    }
-    b.add(.{ .kind = .stats, .value = tag_val, .time = dur, .dur = dur, .src = src });
+        x.* = .{};
+        changed = true;
+    };
+    if (st_val) |sv| b.add(.{ .kind = .stats, .value = tag_val, .time = dur, .dur = dur, .stats = sv, .src = src }) else if (changed) b.settle();
 }
-
-fn pulseBastionTether(g: *Game, e: Entity, ally: Entity, dur: f32) void {
+fn applySourcedShield(g: *c.Game, src: c.Entity, dst: c.Entity, amount: f32) void {
+    if (amount <= 0 or g.aliveUnit(dst) == null) return;
+    const b = c.buf(g, dst) orelse return;
+    b.add(.{ .kind = .shield, .value = amount * (if (c.hero(g, dst)) |dh| c.items.shieldAmp(dh) else 1.0), .time = K.w_dur, .dur = K.w_dur, .src = src });
+    if (c.hp(g, dst)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| total += if (x.kind == .shield and x.value > 0 and x.time > 0) x.value else 0;
+        hp.shield = total;
+    }
+}
+fn pulseBastionTether(g: *c.Game, e: c.Entity, ally: c.Entity, dur: f32) void {
     if (ally.isNone() or g.aliveUnit(ally) == null) return;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .tether and f.owner.eql(e) and f.slot == 1) {
-            if (f.target.eql(ally) and f.left >= dur) return;
-        }
-    }
+    for (&g.fields.list) |*f| if (f.kind == .tether and f.owner.eql(e) and f.slot == 1 and f.target.eql(ally) and f.left >= dur) return;
     g.fields.clearSlot(g, e, 1);
-    if (g.fields.spawnTether(e, ally, c.teamOf(g, e), c.posOf(g, e), w_link_range, dur, 0, .magic)) |idx| {
-        const f = &g.fields.list[idx];
-        f.slot = 1;
-        f.resolve_pull = false;
-        f.anchor_ent = e;
-    }
+    if (g.fields.allocSlot()) |fi| g.fields.list[fi] = .{ .kind = .tether, .owner = e, .target = ally, .team = c.teamOf(g, e), .p = c.posOf(g, e), .radius = K.w_link, .left = dur, .dur = dur, .slot = 1, .resolve_pull = false, .anchor_ent = e };
 }
-
-fn spawnTrackFx(g: *Game, p: Vec2, f: c.comp.Fx) Entity {
-    return g.w.spawnWith(.{ .pos = c.comp.Position{ .p = p, .prev = p }, .fx = f });
-}
-
-fn killFxEnt(g: *Game, ent: *Entity) void {
+fn killFxEnt(g: *c.Game, ent: *c.Entity) void {
     if (!ent.isNone()) {
         if (g.w.get(ent.*, .fx) != null) g.w.kill(ent.*);
         ent.* = .none;
     }
 }
-
-fn syncRectFx(g: *Game, ent: *Entity, p: Vec2, dir: Vec2, range: f32) void {
-    if (ent.isNone()) return;
-    const fx = g.w.get(ent.*, .fx) orelse {
-        ent.* = .none;
-        return;
+fn clearESegments(g: *c.Game, e: c.Entity, d: *c.kits.DynState) void {
+    killFxEnt(g, &d.ent[1]);
+    killFxEnt(g, &d.ent[2]);
+    g.fields.clearSlot(g, e, 2);
+}
+fn syncTrackPos(g: *c.Game, ent: *c.Entity, p: c.Vec2) ?*c.comp.Fx {
+    if (!ent.isNone()) if (g.w.get(ent.*, .fx)) |fx| {
+        if (c.pos(g, ent.*)) |ps| {
+            ps.prev = ps.p;
+            ps.p = p;
+        }
+        return fx;
     };
-    if (g.w.get(ent.*, .pos)) |ps| {
-        ps.prev = ps.p;
-        ps.p = p;
-    }
-    fx.to = p.add(dir.mul(range));
+    ent.* = .none;
+    return null;
 }
-
-fn syncRingFx(g: *Game, ent: *Entity, p: Vec2) void {
-    if (ent.isNone()) return;
-    if (g.w.get(ent.*, .fx) == null) {
-        ent.* = .none;
-        return;
-    }
-    if (g.w.get(ent.*, .pos)) |ps| {
-        ps.prev = ps.p;
-        ps.p = p;
-    }
+fn startESegment(g: *c.Game, e: c.Entity, team: u8, origin: c.Vec2, dir: c.Vec2, tag: u8, out_fx: *c.Entity) void {
+    if (g.fields.allocSlot()) |fi| g.fields.list[fi] = .{ .kind = .ground_zone, .shape = .segment, .owner = e, .team = team, .p = origin, .p2 = origin.add(dir.mul(K.e_r)), .radius = K.e_r, .half_width = K.e_hw, .left = K.e_dur, .dur = K.e_dur, .slot = 2, .tag = tag };
+    out_fx.* = g.w.spawnWith(.{ .pos = c.comp.Position{ .p = origin, .prev = origin }, .fx = c.comp.Fx{ .kind = .telegraph_rect, .dur = K.e_dur, .radius = K.e_r, .width = K.e_hw, .dir = dir.angle(), .to = origin.add(dir.mul(K.e_r)), .team = team, .color = c.style.vfx_pal.ice } });
 }
-
-fn spawnESegmentField(g: *Game, e: Entity, team: u8, origin: Vec2, dir: Vec2, tag: u8) void {
-    if (g.fields.spawnGroundZone(e, team, origin, e_range, e_channel_dur, 0, 0, .magic)) |idx| {
-        const f = &g.fields.list[idx];
-        f.shape = .segment;
-        f.slot = 2;
-        f.tag = tag;
-        f.half_width = e_half_width;
-        f.p2 = origin.add(dir.mul(e_range));
-    }
+fn spawnRBeacon(g: *c.Game, e: c.Entity, team: u8, p: c.Vec2, target: c.Entity) c.Entity {
+    if (g.fields.allocSlot()) |fi| g.fields.list[fi] = .{ .kind = .ground_zone, .owner = e, .target = if (target.eql(e)) .none else target, .team = team, .p = p, .radius = K.r_r, .left = K.r_dur, .dur = K.r_dur, .follow_owner = target.eql(e), .follow_target = !target.eql(e), .slot = 3, .charge_dur = K.r_dur };
+    return g.w.spawnWith(.{ .pos = c.comp.Position{ .p = p, .prev = p }, .fx = c.comp.Fx{ .kind = .telegraph_ring, .dur = K.r_dur, .radius = K.r_r, .team = team, .color = c.style.gold } });
 }
-
-fn syncESegmentFields(g: *Game, e: Entity, my_pos: Vec2, self_dir: Vec2, ally: Entity, ally_dir: Vec2) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or f.shape != .segment or !f.owner.eql(e) or f.slot != 2) continue;
-        if (f.tag == 0) {
-            f.p = my_pos;
-            f.p2 = my_pos.add(self_dir.mul(e_range));
-        } else if (!ally.isNone()) {
-            const ap = c.posOf(g, ally);
-            f.p = ap;
-            f.p2 = ap.add(ally_dir.mul(e_range));
-        } else {
-            f.* = .{};
-        }
-    }
-}
-
-fn spawnRDelayField(g: *Game, e: Entity, team: u8, p: Vec2, target: Entity) void {
-    if (g.fields.spawnGroundZone(e, team, p, r_radius, r_delay_dur, 0, 0, .magic)) |idx| {
-        const f = &g.fields.list[idx];
-        f.slot = 3;
-        f.charge_dur = r_delay_dur;
-        if (target.eql(e)) {
-            f.follow_owner = true;
-        } else {
-            f.follow_target = true;
-            f.target = target;
-        }
-    }
-}
-
-fn grantBravado(h: *c.comp.Hero) void {
-    const d = c.dyn(h);
-    d.u[bravado_charges_u] = 2;
-    d.f[bravado_timer_f] = bravado_dur;
-}
-
-fn appendUnique(list: *[32]Entity, len: *u8, ent: Entity) void {
+fn appendUnique(list: *[32]c.Entity, len: *u8, ent: c.Entity) void {
     for (list[0..len.*]) |x| if (x.eql(ent)) return;
     if (len.* < list.len) {
         list[len.*] = ent;
         len.* += 1;
     }
 }
-
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
-    const d = c.dynConst(h);
-    if (h.rank[1] > 0) {
-        const armor_pct = 0.06 + 0.01 * @as(f32, @floatFromInt(h.rank[1] -| 1));
-        s.armor += s.armor * armor_pct;
-    }
-    if (d.u[bravado_charges_u] > 0 and d.f[bravado_timer_f] > 0) {
-        s.as_pct += 1.0;
-    }
+    if (h.rank[1] > 0) s.armor += s.armor * c.manaLinear(h.rank[1], 0.06, 0.01);
+    if (empoweredAttack(h)) s.as_pct += 1.0;
 }
-
 pub fn empoweredAttack(h: *const c.comp.Hero) bool {
-    const d = c.dynConst(h);
-    return d.u[bravado_charges_u] > 0 and d.f[bravado_timer_f] > 0;
+    return c.dynConst(h).u[0] > 0 and c.dynConst(h).f[0] > 0;
 }
-
-pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
-    _ = g;
-    _ = e;
-    _ = slot;
-    grantBravado(h);
+pub fn onAbilityCast(_: *c.Game, _: c.Entity, h: *c.comp.Hero, _: u8) void {
+    c.dyn(h).u[0] = 2;
+    c.dyn(h).f[0] = 4.0;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    _ = target;
-    const d = c.dynConst(h);
-    if (d.u[bravado_charges_u] == 0 or d.f[bravado_timer_f] <= 0) return .{};
-    const st = g.w.get(e, .stats) orelse return .{};
-    const dmg = c.effect.levelLerp(h.level, 25.0, 101.0) + 0.15 * bonusArmor(h, st.*);
-    return .{
-        .magic_bonus = dmg,
-        .hit_style = .whet,
-    };
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
+    if (!empoweredAttack(h)) return .{};
+    const st = c.st(g, e) orelse return .{};
+    return .{ .magic_bonus = c.effect.levelLerp(h.level, 25.0, 101.0) + 0.15 * bonusArmor(h, st.*), .hit_style = .whet };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    _ = target;
-    const h = g.w.get(e, .hero) orelse return;
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, _: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
     const d = c.dyn(h);
-    if (d.u[bravado_charges_u] == 0 or d.f[bravado_timer_f] <= 0) return;
-    d.u[bravado_charges_u] -= 1;
-    if (d.u[bravado_charges_u] == 0) d.f[bravado_timer_f] = 0;
-
+    if (d.u[0] == 0 or d.f[0] <= 0) return;
+    d.u[0] -= 1;
+    if (d.u[0] == 0) d.f[0] = 0;
     const refund = c.effect.levelLerp(h.level, 1.0, 2.0);
-    for (0..3) |i| {
-        h.cd[i] = @max(0.0, h.cd[i] - refund);
-    }
-    if (h.rank[0] > 0 and h.spell.charges[0].max > 1 and h.spell.charges[0].charges < h.spell.charges[0].max) {
-        const ch = &h.spell.charges[0];
+    for (0..3) |i| c.tickDown(&h.cd[i], refund);
+    const ch = &h.spell.charges[0];
+    if (h.rank[0] > 0 and ch.max > 1 and ch.charges < ch.max) {
         if (ch.timer <= 0) ch.timer = ch.recharge;
         ch.timer -= refund;
         while (ch.timer <= 0 and ch.charges < ch.max) {
@@ -358,510 +132,273 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         }
     }
 }
-
-pub fn blocksDamage(h: *const c.comp.Hero, src: Entity) bool {
-    _ = src;
-    return c.dynConst(h).f[r_invuln_f] > 0;
+pub fn blocksDamage(h: *const c.comp.Hero, _: c.Entity) bool {
+    return c.dynConst(h).f[2] > 0;
 }
-
-pub fn damageMult(h: *const c.comp.Hero, dtype: c.data.DamageType) f32 {
-    _ = dtype;
-    return if (c.dynConst(h).f[r_invuln_f] > 0) 0.0 else 1.0;
+pub fn damageMult(h: *const c.comp.Hero, _: c.data.DamageType) f32 {
+    return if (c.dynConst(h).f[2] > 0) 0.0 else 1.0;
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const a = ctx.spell.def;
-    const my_pos = c.posOf(g, e);
-    const my_team = c.teamOf(g, e);
-
+    const my_pos = c.posOf(ctx.g, ctx.e);
+    const my_team = c.teamOf(ctx.g, ctx.e);
+    const d = c.dyn(ctx.h);
+    const ally = activeBastionAlly(ctx.g, ctx.e, ctx.h);
     switch (ctx.slot) {
         0 => {
-            const remaining = h.spell.charges[0].charges;
-            const used = @min(q_max_charges, @as(u8, 1) + remaining);
-            h.spell.charges[0].charges = 0;
-            if (h.spell.charges[0].max > 1 and h.spell.charges[0].timer <= 0) {
-                h.spell.charges[0].timer = h.spell.charges[0].recharge;
-            }
-
-            const my_max_hp = if (g.w.get(e, .health)) |hp| hp.max else ctx.stats.hp;
-            const per_charge = 25.0 + 0.15 * ctx.stats.ap + 0.01 * my_max_hp;
-            const heal_amt = per_charge * @as(f32, @floatFromInt(used));
-
-            const ally = activeBastionAlly(g, e, h);
-            var targets: [32]Entity = @splat(.none);
+            const heal_amt = (25.0 + 0.15 * ctx.stats.ap + 0.01 * (if (c.hp(ctx.g, ctx.e)) |hp| hp.max else ctx.stats.hp)) * @as(f32, @floatFromInt(@min(@as(u8, 5), @as(u8, 1) + ctx.h.spell.charges[0].charges)));
+            ctx.h.spell.charges[0].charges = 0;
+            if (ctx.h.spell.charges[0].max > 1 and ctx.h.spell.charges[0].timer <= 0) ctx.h.spell.charges[0].timer = ctx.h.spell.charges[0].recharge;
+            var targets: [32]c.Entity = @splat(.none);
             var n: u8 = 0;
-            appendUnique(&targets, &n, e);
-
-            var q = g.w.query(&.{ .unit, .pos, .health });
+            appendUnique(&targets, &n, ctx.e);
+            var q = ctx.g.w.query(&.{ .unit, .pos, .health });
             while (q.next()) |r| {
                 const u = r.get(.unit);
-                if (!u.alive or u.team != my_team or u.kind.structure()) continue;
-                if (c.kits.realmIsolated(g, e, r.e)) continue;
                 const rp = r.get(.pos).p;
-                const near_self = rp.dist(my_pos) - u.radius <= q_radius;
-                const near_ally = !ally.isNone() and rp.dist(c.posOf(g, ally)) - u.radius <= q_radius;
-                if (near_self or near_ally) appendUnique(&targets, &n, r.e);
+                if (u.alive and u.team == my_team and !u.kind.structure() and !c.kits.realmIsolated(ctx.g, ctx.e, r.e) and (rp.dist(my_pos) - u.radius <= K.q_r or (!ally.isNone() and rp.dist(c.posOf(ctx.g, ally)) - u.radius <= K.q_r))) appendUnique(&targets, &n, r.e);
             }
-
-            for (targets[0..n]) |dst| {
-                _ = c.effect.healUnit(g, e, dst, heal_amt);
-            }
-            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = q_radius, .a = a, .src = e } });
+            for (targets[0..n]) |dst| _ = c.healUnit(ctx.g, ctx.e, dst, heal_amt);
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = K.q_r, .a = ctx.spell.def, .src = ctx.e } });
             if (!ally.isNone()) {
-                g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = q_radius, .a = a, .src = e } });
-                pulseBastionTether(g, e, ally, 0.45);
+                ctx.g.emit(.{ .area = .{ .p = c.posOf(ctx.g, ally), .dir = 0, .radius = K.q_r, .a = ctx.spell.def, .src = ctx.e } });
+                pulseBastionTether(ctx.g, ctx.e, ally, 0.45);
             }
         },
         1 => {
-            const r_idx = @as(f32, @floatFromInt(ctx.spell.rank -| 1));
-            const shield_pct = 0.07 + 0.01 * r_idx;
-            const my_max_hp = if (g.w.get(e, .health)) |hp| hp.max else ctx.stats.hp;
-            applySourcedShield(g, e, e, my_max_hp * shield_pct, w_shield_dur);
-
-            const target = findBastionTarget(g, e, ctx.cursor);
-            const d = c.dyn(h);
-            const prev_ally = d.ent[bastion_ent];
-            if (!target.isNone()) {
-                if (!prev_ally.isNone() and !prev_ally.eql(target)) {
-                    clearBastionBuff(g, e, prev_ally);
+            const shield_pct = c.manaLinear(ctx.spell.rank, 0.07, 0.01);
+            applySourcedShield(ctx.g, ctx.e, ctx.e, (if (c.hp(ctx.g, ctx.e)) |hp| hp.max else ctx.stats.hp) * shield_pct);
+            var target: c.Entity = .none;
+            var best_score: f32 = c.std.math.floatMax(f32);
+            var q = ctx.g.w.query(&.{ .hero, .unit, .pos, .health });
+            while (q.next()) |r| {
+                const rp = r.get(.pos).p;
+                if (!r.e.eql(ctx.e) and r.get(.unit).alive and r.get(.unit).team == my_team and !c.kits.realmIsolated(ctx.g, ctx.e, r.e) and rp.dist(my_pos) - r.get(.unit).radius <= def.abilities[1].range and rp.dist(ctx.cursor) < best_score) {
+                    best_score = rp.dist(ctx.cursor);
+                    target = r.e;
                 }
-                d.ent[bastion_ent] = target;
-                d.u[bastion_active_u] = 1;
-                const thp = g.w.get(target, .health);
-                const tmax = if (thp) |hp| hp.max else 0;
-                if (tmax > 0) applySourcedShield(g, e, target, tmax * shield_pct, w_shield_dur);
-                if (h.rank[1] > 0) {
-                    const armor_pct = 0.06 + 0.01 * r_idx;
-                    refreshBastionBuff(g, e, target, ctx.stats.armor * armor_pct);
-                }
-                pulseBastionTether(g, e, target, 0.85);
-                g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = 0, .radius = 120.0, .a = a, .src = e } });
             }
-            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 120.0, .a = a, .src = e } });
+            if (!target.isNone()) {
+                if (!d.ent[0].eql(target)) setTaggedBuff(ctx.g, ctx.e, d.ent[0], K.w_tag, 0, null);
+                d.ent[0] = target;
+                d.u[2] = 1;
+                if (c.hp(ctx.g, target)) |hp| applySourcedShield(ctx.g, ctx.e, target, hp.max * shield_pct);
+                if (ctx.h.rank[1] > 0) setTaggedBuff(ctx.g, ctx.e, target, K.w_tag, 0.25, .{ .armor = ctx.stats.armor * c.manaLinear(ctx.spell.rank, 0.06, 0.01) });
+                pulseBastionTether(ctx.g, ctx.e, target, 0.85);
+                ctx.g.emit(.{ .area = .{ .p = c.posOf(ctx.g, target), .dir = 0, .radius = 120.0, .a = ctx.spell.def, .src = ctx.e } });
+            }
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 120.0, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
-            const d = c.dyn(h);
-            killFxEnt(g, &d.ent[e_self_fx_ent]);
-            killFxEnt(g, &d.ent[e_ally_fx_ent]);
-            g.fields.clearSlot(g, e, 2);
-            d.pt[e_dir_pt] = c.dirTo(my_pos, ctx.cursor);
-            const ally = activeBastionAlly(g, e, h);
+            clearESegments(ctx.g, ctx.e, d);
+            d.pt[0] = c.dirTo(my_pos, ctx.cursor);
+            if (!ally.isNone()) d.pt[1] = c.dirTo(c.posOf(ctx.g, ally), ctx.cursor);
+            c.startChannel(ctx.h, 2, K.e_dur, ctx.cursor, .none, true);
+            startESegment(ctx.g, ctx.e, my_team, my_pos, d.pt[0], 0, &d.ent[1]);
             if (!ally.isNone()) {
-                d.pt[e_ally_dir_pt] = c.dirTo(c.posOf(g, ally), ctx.cursor);
-            }
-            c.startChannel(h, 2, e_channel_dur, ctx.cursor, .none, true);
-            spawnESegmentField(g, e, my_team, my_pos, d.pt[e_dir_pt], 0);
-            d.ent[e_self_fx_ent] = spawnTrackFx(g, my_pos, .{
-                .kind = .telegraph_rect,
-                .dur = e_channel_dur,
-                .radius = e_range,
-                .width = e_half_width,
-                .dir = d.pt[e_dir_pt].angle(),
-                .to = my_pos.add(d.pt[e_dir_pt].mul(e_range)),
-                .team = my_team,
-                .color = style.vfx_pal.ice,
-            });
-            if (!ally.isNone()) {
-                const ap = c.posOf(g, ally);
-                spawnESegmentField(g, e, my_team, ap, d.pt[e_ally_dir_pt], 1);
-                d.ent[e_ally_fx_ent] = spawnTrackFx(g, ap, .{
-                    .kind = .telegraph_rect,
-                    .dur = e_channel_dur,
-                    .radius = e_range,
-                    .width = e_half_width,
-                    .dir = d.pt[e_ally_dir_pt].angle(),
-                    .to = ap.add(d.pt[e_ally_dir_pt].mul(e_range)),
-                    .team = my_team,
-                    .color = style.vfx_pal.ice,
-                });
-                pulseBastionTether(g, e, ally, 0.45);
+                startESegment(ctx.g, ctx.e, my_team, c.posOf(ctx.g, ally), d.pt[1], 1, &d.ent[2]);
+                pulseBastionTether(ctx.g, ctx.e, ally, 0.45);
             }
         },
         3 => {
-            const d = c.dyn(h);
-            killFxEnt(g, &d.ent[r_self_fx_ent]);
-            g.fields.clearSlot(g, e, 3);
-            d.f[r_delay_f] = r_delay_dur;
-
-            spawnRDelayField(g, e, my_team, my_pos, e);
-            d.ent[r_self_fx_ent] = spawnTrackFx(g, my_pos, .{
-                .kind = .telegraph_ring,
-                .dur = r_delay_dur,
-                .radius = r_radius,
-                .team = my_team,
-                .color = style.gold,
-            });
-
-            const ally = activeBastionAlly(g, e, h);
+            killFxEnt(ctx.g, &d.ent[3]);
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
+            d.f[1] = K.r_dur;
+            d.ent[3] = spawnRBeacon(ctx.g, ctx.e, my_team, my_pos, ctx.e);
             if (!ally.isNone()) {
-                const ap = c.posOf(g, ally);
-                d.pt[r_ally_prev_pt] = ap;
-                spawnRDelayField(g, e, my_team, ap, ally);
-                g.fx(ap, .{
-                    .kind = .telegraph_ring,
-                    .dur = r_delay_dur,
-                    .radius = r_radius,
-                    .team = my_team,
-                    .color = style.gold,
-                });
-                pulseBastionTether(g, e, ally, 0.45);
+                d.pt[2] = c.posOf(ctx.g, ally);
+                _ = spawnRBeacon(ctx.g, ctx.e, my_team, d.pt[2], ally);
+                pulseBastionTether(ctx.g, ctx.e, ally, 0.45);
             }
         },
         else => {},
     }
 }
-
-pub fn onChannelEnd(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2, target: Entity) void {
-    _ = cursor;
-    _ = target;
+pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, _: c.Vec2, _: c.Entity) void {
     if (slot != 2) return;
-    const st = g.w.get(e, .stats) orelse return;
+    const st = c.st(g, e) orelse return;
     const a = &def.abilities[2];
-    const rank = @max(@as(u8, 1), h.rank[2]);
-    const dmg = a.damage(rank, st.*) + 0.5 * bonusArmor(h, st.*);
-    const my_pos = c.posOf(g, e);
+    const dmg = a.damage(@max(@as(u8, 1), h.rank[2]), st.*) + 0.5 * bonusArmor(h, st.*);
     const my_team = c.teamOf(g, e);
     const d = c.dyn(h);
-
-    killFxEnt(g, &d.ent[e_self_fx_ent]);
-    killFxEnt(g, &d.ent[e_ally_fx_ent]);
-    g.fields.clearSlot(g, e, 2);
-
-    var hits: [32]Entity = @splat(.none);
+    clearESegments(g, e, d);
+    var hits: [32]c.Entity = @splat(.none);
     var n: u8 = 0;
-
-    const dir_self = d.pt[e_dir_pt];
-    const self_list = c.effect.queryRect(g, e, my_team, my_pos, dir_self.angle(), e_range, e_half_width, .{});
-    for (self_list.slice()) |dst| appendUnique(&hits, &n, dst);
-    g.emit(.{ .area = .{ .p = my_pos, .dir = dir_self.angle(), .radius = e_range, .a = a, .src = e } });
-
     const ally = activeBastionAlly(g, e, h);
-    if (!ally.isNone()) {
-        const ap = c.posOf(g, ally);
-        const dir_ally = d.pt[e_ally_dir_pt];
-        const ally_list = c.effect.queryRect(g, e, my_team, ap, dir_ally.angle(), e_range, e_half_width, .{});
-        for (ally_list.slice()) |dst| appendUnique(&hits, &n, dst);
-        g.emit(.{ .area = .{ .p = ap, .dir = dir_ally.angle(), .radius = e_range, .a = a, .src = e } });
-        pulseBastionTether(g, e, ally, 0.45);
+    for ([2]struct { ent: c.Entity, dir: c.Vec2 }{ .{ .ent = e, .dir = d.pt[0] }, .{ .ent = ally, .dir = d.pt[1] } }) |o| {
+        if (o.ent.isNone()) continue;
+        const p = c.posOf(g, o.ent);
+        for (c.effect.queryRect(g, e, my_team, p, o.dir.angle(), K.e_r, K.e_hw, .{}).slice()) |dst| appendUnique(&hits, &n, dst);
+        g.emit(.{ .area = .{ .p = p, .dir = o.dir.angle(), .radius = K.e_r, .a = a, .src = e } });
     }
-
-    for (hits[0..n]) |dst| {
-        if (c.kits.realmIsolated(g, e, dst)) continue;
+    if (!ally.isNone()) pulseBastionTether(g, e, ally, 0.45);
+    for (hits[0..n]) |dst| if (!c.kits.realmIsolated(g, e, dst)) {
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-        _ = c.effect.applyCc(g, e, dst, .stun, e_stun_dur, 0);
-    }
+        _ = c.applyCc(g, e, dst, .stun, K.e_stun, 0);
+    };
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const my_pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
-
     if (h.rank[0] > 0) {
-        const cap: u8 = @min(q_max_charges, h.rank[0]);
-        if (d.u[q_init_u] == 0) {
-            d.u[q_init_u] = 1;
-            c.spellbook.initCharges(h, 0, cap, q_recharge, cap);
+        const cap: u8 = @min(@as(u8, 5), h.rank[0]);
+        if (d.u[1] == 0) {
+            d.u[1] = 1;
+            c.spellbook.initCharges(h, 0, cap, 15.0, cap);
         } else if (h.spell.charges[0].max != cap) {
             h.spell.charges[0].max = cap;
-            if (h.spell.charges[0].charges < cap and h.spell.charges[0].timer <= 0) {
-                h.spell.charges[0].timer = h.spell.charges[0].recharge;
-            }
+            if (h.spell.charges[0].charges < cap and h.spell.charges[0].timer <= 0) h.spell.charges[0].timer = h.spell.charges[0].recharge;
         }
     }
-
-    if (d.f[bravado_timer_f] > 0) {
-        d.f[bravado_timer_f] -= c.dt;
-        if (d.f[bravado_timer_f] <= 0) {
-            d.f[bravado_timer_f] = 0;
-            d.u[bravado_charges_u] = 0;
-        }
-    }
-
+    if (c.tickWindow(&d.f[0])) d.u[0] = 0;
     const ally = activeBastionAlly(g, e, h);
     if (ally.isNone()) {
-        clearBastionBuff(g, e, d.ent[bastion_ent]);
-        d.ent[bastion_ent] = .none;
-        d.u[bastion_active_u] = 0;
+        setTaggedBuff(g, e, d.ent[0], K.w_tag, 0, null);
+        d.ent[0] = .none;
+        d.u[2] = 0;
         g.fields.clearSlot(g, e, 1);
     } else {
-        d.u[bastion_active_u] = 1;
-        if (h.rank[1] > 0) {
-            if (g.w.get(e, .stats)) |st| {
-                const armor_pct = 0.06 + 0.01 * @as(f32, @floatFromInt(h.rank[1] -| 1));
-                refreshBastionBuff(g, e, ally, st.armor * armor_pct);
-            }
-        }
+        d.u[2] = 1;
+        if (h.rank[1] > 0) if (c.st(g, e)) |st| setTaggedBuff(g, e, ally, K.w_tag, 0.25, .{ .armor = st.armor * c.manaLinear(h.rank[1], 0.06, 0.01) });
     }
-
     if (d.channel.active and d.channel.slot == 2) {
-        syncRectFx(g, &d.ent[e_self_fx_ent], my_pos, d.pt[e_dir_pt], e_range);
-        if (!ally.isNone()) {
-            syncRectFx(g, &d.ent[e_ally_fx_ent], c.posOf(g, ally), d.pt[e_ally_dir_pt], e_range);
-        } else {
-            killFxEnt(g, &d.ent[e_ally_fx_ent]);
-        }
-        syncESegmentFields(g, e, my_pos, d.pt[e_dir_pt], ally, d.pt[e_ally_dir_pt]);
-    } else {
-        if (!d.ent[e_self_fx_ent].isNone() or !d.ent[e_ally_fx_ent].isNone()) {
-            g.fields.clearSlot(g, e, 2);
-        }
-        killFxEnt(g, &d.ent[e_self_fx_ent]);
-        killFxEnt(g, &d.ent[e_ally_fx_ent]);
-    }
-
-    if (d.f[r_delay_f] > 0) {
-        syncRingFx(g, &d.ent[r_self_fx_ent], my_pos);
+        if (syncTrackPos(g, &d.ent[1], my_pos)) |fx| fx.to = my_pos.add(d.pt[0].mul(K.e_r));
+        if (ally.isNone()) killFxEnt(g, &d.ent[2]) else if (syncTrackPos(g, &d.ent[2], c.posOf(g, ally))) |fx| fx.to = c.posOf(g, ally).add(d.pt[1].mul(K.e_r));
+        for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.shape == .segment and f.owner.eql(e) and f.slot == 2) {
+            const pair: [2]c.Vec2 = if (f.tag == 0) .{ my_pos, d.pt[0] } else if (!ally.isNone()) .{ c.posOf(g, ally), d.pt[1] } else {
+                f.* = .{};
+                continue;
+            };
+            f.p = pair[0];
+            f.p2 = pair[0].add(pair[1].mul(K.e_r));
+        };
+    } else if (!d.ent[1].isNone() or !d.ent[2].isNone()) clearESegments(g, e, d);
+    if (d.f[1] > 0) {
+        _ = syncTrackPos(g, &d.ent[3], my_pos);
         if (!ally.isNone()) {
             const ap = c.posOf(g, ally);
             var fq = g.w.query(&.{ .fx, .pos });
             while (fq.next()) |fr| {
-                if (fr.e.eql(d.ent[r_self_fx_ent])) continue;
-                const fx = fr.get(.fx);
-                if (fx.kind == .telegraph_ring and fx.team == my_team and fx.radius == r_radius) {
-                    const ps = fr.get(.pos);
-                    if (ps.p.dist(d.pt[r_ally_prev_pt]) < 40.0) {
-                        ps.prev = ps.p;
-                        ps.p = ap;
-                        d.pt[r_ally_prev_pt] = ap;
-                        break;
-                    }
+                const ps = fr.get(.pos);
+                if (!fr.e.eql(d.ent[3]) and fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).team == my_team and fr.get(.fx).radius == K.r_r and ps.p.dist(d.pt[2]) < 40.0) {
+                    ps.prev = ps.p;
+                    ps.p = ap;
+                    d.pt[2] = ap;
+                    break;
                 }
             }
         }
-
-        d.f[r_delay_f] -= c.dt;
-        if (d.f[r_delay_f] <= 0) {
-            d.f[r_delay_f] = 0;
-            d.f[r_invuln_f] = r_invuln_dur;
-            killFxEnt(g, &d.ent[r_self_fx_ent]);
+        if (c.tickWindow(&d.f[1])) {
+            d.f[2] = K.r_dur;
+            killFxEnt(g, &d.ent[3]);
             g.fields.clearSlot(g, e, 3);
-
-            applyMarkerBuff(g, e, e, r_invuln_tag, r_invuln_dur);
-            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e, .variant = 0 } });
-            if (!ally.isNone()) {
-                g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e, .variant = 0 } });
-            }
-
+            setTaggedBuff(g, e, e, K.r_tag, K.r_dur, .{});
+            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = K.r_r, .a = &def.abilities[3], .src = e, .variant = 0 } });
+            if (!ally.isNone()) g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = K.r_r, .a = &def.abilities[3], .src = e, .variant = 0 } });
             var q = g.w.query(&.{ .hero, .unit, .pos, .health });
             while (q.next()) |r| {
-                if (r.e.eql(e)) continue;
-                const u = r.get(.unit);
-                if (!u.alive or u.team != my_team or c.kits.realmIsolated(g, e, r.e)) continue;
                 const rp = r.get(.pos).p;
-                const near_self = rp.dist(my_pos) - u.radius <= r_radius;
-                const near_ally = !ally.isNone() and rp.dist(c.posOf(g, ally)) - u.radius <= r_radius;
-                if (near_self or near_ally) {
-                    c.effect.shieldUnit(g, r.e, 50000.0, r_invuln_dur);
-                    applyMarkerBuff(g, e, r.e, r_invuln_tag, r_invuln_dur);
-                    if (!r.e.eql(ally)) {
-                        g.emit(.{ .area = .{ .p = rp, .dir = 0, .radius = 140.0, .a = &def.abilities[3], .src = e, .variant = 1 } });
-                    }
+                if (!r.e.eql(e) and r.get(.unit).alive and r.get(.unit).team == my_team and !c.kits.realmIsolated(g, e, r.e) and (rp.dist(my_pos) - r.get(.unit).radius <= K.r_r or (!ally.isNone() and rp.dist(c.posOf(g, ally)) - r.get(.unit).radius <= K.r_r))) {
+                    c.shieldUnit(g, r.e, 50000.0, K.r_dur);
+                    setTaggedBuff(g, e, r.e, K.r_tag, K.r_dur, .{});
+                    if (!r.e.eql(ally)) g.emit(.{ .area = .{ .p = rp, .dir = 0, .radius = 140.0, .a = &def.abilities[3], .src = e, .variant = 1 } });
                 }
             }
         }
     }
-
-    if (d.f[r_invuln_f] > 0) {
-        d.f[r_invuln_f] = @max(0.0, d.f[r_invuln_f] - c.dt);
-    }
+    c.tickDown(&d.f[2], c.dt);
 }
-
-pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
+pub fn onDeath(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    killFxEnt(g, &d.ent[e_self_fx_ent]);
-    killFxEnt(g, &d.ent[e_ally_fx_ent]);
-    g.fields.clearSlot(g, e, 2);
-    killFxEnt(g, &d.ent[r_self_fx_ent]);
-    clearBastionBuff(g, e, d.ent[bastion_ent]);
-    d.ent[bastion_ent] = .none;
-    d.u[bastion_active_u] = 0;
-    d.f[r_delay_f] = 0;
-    d.f[r_invuln_f] = 0;
+    clearESegments(g, e, d);
+    killFxEnt(g, &d.ent[3]);
+    setTaggedBuff(g, e, d.ent[0], K.w_tag, 0, null);
+    d.ent[0] = .none;
+    d.u[2] = 0;
+    d.f[1..3].* = .{ 0, 0 };
     g.fields.clearSlot(g, e, 1);
-    g.fields.clearSlot(g, e, 2);
     g.fields.clearSlot(g, e, 3);
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const p = ctx.p;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        0 => if (my_hp.hp < my_hp.max * 0.8 and ctx.h.spell.charges[0].charges >= 1) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
-            return true;
-        },
-        1 => if (dist <= 650 and my_hp.hp < my_hp.max * 0.85) {
-            const ally = c.nearestAlly(g, e, c.teamOf(g, e), p, ctx.a.range, false);
-            const at = if (!ally.isNone()) c.posOf(g, ally) else p;
-            g.command(e, .{ .cast = .{ .slot = 1, .at = at } });
-            return true;
-        },
-        2 => if (dist <= ctx.a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp.add(ctx.vel.mul(0.25)) } });
-            return true;
-        },
-        3 => if (dist <= 500 and my_hp.hp < my_hp.max * 0.5) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
-            return true;
-        },
-        else => {},
-    }
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        0 => my_hp.hp < my_hp.max * 0.8 and ctx.h.spell.charges[0].charges >= 1 and ctx.cast(ctx.p),
+        1 => if (ctx.dist <= 650 and my_hp.hp < my_hp.max * 0.85) blk: {
+            const ally = c.nearestAlly(ctx.g, ctx.e, c.teamOf(ctx.g, ctx.e), ctx.p, ctx.a.range, false);
+            break :blk ctx.cast(if (!ally.isNone()) c.posOf(ctx.g, ally) else ctx.p);
+        } else false,
+        2 => c.aiLead(ctx, ctx.a.range * 0.9, 0.25),
+        3 => ctx.dist <= 500 and my_hp.hp < my_hp.max * 0.5 and ctx.cast(ctx.p),
+        else => false,
+    };
+}
+
+const t = c.std.testing;
+fn castRun(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) f32 {
+    const hp0 = r.foeHp(r.foe);
+    r.g.events.clearRetainingCapacity();
+    r.cast(slot, at);
+    r.run(sec);
+    return hp0;
+}
+fn hasAreaName(g: *c.Game, src: c.Entity, slot: usize) usize {
+    var n: usize = 0;
+    for (g.events.items) |ev| n += @intFromBool(ev == .area and ev.area.src.eql(src) and c.std.mem.eql(u8, ev.area.a.name, def.abilities[slot].name));
+    return n;
+}
+fn hasFieldSlot(g: *c.Game, kind: c.field.Kind, owner: c.Entity, slot: u8, seg: bool) bool {
+    for (g.fields.list) |f| if (f.kind == kind and f.owner.eql(owner) and f.slot == slot and (!seg or f.shape == .segment)) return true;
     return false;
 }
-
-test "taric bravado passive, Q charge heal, and W bastion tether/shield" {
-    const g = try c.testDuel(.taric);
-    defer g.destroy();
-
-    const p = g.player;
-    const ally = g.heroes[0][1];
-    const foe = g.heroes[1][0];
-    while (g.w.get(ally, .hero).?.level < 18) g.giveXp(ally, 1000);
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(ally, .{ .x = 6550, .y = 7000 });
-    g.teleport(foe, .{ .x = 6520, .y = 7000 });
-    g.tick();
-
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-
-    const php = g.w.get(p, .health).?;
-    const ahp = g.w.get(ally, .health).?;
-    php.hp = php.max * 0.4;
-    ahp.hp = ahp.max * 0.4;
-
-    g.events.clearRetainingCapacity();
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, ally) } });
-    c.runSim(g, 0.35);
-    try std.testing.expect(g.w.get(p, .health).?.shield > 100.0);
-    try std.testing.expect(g.w.get(ally, .health).?.shield > 50.0);
-    try std.testing.expect(empoweredAttack(ph));
-    var has_w_tether = false;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .tether and f.owner.eql(p) and f.slot == 1 and !f.resolve_pull) has_w_tether = true;
-    }
-    try std.testing.expect(has_w_tether);
-    var has_w_area = false;
-    for (g.events.items) |ev| switch (ev) {
-        .area => |ar| if (ar.src.eql(p) and std.mem.eql(u8, ar.a.name, def.abilities[1].name)) {
-            has_w_area = true;
-        },
-        else => {},
-    };
-    try std.testing.expect(has_w_area);
-
-    const w_cd_before = ph.cd[1];
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 1.0);
-    g.command(p, .{ .stop = {} });
-    try std.testing.expect(ph.cd[1] < w_cd_before - 1.5);
-
-    ph.mp = g.w.get(p, .stats).?.mp;
-    const hp_before_q = g.w.get(p, .health).?.hp;
-    const ally_hp_before_q = g.w.get(ally, .health).?.hp;
-    g.events.clearRetainingCapacity();
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.45);
-    try std.testing.expect(g.w.get(p, .health).?.hp > hp_before_q + 150.0);
-    try std.testing.expect(g.w.get(ally, .health).?.hp > ally_hp_before_q + 150.0);
-    try std.testing.expectEqual(@as(u8, 0), ph.spell.charges[0].charges);
-    var q_area_count: usize = 0;
-    for (g.events.items) |ev| switch (ev) {
-        .area => |ar| if (ar.src.eql(p) and std.mem.eql(u8, ar.a.name, def.abilities[0].name)) {
-            q_area_count += 1;
-        },
-        else => {},
-    };
-    try std.testing.expectEqual(@as(usize, 2), q_area_count);
+fn hasFxSpec(g: *c.Game, kind: c.comp.FxKind, rad: f32, width: ?f32) bool {
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == kind and fr.get(.fx).radius == rad and (width == null or fr.get(.fx).width == width.?)) return true;
+    return false;
 }
-
+test "taric bravado passive, Q charge heal, and W bastion tether/shield" {
+    var r = try c.Rig.init(.taric);
+    defer r.deinit();
+    r.maxFoe();
+    r.maxLevel(r.ally);
+    r.fullMp();
+    r.g.teleport(r.ally, .{ .x = 6550, .y = 7000 });
+    r.foeAt(6520, 7000);
+    const ph = c.hero(r.g, r.me).?;
+    const php = c.hp(r.g, r.me).?;
+    const ahp = c.hp(r.g, r.ally).?;
+    for ([_]*c.comp.Health{ php, ahp }) |hp| hp.hp = hp.max * 0.4;
+    _ = castRun(&r, 1, c.posOf(r.g, r.ally), 0.35);
+    try t.expect(php.shield > 100.0 and ahp.shield > 50.0 and empoweredAttack(ph) and hasFieldSlot(r.g, .tether, r.me, 1, false) and hasAreaName(r.g, r.me, 1) >= 1);
+    const w_cd0 = ph.cd[1];
+    r.attack(r.foe);
+    r.run(1.0);
+    r.stop();
+    try t.expect(ph.cd[1] < w_cd0 - 1.5);
+    r.fullMp();
+    const q_hp0 = [2]f32{ php.hp, ahp.hp };
+    _ = castRun(&r, 0, r.myPos(), 0.45);
+    try t.expect(php.hp > q_hp0[0] + 150.0 and ahp.hp > q_hp0[1] + 150.0 and ph.spell.charges[0].charges == 0 and hasAreaName(r.g, r.me, 0) == 2);
+}
 test "taric E dazzle telegraph_rect stun and R cosmic radiance invulnerability" {
-    const g = try c.testDuel(.taric);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6750, .y = 7000 });
-    g.tick();
-
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.events.clearRetainingCapacity();
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.3);
-    var saw_e_rect = false;
-    var fq_e = g.w.query(&.{.fx});
-    while (fq_e.next()) |fr| {
-        const fx = fr.get(.fx);
-        if (fx.kind == .telegraph_rect and fx.width == e_half_width and fx.radius == e_range) saw_e_rect = true;
-    }
-    try std.testing.expect(saw_e_rect);
-    var saw_e_field = false;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.shape == .segment and f.owner.eql(p) and f.slot == 2) saw_e_field = true;
-    }
-    try std.testing.expect(saw_e_field);
-
-    c.runSim(g, 0.85);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
-    var saw_old_beam = false;
-    var fq_after_e = g.w.query(&.{.fx});
-    while (fq_after_e.next()) |fr| {
-        if (fr.get(.fx).kind == .beam) saw_old_beam = true;
-    }
-    try std.testing.expect(!saw_old_beam);
-    var saw_e_area = false;
-    for (g.events.items) |ev| switch (ev) {
-        .area => |ar| if (ar.src.eql(p) and std.mem.eql(u8, ar.a.name, def.abilities[2].name)) {
-            saw_e_area = true;
-        },
-        else => {},
-    };
-    try std.testing.expect(saw_e_area);
-
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.events.clearRetainingCapacity();
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.5);
-    var saw_r_ring = false;
-    var fq_r = g.w.query(&.{.fx});
-    while (fq_r.next()) |fr| {
-        const fx = fr.get(.fx);
-        if (fx.kind == .telegraph_ring and fx.radius == r_radius) saw_r_ring = true;
-    }
-    try std.testing.expect(saw_r_ring);
-    var saw_r_field = false;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3) saw_r_field = true;
-    }
-    try std.testing.expect(saw_r_field);
-
-    c.runSim(g, 1.8);
-    try std.testing.expect(!blocksDamage(ph, foe));
-    c.runSim(g, 0.4);
-    try std.testing.expect(blocksDamage(ph, foe));
-    var saw_r_area = false;
-    for (g.events.items) |ev| switch (ev) {
-        .area => |ar| if (ar.src.eql(p) and std.mem.eql(u8, ar.a.name, def.abilities[3].name)) {
-            saw_r_area = true;
-        },
-        else => {},
-    };
-    try std.testing.expect(saw_r_area);
-
-    const hp_invuln = g.w.get(p, .health).?.hp;
-    g.hit(.{ .src = foe, .dst = p, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
-    c.runSim(g, 0.05);
-    try std.testing.expect(g.w.get(p, .health).?.hp >= hp_invuln);
+    var r = try c.Rig.init(.taric);
+    defer r.deinit();
+    r.maxFoe();
+    r.fullMp();
+    r.foeAt(6750, 7000);
+    const ph = c.hero(r.g, r.me).?;
+    const foe_hp_before = castRun(&r, 2, r.foePos(), 0.3);
+    try t.expect(hasFxSpec(r.g, .telegraph_rect, K.e_r, K.e_hw) and hasFieldSlot(r.g, .ground_zone, r.me, 2, true));
+    r.run(0.85);
+    try t.expect(r.hasBuff(r.foe, .stun) and r.foeHp(r.foe) < foe_hp_before and !r.hasFx(.beam) and hasAreaName(r.g, r.me, 2) >= 1);
+    r.fullMp();
+    _ = castRun(&r, 3, r.myPos(), 0.5);
+    try t.expect(hasFxSpec(r.g, .telegraph_ring, K.r_r, null) and hasFieldSlot(r.g, .ground_zone, r.me, 3, false));
+    r.run(1.8);
+    try t.expect(!blocksDamage(ph, r.foe));
+    r.run(0.4);
+    try t.expect(blocksDamage(ph, r.foe) and hasAreaName(r.g, r.me, 3) >= 1);
+    const hp_invuln = r.myHp();
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
+    r.run(0.05);
+    try t.expect(r.myHp() >= hp_invuln);
 }

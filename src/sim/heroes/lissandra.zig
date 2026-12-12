@@ -1,206 +1,63 @@
 const c = @import("common.zig");
-const std = c.std;
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
 
-const q_proj_speed: f32 = 2100.0;
-const q_proj_range: f32 = 725.0;
-const q_proj_width: f32 = 60.0;
-const q_shatter_range: f32 = 300.0;
-const q_shatter_half_angle: f32 = 0.60;
-const q_slow_dur: f32 = 1.5;
+const K = .{ .q_r = @as(f32, 725.0), .q_w = @as(f32, 60.0), .w_rad = @as(f32, 275.0), .e_r = @as(f32, 1025.0), .e_w = @as(f32, 110.0), .r_r = @as(f32, 550.0), .r_min = @as(f32, 220.0), .r_max = @as(f32, 475.0), .thrall = @as(u8, 1) };
 
-const w_radius: f32 = 275.0;
-
-const e_speed: f32 = 850.0;
-const e_range: f32 = 1025.0;
-const e_width: f32 = 110.0;
-const e_recast_win: f32 = 1.30;
-
-const r_range: f32 = 550.0;
-const r_stasis_dur: f32 = 2.5;
-const r_stun_dur: f32 = 1.5;
-const r_zone_dur: f32 = 2.0;
-const r_zone_expand_dur: f32 = 0.6;
-const r_zone_min_rad: f32 = 220.0;
-const r_zone_max_rad: f32 = 475.0;
-
-const thrall_tag: u8 = 1;
-const thrall_ttl: f32 = 4.0;
-const thrall_slow_radius: f32 = 400.0;
-const thrall_explode_radius: f32 = 425.0;
-
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "丽桑卓",
     .title = "冰霜女巫",
     .role = "法师",
     .lore = "精于算计的弗雷尔卓德法师，将敌人在黑冰中封冻，并从阵亡敌人身上唤醒冰霜奴仆。",
     .passive = .{ "冰脉期许", "敌方英雄阵亡时会复活一个冰霜奴仆，追击附近敌人并在4秒内减速25%随后自爆造成魔法伤害。" },
-    .base = .{
-        .hp = 620,
-        .mp = 475,
-        .hp_regen = 7.0,
-        .mp_regen = 8.0,
-        .ad = 55,
-        .armor = 22,
-        .mr = 30,
-        .attack_speed = 0.656,
-        .ms = 325,
-        .range = 550,
-    },
-    .per = .{
-        .hp = 110,
-        .mp = 30,
-        .hp_regen = 0.55,
-        .mp_regen = 0.4,
-        .ad = 2.7,
-        .armor = 4.9,
-        .mr = 1.3,
-        .as_pct = 0.015,
-    },
+    .base = .{ .hp = 620, .mp = 475, .hp_regen = 7.0, .mp_regen = 8.0, .ad = 55, .armor = 22, .mr = 30, .attack_speed = 0.656, .ms = 325, .range = 550 },
+    .per = .{ .hp = 110, .mp = 30, .hp_regen = 0.55, .mp_regen = 0.4, .ad = 2.7, .armor = 4.9, .mr = 1.3, .as_pct = 0.015 },
     .projectile_speed = 1800,
     .visual_base = .riven,
     .resource = .mana,
     .abilities = .{
-        .{
-            .name = "寒冰碎片",
-            .desc = "掷出一支冰矛，在击中首个敌人时碎裂，造成魔法伤害并在较宽的后方锥形区域内施加减速。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 7,
-            .cd_per = 1,
-            .mana = 55,
-            .dmg = 80,
-            .dmg_per = 35,
-            .ap = 0.75,
-            .dtype = .magic,
-            .range = 825,
-            .radius = q_proj_width,
-            .speed = q_proj_speed,
-            .cc = .slow,
-            .cc_dur = q_slow_dur,
-            .cc_amt = 0.20,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "冰霜之环",
-            .desc = "瞬间冰冻附近敌人，对其造成魔法伤害并施加禁锢效果。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 10,
-            .cd_per = 0.5,
-            .mana = 40,
-            .dmg = 70,
-            .dmg_per = 35,
-            .ap = 0.70,
-            .dtype = .magic,
-            .range = w_radius,
-            .radius = w_radius,
-            .recover = 0.05,
-        },
-        .{
-            .name = "冰川之径",
-            .desc = "放出冰爪对路径上的敌人造成伤害；再次施放可直接闪烁至冰爪位置。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 24,
-            .cd_per = 3,
-            .mana = 80,
-            .dmg = 70,
-            .dmg_per = 35,
-            .ap = 0.60,
-            .dtype = .magic,
-            .range = e_range,
-            .radius = e_width,
-            .speed = e_speed,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "冰封陵墓",
-            .desc = "对自己施放获得2.5秒凝滞并治疗已损失生命值；对敌人施放眩晕敌方英雄1.5秒。两者均会爆发出一道扩散的冰冻力场。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 150,
-            .dmg_per = 100,
-            .ap = 0.75,
-            .dtype = .magic,
-            .range = r_range,
-            .radius = r_zone_max_rad,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
+        .{ .name = "寒冰碎片", .desc = "掷出一支冰矛，在击中首个敌人时碎裂，造成魔法伤害并在较宽的后方锥形区域内施加减速。", .kind = .special, .style = .bolt_magic, .cd = 7, .cd_per = 1, .mana = 55, .dmg = 80, .dmg_per = 35, .ap = 0.75, .dtype = .magic, .range = 825, .radius = K.q_w, .speed = 2100.0, .cc = .slow, .cc_dur = 1.5, .cc_amt = 0.20, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "冰霜之环", .desc = "瞬间冰冻附近敌人，对其造成魔法伤害并施加禁锢效果。", .kind = .special, .style = .zone_magic, .cd = 10, .cd_per = 0.5, .mana = 40, .dmg = 70, .dmg_per = 35, .ap = 0.70, .dtype = .magic, .range = K.w_rad, .radius = K.w_rad, .recover = 0.05 },
+        .{ .name = "冰川之径", .desc = "放出冰爪对路径上的敌人造成伤害；再次施放可直接闪烁至冰爪位置。", .kind = .special, .style = .dash_strike, .cd = 24, .cd_per = 3, .mana = 80, .dmg = 70, .dmg_per = 35, .ap = 0.60, .dtype = .magic, .range = K.e_r, .radius = K.e_w, .speed = 850.0, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "冰封陵墓", .desc = "对自己施放获得2.5秒凝滞并治疗已损失生命值；对敌人施放眩晕敌方英雄1.5秒。两者均会爆发出一道扩散的冰冻力场。", .kind = .special, .style = .ult_control, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 100, .ap = 0.75, .dtype = .magic, .range = K.r_r, .radius = K.r_max, .windup = 0.25, .recover = 0.05 },
     },
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .zhonyas, .rabadons, .liandrys, .void_staff },
 };
 
-fn qSlowForRank(rank: u8) f32 {
-    return 0.20 + 0.04 * @as(f32, @floatFromInt(c.rankIdx(rank, 5)));
-}
-
-fn rSlowForRank(rank: u8) f32 {
-    return 0.45 + 0.15 * @as(f32, @floatFromInt(c.rankIdx(rank, 3)));
-}
-
-fn findRTag(b: *comp.Buffs, src: Entity) ?*comp.Buff {
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and x.dur <= -1.0) return x;
-    }
-    return null;
-}
-
-fn markRHit(g: *Game, src: Entity, dst: Entity, r_id: u8) bool {
-    const b = g.w.get(dst, .buffs) orelse return false;
+fn markRHit(g: *c.Game, src: c.Entity, dst: c.Entity, r_id: u8) bool {
+    const b = c.buf(g, dst) orelse return false;
     const tag_dur = -1.0 - @as(f32, @floatFromInt(r_id));
-    if (findRTag(b, src)) |x| {
+    for (&b.list) |*x| if (x.kind == .stats and x.src.eql(src) and x.dur <= -1.0) {
         if (x.dur == tag_dur) return false;
         x.dur = tag_dur;
-        x.time = r_zone_dur + 0.5;
+        x.time = 2.5;
         return true;
-    }
-    b.add(.{ .kind = .stats, .value = 0, .time = r_zone_dur + 0.5, .dur = tag_dur, .src = src });
+    };
+    b.add(.{ .kind = .stats, .value = 0, .time = 2.5, .dur = tag_dur, .src = src });
     return true;
 }
-
-fn pulseFreezeZone(g: *Game, e: Entity, h: *comp.Hero, radius: f32) void {
+fn pulseFreezeZone(g: *c.Game, e: c.Entity, h: *c.comp.Hero, radius: f32) void {
     const u = g.aliveUnit(e) orelse return;
-    const center = h.kit.dyn.pt[1];
-    const r_id = h.kit.dyn.u[1];
-    const dmg = h.kit.dyn.f[5];
-    const slow_amt = h.kit.dyn.f[6];
-    const targets = c.effect.queryCircle(g, e, u.team, center, radius, .{});
-    for (targets.slice()) |dst| {
-        if (markRHit(g, e, dst, r_id)) {
-            g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-        }
-        _ = c.effect.applyCc(g, e, dst, .slow, 0.5, slow_amt);
+    const d = c.dynConst(h);
+    for (c.effect.queryCircle(g, e, u.team, d.pt[1], radius, .{}).slice()) |dst| {
+        if (markRHit(g, e, dst, d.u[1])) g.hit(.{ .src = e, .dst = dst, .amount = d.f[5], .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+        _ = c.applyCc(g, e, dst, .slow, 0.5, d.f[6]);
     }
 }
-
-fn spawnVisualZone(g: *Game, owner: Entity, team: u8, p: Vec2, radius: f32, dur: f32, dir: f32, slot: u8) void {
+fn spawnVisualZone(g: *c.Game, owner: c.Entity, team: u8, p: c.Vec2, radius: f32, dur: f32, dir: f32, slot: u8) void {
     g.fields.clearSlot(g, owner, slot);
     if (g.fields.spawnGroundZone(owner, team, p, radius, dur, 0, 0, .magic)) |idx| {
         g.fields.list[idx].dir = dir;
         g.fields.list[idx].slot = slot;
     }
 }
-
-fn findEnemyUltTarget(g: *Game, e: Entity, team: u8, self_pos: Vec2, cursor: Vec2) Entity {
-    var best: Entity = .none;
+fn findEnemyUltTarget(g: *c.Game, e: c.Entity, team: u8, self_pos: c.Vec2, cursor: c.Vec2) c.Entity {
+    var best: c.Entity = .none;
     var best_cursor_d: f32 = 220.0;
     for (g.heroes[1 - team]) |fe| {
         const fu = g.aliveUnit(fe) orelse continue;
         if (!g.targetable(fe, team) or c.kits.realmIsolated(g, e, fe)) continue;
         const fp = c.posOf(g, fe);
-        if (fp.dist(self_pos) > r_range + fu.radius) continue;
+        if (fp.dist(self_pos) > K.r_r + fu.radius) continue;
         const cd = fp.dist(cursor);
         if (cd <= best_cursor_d) {
             best_cursor_d = cd;
@@ -209,428 +66,267 @@ fn findEnemyUltTarget(g: *Game, e: Entity, team: u8, self_pos: Vec2, cursor: Vec
     }
     if (best.isNone()) return .none;
     const self_d = self_pos.dist(cursor);
-    if (self_d <= 100.0 and self_d <= best_cursor_d) return .none;
-    return best;
+    return if (self_d <= 100.0 and self_d <= best_cursor_d) .none else best;
 }
 
-pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
-    return switch (slot) {
-        0 => 55.0 + 5.0 * @as(f32, @floatFromInt(c.rankIdx(h.rank[0], 5))),
-        1 => 40.0,
-        2 => 80.0 + 5.0 * @as(f32, @floatFromInt(c.rankIdx(h.rank[2], 5))),
-        3 => 100.0,
-        else => 0.0,
-    };
+pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
+    return if (slot < 4) ([4]f32{ c.manaLinear(h.rank[0], 55.0, 5.0), 40.0, c.manaLinear(h.rank[2], 80.0, 5.0), 100.0 })[slot] else 0.0;
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, _: c.Vec2) bool {
     if (slot != 2 or !h.kit.dyn.recast.active()) return false;
-    const b = g.w.get(e, .buffs) orelse return false;
+    const b = c.buf(g, e) orelse return false;
     if (c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
-
     const claw = h.kit.dyn.ent[1];
-    const claw_p = if (g.w.get(claw, .pos)) |cp| cp.p else h.kit.dyn.pt[0];
-    const dest = c.kits.clampPos(g, e, g.nav.snap(claw_p));
+    const dest = c.kits.clampPos(g, e, g.nav.snap(if (c.pos(g, claw)) |cp| cp.p else h.kit.dyn.pt[0]));
     if (!claw.isNone()) g.w.kill(claw);
     g.fields.clearSlot(g, e, 2);
     h.kit.dyn.recast.reset();
     h.kit.dyn.ent[1] = .none;
-
-    const ab = &data.hero(h.kind).abilities[2];
-    if (g.w.get(e, .pos)) |pos| {
+    const ab = &c.data.hero(h.kind).abilities[2];
+    if (c.pos(g, e)) |pos| {
         const old_p = pos.p;
-        const face = pos.face;
         g.flash(old_p, e, .blink);
         pos.p = dest;
         pos.prev = dest;
         g.flash(dest, e, .blink);
-        g.emit(.{ .area = .{ .p = old_p, .dir = face, .radius = 135.0, .a = ab, .src = e, .variant = 1 } });
-        g.emit(.{ .area = .{ .p = dest, .dir = face, .radius = 175.0, .a = ab, .src = e, .variant = 2 } });
+        g.emit(.{ .area = .{ .p = old_p, .dir = pos.face, .radius = 135.0, .a = ab, .src = e, .variant = 1 } });
+        g.emit(.{ .area = .{ .p = dest, .dir = pos.face, .radius = 175.0, .a = ab, .src = e, .variant = 2 } });
     }
-    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-    if (g.w.get(e, .order)) |o| o.* = .{};
+    if (c.mov(g, e)) |m| c.movement.stop(m);
+    if (c.ord(g, e)) |o| o.* = .{};
     return true;
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const pos = c.posOf(g, e);
+    const pos = c.posOf(ctx.g, ctx.e);
+    const d = c.dyn(ctx.h);
     const a = ctx.spell.def;
-
     switch (ctx.slot) {
         0 => {
             const dir = c.dirTo(pos, ctx.cursor);
-            const proj = c.fireBolt(g, e, ctx.cursor, a, ctx.dmg, q_proj_speed, q_proj_range, q_proj_width, true);
-            h.kit.dyn.ent[0] = proj;
-            h.kit.dyn.u[0] = 1;
-            h.kit.dyn.f[0] = ctx.dmg;
-            h.kit.dyn.f[1] = qSlowForRank(ctx.spell.rank);
-            h.kit.dyn.f[2] = dir.x;
-            h.kit.dyn.f[3] = dir.y;
+            d.ent[0] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, ctx.dmg, 2100.0, K.q_r, K.q_w, true);
+            d.u[0] = 1;
+            d.f[0..4].* = .{ ctx.dmg, 0.20 + 0.04 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5))), dir.x, dir.y };
         },
         1 => {
-            const root_dur: f32 = 1.25 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5)));
-            _ = c.circleHit(g, e, pos, w_radius, a, ctx.dmg, .{ .kind = .root, .dur = root_dur }, .{});
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = a, .src = e } });
+            _ = c.circleHit(ctx.g, ctx.e, pos, K.w_rad, a, ctx.dmg, .{ .kind = .root, .dur = 1.25 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5))) }, .{});
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = K.w_rad, .a = a, .src = ctx.e } });
         },
         2 => {
-            const u = g.aliveUnit(e);
+            const u = ctx.g.aliveUnit(ctx.e);
             const dir = c.dirTo(pos, ctx.cursor);
-            const start = pos.add(dir.mul(if (u) |uu| uu.radius else 0));
-            const end_p = start.add(dir.mul(e_range));
-            const claw = c.fireBolt(g, e, ctx.cursor, a, ctx.dmg, e_speed, e_range, e_width, true);
-            h.kit.dyn.ent[1] = claw;
-            h.kit.dyn.pt[0] = c.posOf(g, claw);
-            h.kit.dyn.recast.arm(0, e_recast_win, 2);
-            spawnVisualZone(g, e, if (u) |uu| uu.team else 255, end_p, e_width, e_range / e_speed + 0.15, dir.angle(), 2);
+            const end_p = pos.add(dir.mul(if (u) |uu| uu.radius else 0)).add(dir.mul(K.e_r));
+            const claw = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, ctx.dmg, 850.0, K.e_r, K.e_w, true);
+            d.ent[1] = claw;
+            d.pt[0] = c.posOf(ctx.g, claw);
+            d.recast.arm(0, 1.30, 2);
+            spawnVisualZone(ctx.g, ctx.e, if (u) |uu| uu.team else 255, end_p, K.e_w, K.e_r / 850.0 + 0.15, dir.angle(), 2);
         },
         3 => {
-            const u = g.aliveUnit(e) orelse return;
-            const target = findEnemyUltTarget(g, e, u.team, pos, ctx.cursor);
-            const r_id: u8 = if (h.kit.dyn.u[1] == 0 or h.kit.dyn.u[1] >= 200) 1 else h.kit.dyn.u[1] + 1;
-            h.kit.dyn.u[1] = r_id;
-            h.kit.dyn.f[4] = r_zone_dur;
-            h.kit.dyn.f[5] = ctx.dmg;
-            h.kit.dyn.f[6] = rSlowForRank(ctx.spell.rank);
-
+            const u = ctx.g.aliveUnit(ctx.e) orelse return;
+            const target = findEnemyUltTarget(ctx.g, ctx.e, u.team, pos, ctx.cursor);
+            const r_id: u8 = if (d.u[1] == 0 or d.u[1] >= 200) 1 else d.u[1] + 1;
+            const center = if (!target.isNone()) c.posOf(ctx.g, target) else pos;
+            d.u[1] = r_id;
+            d.f[4..7].* = .{ 2.0, ctx.dmg, 0.45 + 0.15 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 3))) };
+            d.pt[1] = center;
             if (!target.isNone()) {
-                const tp = c.posOf(g, target);
-                h.kit.dyn.pt[1] = tp;
-                _ = c.effect.applyCc(g, e, target, .stun, r_stun_dur, 0);
-                if (markRHit(g, e, target, r_id)) {
-                    g.hit(.{ .src = e, .dst = target, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                }
-                pulseFreezeZone(g, e, h, r_zone_min_rad);
-                spawnVisualZone(g, e, u.team, tp, r_zone_min_rad, r_zone_dur, 0, 3);
-                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e, .variant = 2 } });
+                _ = c.applyCc(ctx.g, ctx.e, target, .stun, 1.5, 0);
+                if (markRHit(ctx.g, ctx.e, target, r_id)) ctx.g.hit(.{ .src = ctx.e, .dst = target, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
             } else {
-                h.kit.dyn.pt[1] = pos;
-                h.kit.dyn.u[2] = 1;
-                h.kit.dyn.f[7] = r_stasis_dur;
-                if (g.w.get(e, .buffs)) |b| {
-                    b.add(.{ .kind = .stasis, .time = r_stasis_dur });
+                d.u[2] = 1;
+                d.f[7] = 2.5;
+                c.addBuff(ctx.g, ctx.e, .{ .kind = .stasis, .time = 2.5 });
+                if (c.hp(ctx.g, ctx.e)) |hp| {
+                    const base_heal = 90.0 + 50.0 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 3))) + 0.25 * ctx.stats.ap;
+                    _ = c.healUnit(ctx.g, ctx.e, ctx.e, base_heal * (1.0 + c.std.math.clamp((hp.max - hp.hp) / @max(1.0, hp.max), 0.0, 1.0)));
                 }
-                if (g.w.get(e, .health)) |hp| {
-                    const r_idx = c.rankIdx(ctx.spell.rank, 3);
-                    const base_heal: f32 = 90.0 + 50.0 * @as(f32, @floatFromInt(r_idx)) + 0.25 * ctx.stats.ap;
-                    const miss_frac = std.math.clamp((hp.max - hp.hp) / @max(1.0, hp.max), 0.0, 1.0);
-                    _ = c.effect.healUnit(g, e, e, base_heal * (1.0 + miss_frac));
-                }
-                pulseFreezeZone(g, e, h, r_zone_min_rad);
-                spawnVisualZone(g, e, u.team, pos, r_zone_min_rad, r_zone_dur, 0, 3);
-                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e, .variant = 1 } });
             }
+            pulseFreezeZone(ctx.g, ctx.e, ctx.h, K.r_min);
+            spawnVisualZone(ctx.g, ctx.e, u.team, center, K.r_min, 2.0, 0, 3);
+            ctx.g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = K.r_max, .a = a, .src = ctx.e, .variant = if (target.isNone()) @as(u8, 1) else 2 } });
         },
         else => {},
     }
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
     if (h.cast.slot < 4 and h.cast.t > 0) {
-        if (h.kit.dyn.u[3] == 0) {
-            h.kit.dyn.u[3] = 1;
+        if (d.u[3] == 0) {
+            d.u[3] = 1;
             const pos = c.posOf(g, e);
             const u = g.aliveUnit(e);
             const team = if (u) |uu| uu.team else c.teamOf(g, e);
             const rad = if (u) |uu| uu.radius else 0;
-            const d = c.dirTo(pos, h.cast.at);
-            const ab = &data.hero(h.kind).abilities[h.cast.slot];
+            const dir = c.dirTo(pos, h.cast.at);
+            const ab = &c.data.hero(h.kind).abilities[h.cast.slot];
             switch (h.cast.slot) {
                 0 => {
-                    const start = pos.add(d.mul(rad));
-                    g.fx(start, .{
-                        .kind = .telegraph_rect,
-                        .dur = ab.windup,
-                        .radius = q_proj_range,
-                        .width = q_proj_width,
-                        .dir = d.angle(),
-                        .to = start.add(d.mul(q_proj_range)),
-                        .team = team,
-                        .color = ab.color,
-                    });
+                    const start = pos.add(dir.mul(rad));
+                    g.fx(start, .{ .kind = .telegraph_rect, .dur = ab.windup, .radius = K.q_r, .width = K.q_w, .dir = dir.angle(), .to = start.add(dir.mul(K.q_r)), .team = team, .color = ab.color });
                 },
                 2 => {
-                    const start = pos.add(d.mul(rad));
-                    const end_p = start.add(d.mul(e_range));
-                    g.fx(start, .{
-                        .kind = .telegraph_rect,
-                        .dur = ab.windup,
-                        .radius = e_range,
-                        .width = e_width,
-                        .dir = d.angle(),
-                        .to = end_p,
-                        .team = team,
-                        .color = ab.color,
-                    });
+                    const start = pos.add(dir.mul(rad));
+                    g.fx(start, .{ .kind = .telegraph_rect, .dur = ab.windup, .radius = K.e_r, .width = K.e_w, .dir = dir.angle(), .to = start.add(dir.mul(K.e_r)), .team = team, .color = ab.color });
                 },
                 3 => {
                     const tgt = findEnemyUltTarget(g, e, team, pos, h.cast.at);
-                    const tp = if (!tgt.isNone()) c.posOf(g, tgt) else pos;
-                    g.fx(tp, .{
-                        .kind = .telegraph_ring,
-                        .dur = ab.windup,
-                        .radius = r_zone_max_rad,
-                        .inner = r_zone_min_rad,
-                        .team = team,
-                        .color = ab.color,
-                    });
+                    g.fx(if (!tgt.isNone()) c.posOf(g, tgt) else pos, .{ .kind = .telegraph_ring, .dur = ab.windup, .radius = K.r_max, .inner = K.r_min, .team = team, .color = ab.color });
                 },
                 else => {},
             }
         }
-    } else {
-        h.kit.dyn.u[3] = 0;
-    }
-
-    if (h.kit.dyn.u[0] == 1) {
-        const q_ent = h.kit.dyn.ent[0];
-        if (g.w.get(q_ent, .proj)) |p| {
+    } else d.u[3] = 0;
+    if (d.u[0] == 1) {
+        var done = true;
+        if (g.w.get(d.ent[0], .proj)) |p| {
             if (p.nhits > 0 and !p.reflected) {
                 const hit_pos = c.posOf(g, p.hits[0]);
-                const slow_amt = h.kit.dyn.f[1];
-                const dir_angle = Vec2.init(h.kit.dyn.f[2], h.kit.dyn.f[3]).angle();
-                for (p.hits[0..p.nhits]) |ht| {
-                    _ = c.effect.applyCc(g, e, ht, .slow, q_slow_dur, slow_amt);
-                }
-                const cone_targets = c.effect.queryCone(g, e, c.teamOf(g, e), hit_pos, dir_angle, q_shatter_range, q_shatter_half_angle, .{});
-                const a = &data.hero(h.kind).abilities[0];
-                for (cone_targets.slice()) |dst| {
-                    const seen = for (p.hits[0..p.nhits]) |ht| {
+                const dir_angle = c.Vec2.init(d.f[2], d.f[3]).angle();
+                for (p.hits[0..p.nhits]) |ht| _ = c.applyCc(g, e, ht, .slow, 1.5, d.f[1]);
+                for (c.effect.queryCone(g, e, c.teamOf(g, e), hit_pos, dir_angle, 300.0, 0.60, .{}).slice()) |dst| {
+                    if (for (p.hits[0..p.nhits]) |ht| {
                         if (ht.eql(dst)) break true;
-                    } else false;
-                    if (seen) continue;
-                    g.hit(.{ .src = e, .dst = dst, .amount = h.kit.dyn.f[0], .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
-                    _ = c.effect.applyCc(g, e, dst, .slow, q_slow_dur, slow_amt);
+                    } else false) continue;
+                    g.hit(.{ .src = e, .dst = dst, .amount = d.f[0], .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
+                    _ = c.applyCc(g, e, dst, .slow, 1.5, d.f[1]);
                 }
-                g.emit(.{ .area = .{ .p = hit_pos, .dir = dir_angle, .radius = q_shatter_range, .a = a, .src = e } });
-                g.w.kill(q_ent);
-                h.kit.dyn.u[0] = 0;
-                h.kit.dyn.ent[0] = .none;
-            }
-        } else {
-            h.kit.dyn.u[0] = 0;
-            h.kit.dyn.ent[0] = .none;
+                g.emit(.{ .area = .{ .p = hit_pos, .dir = dir_angle, .radius = 300.0, .a = &c.data.hero(h.kind).abilities[0], .src = e } });
+                g.w.kill(d.ent[0]);
+            } else done = false;
+        }
+        if (done) {
+            d.u[0] = 0;
+            d.ent[0] = .none;
         }
     }
-
-    if (h.kit.dyn.recast.active()) {
-        const claw = h.kit.dyn.ent[1];
-        if (g.w.get(claw, .pos)) |cp| {
-            h.kit.dyn.pt[0] = cp.p;
-        }
-        const claw_proj = g.w.get(claw, .proj);
-        if (claw_proj == null or claw_proj.?.reflected) {
-            h.kit.dyn.recast.reset();
-            h.kit.dyn.ent[1] = .none;
-            g.fields.clearSlot(g, e, 2);
-        } else if (h.kit.dyn.recast.tick(c.dt) != null) {
-            h.kit.dyn.ent[1] = .none;
+    if (d.recast.active()) {
+        const claw = d.ent[1];
+        if (c.pos(g, claw)) |cp| d.pt[0] = cp.p;
+        const cp_opt = g.w.get(claw, .proj);
+        if (cp_opt == null or cp_opt.?.reflected) d.recast.reset();
+        if (!d.recast.active() or d.recast.tick(c.dt) != null) {
+            d.ent[1] = .none;
             g.fields.clearSlot(g, e, 2);
         }
-    } else if (h.cast.slot != 2) {
-        g.fields.clearSlot(g, e, 2);
-    }
-
-    if (h.kit.dyn.f[4] > 0) {
-        const elapsed = r_zone_dur - h.kit.dyn.f[4];
-        const frac = std.math.clamp(elapsed / r_zone_expand_dur, 0.0, 1.0);
-        const rad = r_zone_min_rad + (r_zone_max_rad - r_zone_min_rad) * frac;
+    } else if (h.cast.slot != 2) g.fields.clearSlot(g, e, 2);
+    if (d.f[4] > 0) {
+        const rad = K.r_min + (K.r_max - K.r_min) * c.std.math.clamp((2.0 - d.f[4]) / 0.6, 0.0, 1.0);
         pulseFreezeZone(g, e, h, rad);
-        for (&g.fields.list) |*f| {
-            if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 3) {
-                f.radius = rad;
-            }
-        }
-        h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
+        for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 3) {
+            f.radius = rad;
+        };
+        c.tickDown(&d.f[4], c.dt);
     }
-
-    if (h.kit.dyn.f[7] > 0) {
-        h.kit.dyn.f[7] = @max(0.0, h.kit.dyn.f[7] - c.dt);
-        const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
-        if (h.kit.dyn.f[7] <= 0 or !has_stasis) {
-            h.kit.dyn.f[7] = 0;
-            h.kit.dyn.u[2] = 0;
+    if (d.f[7] > 0) {
+        c.tickDown(&d.f[7], c.dt);
+        if (d.f[7] <= 0 or !(if (c.buf(g, e)) |b| b.has(.stasis) else false)) {
+            d.f[7] = 0;
+            d.u[2] = 0;
         }
     }
-
     var sq = g.w.query(&.{ .summon, .unit, .pos });
     while (sq.next()) |sr| {
         const su = sr.get(.summon);
         const su_unit = sr.get(.unit);
-        if (!su_unit.alive or !su.owner.eql(e) or su.tag != thrall_tag) continue;
-        const targets = c.effect.queryCircle(g, sr.e, su_unit.team, sr.get(.pos).p, thrall_slow_radius, .{});
-        for (targets.slice()) |dst| {
-            _ = c.effect.applyCc(g, e, dst, .slow, 0.35, 0.25);
-        }
+        if (!su_unit.alive or !su.owner.eql(e) or su.tag != K.thrall) continue;
+        for (c.effect.queryCircle(g, sr.e, su_unit.team, sr.get(.pos).p, 400.0, .{}).slice()) |dst| _ = c.applyCc(g, e, dst, .slow, 0.35, 0.25);
     }
 }
-
-pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
+pub fn onHeroTakedown(g: *c.Game, killer: c.Entity, victim: c.Entity) void {
     if (g.aliveUnit(killer) == null) return;
-    const kh = g.w.get(killer, .hero) orelse return;
-    const ku = g.w.get(killer, .unit) orelse return;
-    const kst = g.w.get(killer, .stats) orelse return;
+    const kh = c.hero(g, killer) orelse return;
+    const ku = c.unit(g, killer) orelse return;
+    const kst = c.st(g, killer) orelse return;
     const vp = c.posOf(g, victim);
-    const explode_dmg = c.effect.levelLerp(kh.level, 120.0, 580.0) + 0.50 * kst.ap;
-    _ = c.summon.spawn(g, .{
-        .owner = killer,
-        .team = ku.team,
-        .kind = .pet,
-        .p = vp,
-        .hp = 500,
-        .ad = 0,
-        .ms = 350,
-        .range = 100,
-        .ttl = thrall_ttl,
-        .leash = 2500,
-        .explode_dmg = explode_dmg,
-        .explode_radius = thrall_explode_radius,
-        .explode_dtype = .magic,
-        .untargetable = true,
-        .tag = thrall_tag,
-    });
-    g.fx(vp, .{ .kind = .burst, .dur = 0.4, .radius = 180, .color = data.hero(kh.kind).color });
+    _ = c.summon.spawn(g, .{ .owner = killer, .team = ku.team, .kind = .pet, .p = vp, .hp = 500, .ad = 0, .ms = 350, .range = 100, .ttl = 4.0, .leash = 2500, .explode_dmg = c.effect.levelLerp(kh.level, 120.0, 580.0) + 0.50 * kst.ap, .explode_radius = 425.0, .explode_dtype = .magic, .untargetable = true, .tag = K.thrall });
+    g.fx(vp, .{ .kind = .burst, .dur = 0.4, .radius = 180, .color = c.data.hero(kh.kind).color });
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
     if (ctx.slot == 2 and ctx.h.kit.dyn.recast.active()) {
         const claw_p = ctx.h.kit.dyn.pt[0];
-        if (claw_p.dist(tp) < dist and claw_p.dist(tp) <= 350.0) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-            return true;
-        }
-        return false;
+        return claw_p.dist(ctx.tp) < ctx.dist and claw_p.dist(ctx.tp) <= 350.0 and ctx.cast(ctx.tp);
     }
     if (ctx.slot == 3) {
-        const my_hp = g.w.get(e, .health) orelse return false;
-        if (my_hp.hp < my_hp.max * 0.35 and dist <= 400.0) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
-            return true;
-        }
-        if (dist <= r_range * 0.90 and ctx.ehp.hp < ctx.ehp.max * 0.90) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-            return true;
-        }
-        return false;
+        const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+        if (my_hp.hp < my_hp.max * 0.35 and ctx.dist <= 400.0) return ctx.cast(ctx.p);
+        return ctx.dist <= K.r_r * 0.90 and ctx.ehp.hp < ctx.ehp.max * 0.90 and ctx.cast(ctx.tp);
     }
     return c.standardAiCombo(ctx);
 }
 
-test "lissandra Q shatter cone, W root, and E2 blink intercept" {
-    const g = try c.testDuel(.lissandra);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe1 = g.heroes[1][0];
-    const foe2 = g.heroes[1][1];
-    while (g.w.get(foe1, .hero).?.level < 18) g.giveXp(foe1, 1000);
-    while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
-    g.teleport(foe1, .{ .x = 6700, .y = 7000 });
-    g.teleport(foe2, .{ .x = 6900, .y = 7040 });
-    g.tick();
-
-    const hp1_0 = g.w.get(foe1, .health).?.hp;
-    const hp2_0 = g.w.get(foe2, .health).?.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe1) } });
-    g.tick();
-    var saw_q_telegraph = false;
-    var fq_q = g.w.query(&.{.fx});
-    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
-        saw_q_telegraph = true;
-    };
-    try std.testing.expect(saw_q_telegraph);
-    c.runSim(g, 0.55);
-    try std.testing.expect(g.w.get(foe1, .health).?.hp < hp1_0);
-    try std.testing.expect(g.w.get(foe2, .health).?.hp < hp2_0);
-    try std.testing.expect(g.w.get(foe2, .buffs).?.has(.slow));
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
-    c.runSim(g, 0.65);
-    try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.recast.active());
-    var has_e_marker = false;
-    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) {
-        has_e_marker = true;
-    };
-    try std.testing.expect(has_e_marker);
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
-    g.tick();
-    try std.testing.expect(c.posOf(g, p).x > 6700.0);
-    var e_marker_cleared = true;
-    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) {
-        e_marker_cleared = false;
-    };
-    try std.testing.expect(e_marker_cleared);
-
-    g.teleport(foe1, c.posOf(g, p).add(.{ .x = 150, .y = 0 }));
-    g.tick();
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
-    g.tick();
-    try std.testing.expect(g.w.get(foe1, .buffs).?.has(.root));
+const expect = c.std.testing.expect;
+fn go(r: *c.Rig, s: u8, at: c.Vec2, sec: f32) void {
+    r.cast(s, at);
+    r.run(sec);
 }
-
+fn zoneRad(r: *const c.Rig, slot: u8) f32 {
+    for (r.g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(r.me) and f.slot == slot) return f.radius;
+    return 0;
+}
+fn spawnFoe2(r: *c.Rig, x: f32, y: f32) c.Entity {
+    const f2 = r.g.heroes[1][1];
+    r.maxLevel(f2);
+    r.g.teleport(f2, .{ .x = x, .y = y });
+    r.tick();
+    return f2;
+}
+test "lissandra Q shatter cone, W root, and E2 blink intercept" {
+    var r = try c.Rig.init(.lissandra);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(6700, 7000);
+    const foe2 = spawnFoe2(&r, 6900, 7040);
+    const hp1_0 = r.foeHp(r.foe);
+    const hp2_0 = r.foeHp(foe2);
+    r.cast(0, r.foePos());
+    r.tick();
+    try expect(r.hasFx(.telegraph_rect));
+    r.run(0.55);
+    try expect(r.foeHp(r.foe) < hp1_0 and r.foeHp(foe2) < hp2_0 and r.hasBuff(foe2, .slow));
+    go(&r, 2, .{ .x = 7200, .y = 7000 }, 0.65);
+    try expect(c.dynConst(c.hero(r.g, r.me).?).recast.active() and zoneRad(&r, 2) > 0);
+    r.cast(2, .{ .x = 7200, .y = 7000 });
+    r.tick();
+    try expect(r.myPos().x > 6700.0 and zoneRad(&r, 2) == 0);
+    r.g.teleport(r.foe, r.myPos().add(.{ .x = 150, .y = 0 }));
+    r.tick();
+    r.cast(1, r.myPos());
+    r.tick();
+    try expect(r.hasBuff(r.foe, .root));
+}
 test "lissandra R self-stasis heal, enemy stun, and P frozen thrall takedown" {
-    const g = try c.testDuel(.lissandra);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-    g.tick();
-
-    const php = g.w.get(p, .health).?;
+    var r = try c.Rig.init(.lissandra);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(6700, 7000);
+    const php = c.hp(r.g, r.me).?;
     php.hp = php.max * 0.4;
     const hp_before = php.hp;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    g.tick();
-    var saw_r_telegraph = false;
-    var fq_r = g.w.query(&.{.fx});
-    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).inner == r_zone_min_rad) {
-        saw_r_telegraph = true;
-    };
-    try std.testing.expect(saw_r_telegraph);
-    c.runSim(g, 0.35);
-    try std.testing.expect(g.w.get(p, .buffs).?.has(.stasis));
-    try std.testing.expect(c.kits.untargetable(g, p));
-    try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[2]);
-    try std.testing.expect(php.hp > hp_before);
-    c.runSim(g, 0.45);
-    var r_field_rad: f32 = 0;
-    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3) {
-        r_field_rad = f.radius;
-    };
-    try std.testing.expect(r_field_rad > r_zone_min_rad + 50.0);
-    c.runSim(g, 2.05);
-    try std.testing.expect(!c.kits.untargetable(g, p));
-    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[2]);
-
-    const h = g.w.get(p, .hero).?;
+    r.cast(3, r.myPos());
+    r.tick();
+    var fq = r.g.w.query(&.{.fx});
+    try expect(while (fq.next()) |row| {
+        if (row.get(.fx).kind == .telegraph_ring and row.get(.fx).inner == K.r_min) break true;
+    } else false);
+    r.run(0.35);
+    try expect(r.hasBuff(r.me, .stasis) and c.kits.untargetable(r.g, r.me) and c.dynConst(c.hero(r.g, r.me).?).u[2] == 1 and php.hp > hp_before);
+    r.run(0.45);
+    try expect(zoneRad(&r, 3) > K.r_min + 50.0);
+    r.run(2.05);
+    try expect(!c.kits.untargetable(r.g, r.me) and c.dynConst(c.hero(r.g, r.me).?).u[2] == 0);
+    const h = c.hero(r.g, r.me).?;
     h.cd[3] = 0;
     h.mp = 400;
-    const foe_hp0 = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.4);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
-
-    const foe2 = g.heroes[1][1];
-    while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
-    g.teleport(foe2, .{ .x = 6750, .y = 7000 });
-    g.tick();
-    const foe2_hp0 = g.w.get(foe2, .health).?.hp;
-    g.hit(.{ .src = p, .dst = foe, .amount = 99999, .dtype = .true_damage });
-    g.tick();
-    try std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, p, thrall_tag));
-    c.runSim(g, 0.5);
-    try std.testing.expect(g.w.get(foe2, .buffs).?.has(.slow));
-    c.runSim(g, 3.8);
-    try std.testing.expectEqual(@as(u8, 0), c.summon.countOwned(g, p, thrall_tag));
-    try std.testing.expect(g.w.get(foe2, .health).?.hp < foe2_hp0);
+    const foe_hp0 = r.foeHp(r.foe);
+    go(&r, 3, r.foePos(), 0.4);
+    try expect(r.hasBuff(r.foe, .stun) and r.foeHp(r.foe) < foe_hp0);
+    const foe2 = spawnFoe2(&r, 6750, 7000);
+    const foe2_hp0 = r.foeHp(foe2);
+    r.g.hit(.{ .src = r.me, .dst = r.foe, .amount = 99999, .dtype = .true_damage });
+    r.tick();
+    try expect(c.summon.countOwned(r.g, r.me, K.thrall) == 1);
+    r.run(0.5);
+    try expect(r.hasBuff(foe2, .slow));
+    r.run(3.8);
+    try expect(c.summon.countOwned(r.g, r.me, K.thrall) == 0 and r.foeHp(foe2) < foe2_hp0);
 }

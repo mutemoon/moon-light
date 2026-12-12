@@ -1,392 +1,75 @@
-const cues = @import("cues.zig");
-const hero_cues = @import("hero_cues.zig");
-const Cue = cues.Cue;
-const Sound = cues.Sound;
-const skill = hero_cues.skill;
-const ult = hero_cues.ult;
+const hc = @import("hero_cues.zig");
+const l = hc.l;
+const sk = hc.sk;
+const ul = hc.ul;
 
-pub fn def(c: Cue) ?Sound {
-    return switch (c) {
-        .twitch_q => skill(-20, 0.14, 0.12, &.{
-            .{ .clip = "krpg_cloth", .rate = 1.35, .hp = 500, .len = 0.34, .out = 0.14 },
-            .{ .clip = "stm_01", .rate = 1.45, .rate_end = 1.95, .at = 0.04, .hp = 1200, .lp = 5500, .len = 0.44, .in = 0.06, .out = 0.22, .db = -3 },
-            .{ .clip = "rp2_bubble_01", .rate = 1.50, .at = 0.10, .len = 0.28, .out = 0.10, .db = -6 },
-        }),
-        .twitch_w => skill(-19, 0.16, 0.18, &.{
-            .{ .clip = "swh_04", .rate = 0.65, .len = 0.20, .db = -4 },
-            .{ .clip = "bfh1_glass_brk_02", .rate = 1.18, .at = 0.06, .hp = 900, .len = 0.30, .out = 0.10, .db = -1 },
-            .{ .clip = "ws_slime_01", .rate = 0.92, .at = 0.08, .lp = 4200, .len = 0.44, .out = 0.16 },
-            .{ .clip = "stm_02", .rate = 1.15, .at = 0.12, .hp = 900, .lp = 4800, .len = 0.48, .out = 0.24, .db = -5 },
-        }),
-        .twitch_e => skill(-18, 0.16, 0.30, &.{
-            .{ .clip = "ws_slime_03", .rate = 1.25, .rate_end = 0.72, .len = 0.42, .out = 0.14 },
-            .{ .clip = "bfh1_hit_08", .rate = 1.05, .at = 0.02, .lp = 3200, .len = 0.30, .out = 0.10, .db = -2 },
-            .{ .clip = "cr1_spit_01", .rate = 1.12, .at = 0.03, .hp = 600, .len = 0.36, .out = 0.12, .db = -1 },
-        }),
-        .twitch_r => ult(-14, 0.24, 0.34, &.{
-            .{ .clip = "krpg_latch", .rate = 0.75, .len = 0.34 },
-            .{ .clip = "stm_03", .rate = 0.90, .rate_end = 1.25, .at = 0.04, .hp = 700, .len = 0.95, .out = 0.40, .db = -3 },
-            .{ .clip = "bat_bow", .rate = 0.78, .rate_end = 1.15, .at = 0.05, .len = 0.56, .out = 0.20, .db = 1 },
-            .{ .clip = "ws_slime_04", .rate = 0.60, .at = 0.12, .lp = 4500, .len = 0.72, .out = 0.30, .db = -5 },
-        }),
-
-        .varus_q => skill(-18, 0.18, 0.26, &.{
-            .{ .clip = "bat_bow", .rate = 0.85, .rate_end = 1.25, .len = 0.46, .out = 0.14 },
-            .{ .clip = "wep_arrow_02", .rate = 1.15, .at = 0.03, .hp = 700, .len = 0.48, .out = 0.18, .db = -1 },
-            .{ .clip = "rp2_shade_01", .rate = 1.10, .at = 0.05, .lp = 2400, .len = 0.42, .out = 0.18, .db = -5 },
-        }),
-        .varus_w => skill(-20, 0.20, 0.18, &.{
-            .{ .clip = "rp2_shade_02", .rate = 1.20, .rev = true, .in = 0.12, .len = 0.44, .out = 0.12, .db = -2 },
-            .{ .clip = "heal_restore", .rate = 0.72, .at = 0.08, .lp = 2000, .len = 0.48, .out = 0.22, .db = -4 },
-            .{ .clip = "rpg_blade_03", .rate = 1.45, .at = 0.10, .hp = 1200, .len = 0.26, .out = 0.08, .db = -3 },
-        }),
-        .varus_e => skill(-18, 0.20, 0.24, &.{
-            .{ .clip = "wep_arrow_01", .rate = 1.18, .len = 0.36, .out = 0.10, .db = -1 },
-            .{ .clip = "wep_arrow_02", .rate = 0.96, .at = 0.07, .len = 0.42, .out = 0.14, .db = -2 },
-            .{ .clip = "rp2_shade_03", .rate = 1.25, .at = 0.10, .lp = 2200, .len = 0.50, .out = 0.24, .db = -6 },
-            .{ .clip = "bfh1_rock_falling_08", .rate = 1.15, .at = 0.12, .lp = 3600, .len = 0.34, .out = 0.12, .db = -3 },
-        }),
-        .varus_r => ult(-13, 0.30, 0.32, &.{
-            .{ .clip = "chn_01", .rate = 0.88, .rate_end = 1.18, .len = 1.05, .out = 0.38 },
-            .{ .clip = "rp2_shade_03", .rate = 0.75, .at = 0.02, .lp = 2400, .len = 1.15, .out = 0.45, .db = -1 },
-            .{ .clip = "rpg_chain_02", .rate = 0.72, .at = 0.04, .hp = 700, .len = 0.62, .out = 0.20, .db = -2 },
-            .{ .clip = "p1_gong_02", .rate = 0.58, .at = 0.08, .lp = 1600, .len = 1.00, .out = 0.45, .db = -5 },
-        }),
-
-        .vayne_q => skill(-21, 0.10, 0.14, &.{
-            .{ .clip = "krpg_cloth", .rate = 1.75, .hp = 400, .len = 0.28, .out = 0.10 },
-            .{ .clip = "swh_03", .rate = 0.72, .at = 0.02, .len = 0.20, .db = -3 },
-            .{ .clip = "krpg_latch", .rate = 1.48, .at = 0.08, .hp = 1200, .len = 0.20, .out = 0.06, .db = -3 },
-        }),
-        .vayne_w => skill(-19, 0.16, 0.20, &.{
-            .{ .clip = "rp2_metal_ring", .rate = 1.45, .hp = 1000, .len = 0.38, .out = 0.18 },
-            .{ .clip = "wep_arrow_01", .rate = 1.65, .at = 0.01, .hp = 900, .len = 0.26, .out = 0.08, .db = -2 },
-            .{ .clip = "rpg_gem_03", .rate = 1.35, .at = 0.03, .hp = 1400, .len = 0.22, .out = 0.10, .db = -4 },
-        }),
-        .vayne_e => skill(-17, 0.16, 0.34, &.{
-            .{ .clip = "bat_bow", .rate = 0.68, .len = 0.38, .out = 0.12 },
-            .{ .clip = "mw_wood_slam_01", .rate = 0.82, .at = 0.04, .len = 0.38, .out = 0.12, .db = 1 },
-            .{ .clip = "mw_metal_hit_02", .rate = 0.95, .at = 0.05, .len = 0.32, .out = 0.10, .db = -2 },
-            .{ .clip = "bfh1_wood_hit_02", .rate = 0.72, .at = 0.06, .lp = 1200, .len = 0.34, .out = 0.14, .db = -2 },
-        }),
-        .vayne_r => ult(-14, 0.28, 0.26, &.{
-            .{ .clip = "p1_bell_03", .rate = 0.62, .lp = 3600, .len = 1.10, .out = 0.48, .db = -1 },
-            .{ .clip = "ghs_breath", .rate = 0.95, .rate_end = 0.65, .at = 0.02, .hp = 350, .lp = 2800, .len = 1.05, .out = 0.45, .db = -3 },
-            .{ .clip = "wep_unsheathe_02", .rate = 0.88, .at = 0.05, .len = 0.50, .out = 0.18 },
-            .{ .clip = "crow_caw", .rate = 0.68, .at = 0.10, .lp = 2200, .len = 0.65, .out = 0.30, .db = -6 },
-        }),
-
-        .xayah_q => skill(-19, 0.14, 0.20, &.{
-            .{ .clip = "krpg_slice_01", .rate = 1.55, .hp = 900, .len = 0.28, .out = 0.10 },
-            .{ .clip = "kcas_card_slide", .rate = 1.45, .at = 0.02, .hp = 1400, .len = 0.32, .out = 0.12, .db = -4 },
-            .{ .clip = "krpg_slice_02", .rate = 1.70, .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.10, .db = -1 },
-        }),
-        .xayah_w => skill(-20, 0.16, 0.16, &.{
-            .{ .clip = "kcas_card_fan", .rate = 1.25, .rate_end = 1.65, .hp = 800, .len = 0.46, .out = 0.18 },
-            .{ .clip = "bat_swish_04", .rate = 1.20, .at = 0.04, .len = 0.30, .out = 0.12, .db = -2 },
-            .{ .clip = "rp2_unsheathe_02", .rate = 1.42, .at = 0.09, .hp = 1300, .len = 0.32, .out = 0.14, .db = -4 },
-        }),
-        .xayah_e => skill(-18, 0.18, 0.28, &.{
-            .{ .clip = "sfx100v2_air_02", .rate = 1.45, .rev = true, .in = 0.14, .hp = 700, .len = 0.44, .out = 0.08, .db = -2 },
-            .{ .clip = "wep_arrow_01", .rate = 1.30, .rev = true, .at = 0.06, .in = 0.10, .len = 0.36, .out = 0.08 },
-            .{ .clip = "swd_clash_03", .rate = 1.55, .at = 0.18, .hp = 900, .len = 0.34, .out = 0.14, .db = -1 },
-            .{ .clip = "bfh1_hit_10", .rate = 1.15, .at = 0.19, .len = 0.24, .out = 0.08, .db = -3 },
-        }),
-        .xayah_r => ult(-14, 0.26, 0.28, &.{
-            .{ .clip = "bat_swish_03", .rate = 0.82, .rate_end = 1.55, .len = 0.56, .out = 0.18, .db = -1 },
-            .{ .clip = "kcas_card_shuf", .from = 0.15, .rate = 1.35, .at = 0.14, .hp = 1000, .len = 0.78, .out = 0.30 },
-            .{ .clip = "swd_slash_06", .rate = 1.25, .at = 0.24, .hp = 700, .len = 0.76, .out = 0.32, .db = 1 },
-            .{ .clip = "wep_clash_04", .rate = 1.35, .at = 0.28, .hp = 1100, .len = 0.52, .out = 0.24, .db = -3 },
-        }),
-
-        .zeri_q => skill(-19, 0.10, 0.24, &.{
-            .{ .clip = "sf1_shoot_02", .rate = 0.72, .hp = 900, .len = 0.20 },
-            .{ .clip = "elc_crackle", .rate = 1.65, .at = 0.02, .hp = 1400, .len = 0.24, .out = 0.08, .db = -2 },
-            .{ .clip = "elc_snap", .rate = 1.80, .at = 0.04, .hp = 500, .len = 0.22, .out = 0.08, .db = -3 },
-        }),
-        .zeri_w => skill(-17, 0.18, 0.32, &.{
-            .{ .clip = "elc_tp", .rate = 1.25, .len = 0.26, .out = 0.06, .db = -2 },
-            .{ .clip = "shd_09", .rate = 1.45, .rate_end = 0.95, .at = 0.10, .hp = 400, .len = 0.52, .out = 0.22, .db = 1 },
-            .{ .clip = "elc_snap", .rate = 1.35, .at = 0.11, .hp = 900, .len = 0.36, .out = 0.16, .db = -2 },
-        }),
-        .zeri_e => skill(-20, 0.14, 0.22, &.{
-            .{ .clip = "elc_turbo", .rate = 1.15, .rate_end = 1.85, .hp = 500, .len = 0.44, .out = 0.18 },
-            .{ .clip = "elc_ground", .rate = 1.25, .at = 0.04, .hp = 1000, .len = 0.22, .out = 0.08, .db = -3 },
-            .{ .clip = "sf1_shoot_01", .rate = 1.10, .at = 0.08, .len = 0.22, .out = 0.08, .db = -4 },
-        }),
-        .zeri_r => ult(-12, 0.28, 0.40, &.{
-            .{ .clip = "elc_boom", .rate = 0.95, .len = 0.85, .out = 0.38, .db = 1 },
-            .{ .clip = "spl_elec_02", .rate = 1.10, .at = 0.02, .len = 0.65, .out = 0.28, .db = -3 },
-            .{ .clip = "sf2_02a", .rate = 1.05, .rate_end = 1.75, .at = 0.03, .hp = 600, .len = 1.00, .out = 0.42 },
-            .{ .clip = "spl_elec_01", .rate = 1.20, .at = 0.05, .hp = 800, .len = 0.95, .out = 0.44, .db = -2 },
-        }),
-
-        .akali_q => skill(-19, 0.14, 0.22, &.{
-            .{ .clip = "krpg_draw_01", .rate = 1.50, .hp = 900, .len = 0.24, .out = 0.08 },
-            .{ .clip = "rpg_blade_02", .rate = 1.38, .at = 0.03, .hp = 1100, .len = 0.22, .out = 0.08, .db = -1 },
-            .{ .clip = "swd_slash_03", .rate = 1.55, .at = 0.06, .hp = 1200, .len = 0.30, .out = 0.12, .db = -3 },
-        }),
-        .akali_w => skill(-19, 0.22, 0.14, &.{
-            .{ .clip = "p1_pot_01", .rate = 1.45, .lp = 2800, .len = 0.22, .out = 0.08, .db = -1 },
-            .{ .clip = "stm_02", .rate = 0.82, .rate_end = 0.58, .at = 0.03, .hp = 400, .lp = 4200, .len = 0.62, .out = 0.32 },
-            .{ .clip = "sfx100v2_air_01", .rate = 0.90, .at = 0.08, .hp = 500, .lp = 2600, .len = 0.54, .out = 0.28, .db = -5 },
-        }),
-        .akali_e => skill(-19, 0.14, 0.20, &.{
-            .{ .clip = "rp2_swing_01", .rate = 1.05, .rate_end = 1.55, .len = 0.22, .out = 0.06, .db = -2 },
-            .{ .clip = "rpg_blade_01", .rate = 1.42, .at = 0.05, .hp = 900, .len = 0.22, .out = 0.08 },
-            .{ .clip = "wep_clash_03", .rate = 1.50, .at = 0.11, .hp = 1200, .len = 0.28, .out = 0.12, .db = -3 },
-        }),
-        .akali_r => ult(-13, 0.26, 0.34, &.{
-            .{ .clip = "rp2_unsheathe_01", .rate = 1.05, .hp = 600, .len = 0.45, .out = 0.14 },
-            .{ .clip = "swh_05", .rate = 0.50, .rate_end = 0.85, .at = 0.02, .len = 0.24, .out = 0.08, .db = -2 },
-            .{ .clip = "swd_slash_04", .rate = 0.92, .at = 0.08, .hp = 500, .len = 0.85, .out = 0.38, .db = 1 },
-            .{ .clip = "wep_scrape_01", .from = 0.20, .rate = 1.35, .at = 0.12, .hp = 1200, .len = 0.82, .out = 0.40, .db = -4 },
-        }),
-
-        .akshan_q => skill(-19, 0.14, 0.20, &.{
-            .{ .clip = "bat_swish_02", .rate = 0.88, .rate_end = 1.48, .len = 0.36, .out = 0.12 },
-            .{ .clip = "wep_clash_04", .rate = 1.55, .at = 0.03, .hp = 1100, .len = 0.34, .out = 0.14, .db = -3 },
-            .{ .clip = "sfx100v2_air_03", .rate = 0.92, .rev = true, .at = 0.12, .in = 0.08, .hp = 800, .len = 0.26, .out = 0.08, .db = -5 },
-        }),
-        .akshan_w => skill(-21, 0.18, 0.10, &.{
-            .{ .clip = "krpg_cloth", .rate = 1.05, .lp = 2800, .len = 0.42, .out = 0.18, .db = -1 },
-            .{ .clip = "rp2_magic", .rate = 1.32, .at = 0.05, .hp = 800, .lp = 4600, .len = 0.46, .out = 0.24, .db = -4 },
-            .{ .clip = "chm_01", .rate = 1.55, .at = 0.09, .hp = 900, .len = 0.40, .out = 0.20, .db = -6 },
-        }),
-        .akshan_e => skill(-18, 0.16, 0.26, &.{
-            .{ .clip = "mw_spring_01", .rate = 1.38, .hp = 600, .len = 0.28, .out = 0.08, .db = -1 },
-            .{ .clip = "chn_02", .rate = 1.42, .rate_end = 1.85, .at = 0.04, .hp = 600, .len = 0.48, .out = 0.18 },
-            .{ .clip = "mw_metal_hit_01", .rate = 1.22, .at = 0.07, .len = 0.22, .out = 0.08, .db = -2 },
-            .{ .clip = "bg_shot_02", .rate = 1.35, .at = 0.18, .hp = 450, .len = 0.28, .out = 0.10, .db = -3 },
-        }),
-        .akshan_r => ult(-13, 0.28, 0.36, &.{
-            .{ .clip = "sf2_04a", .rate = 0.95, .rate_end = 1.65, .hp = 800, .len = 0.40, .out = 0.10, .db = -3 },
-            .{ .clip = "gun2_mosin", .rate = 1.15, .at = 0.14, .lp = 5800, .len = 0.78, .out = 0.34, .db = 1 },
-            .{ .clip = "gun_pistol", .rate = 1.05, .at = 0.30, .len = 0.72, .out = 0.32 },
-            .{ .clip = "bg_shot_01", .rate = 0.92, .at = 0.46, .len = 0.48, .out = 0.22, .db = -1 },
-        }),
-
-        .diana_q => skill(-19, 0.20, 0.18, &.{
-            .{ .clip = "swd_slash_01", .rate = 1.08, .rate_end = 1.38, .hp = 500, .len = 0.44, .out = 0.18 },
-            .{ .clip = "chm_02", .rate = 1.35, .at = 0.04, .hp = 600, .len = 0.48, .out = 0.24, .db = -2 },
-            .{ .clip = "shd_07", .rate = 1.20, .at = 0.06, .hp = 700, .len = 0.42, .out = 0.20, .db = -5 },
-        }),
-        .diana_w => skill(-19, 0.22, 0.16, &.{
-            .{ .clip = "shd_01", .rate = 1.15, .len = 0.48, .out = 0.22, .db = -1 },
-            .{ .clip = "p1_glass_03", .rate = 1.18, .at = 0.04, .hp = 800, .len = 0.34, .out = 0.14, .db = -2 },
-            .{ .clip = "chm_04", .rate = 1.42, .at = 0.08, .hp = 700, .len = 0.50, .out = 0.26, .db = -4 },
-        }),
-        .diana_e => skill(-18, 0.18, 0.24, &.{
-            .{ .clip = "elc_tp", .rate = 1.45, .hp = 500, .len = 0.30, .out = 0.10 },
-            .{ .clip = "swd_slash_05", .rate = 1.40, .at = 0.04, .hp = 800, .len = 0.32, .out = 0.12, .db = -1 },
-            .{ .clip = "p1_bell_01", .rate = 1.38, .at = 0.06, .hp = 1000, .len = 0.38, .out = 0.20, .db = -5 },
-        }),
-        .diana_r => ult(-12, 0.32, 0.32, &.{
-            .{ .clip = "shd_05", .rate = 1.25, .rev = true, .in = 0.22, .len = 0.52, .out = 0.06, .db = -1 },
-            .{ .clip = "shd_02", .rate = 0.78, .at = 0.24, .lp = 1200, .len = 0.88, .out = 0.40, .db = -2 },
-            .{ .clip = "p1_gong_01", .rate = 0.72, .at = 0.26, .len = 1.05, .out = 0.48, .db = 1 },
-            .{ .clip = "bfh1_glass_breaking_06", .rate = 0.85, .at = 0.28, .hp = 800, .len = 0.72, .out = 0.34, .db = -2 },
-        }),
-
-        .ekko_q => skill(-19, 0.18, 0.20, &.{
-            .{ .clip = "mw_spring_01", .rate = 1.25, .rate_end = 0.85, .len = 0.44, .out = 0.16 },
-            .{ .clip = "sf2_01a", .rate = 1.15, .at = 0.03, .hp = 700, .len = 0.46, .out = 0.18, .db = -2 },
-            .{ .clip = "p1_glass_01", .rate = 1.32, .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.10, .db = -5 },
-        }),
-        .ekko_w => skill(-19, 0.24, 0.16, &.{
-            .{ .clip = "shd_08", .rate = 0.92, .rate_end = 0.65, .len = 0.56, .out = 0.24 },
-            .{ .clip = "p1_spring_03", .rate = 0.90, .at = 0.04, .hp = 700, .len = 0.42, .out = 0.18, .db = -3 },
-            .{ .clip = "shd_04", .rate = 1.15, .at = 0.06, .lp = 1600, .len = 0.58, .out = 0.28, .db = -4 },
-        }),
-        .ekko_e => skill(-19, 0.14, 0.22, &.{
-            .{ .clip = "sf2_20a", .rate = 0.95, .len = 0.22 },
-            .{ .clip = "elc_tp", .rate = 1.35, .rate_end = 1.85, .at = 0.04, .len = 0.28, .out = 0.10, .db = -1 },
-            .{ .clip = "mw_metal_hit_03", .rate = 1.32, .at = 0.09, .len = 0.24, .out = 0.08, .db = -3 },
-        }),
-        .ekko_r => ult(-12, 0.30, 0.34, &.{
-            .{ .clip = "sf2_16a", .from = 0.15, .rate = 1.45, .rate_end = 1.95, .rev = true, .in = 0.18, .len = 0.50, .out = 0.05 },
-            .{ .clip = "p1_spring_03", .rate = 1.15, .rev = true, .at = 0.04, .in = 0.10, .len = 0.40, .out = 0.06, .db = -2 },
-            .{ .clip = "sf1_tp_02", .rate = 1.12, .at = 0.24, .hp = 450, .len = 0.96, .out = 0.46, .db = -2 },
-            .{ .clip = "sf1_exp_02", .rate = 0.92, .at = 0.26, .len = 0.90, .out = 0.42, .db = 1 },
-        }),
-
-        .evelynn_q => skill(-19, 0.18, 0.22, &.{
-            .{ .clip = "rp2_shade_01", .rate = 1.38, .hp = 450, .len = 0.34, .out = 0.12 },
-            .{ .clip = "krpg_slice_02", .rate = 1.32, .at = 0.03, .hp = 800, .len = 0.30, .out = 0.10, .db = -2 },
-            .{ .clip = "bfh1_rock_breaking_03", .rate = 1.45, .at = 0.06, .lp = 4200, .len = 0.26, .out = 0.10, .db = -5 },
-        }),
-        .evelynn_w => skill(-19, 0.24, 0.12, &.{
-            .{ .clip = "chm_03", .rate = 0.88, .rate_end = 1.08, .hp = 500, .len = 0.60, .out = 0.28 },
-            .{ .clip = "ghs_breath", .from = 0.10, .rate = 1.15, .at = 0.04, .hp = 500, .lp = 3200, .len = 0.58, .in = 0.08, .out = 0.28, .db = -3 },
-            .{ .clip = "rp2_magic", .rate = 0.78, .at = 0.08, .lp = 2400, .len = 0.54, .out = 0.26, .db = -4 },
-        }),
-        .evelynn_e => skill(-18, 0.16, 0.30, &.{
-            .{ .clip = "swh_06", .rate = 0.58, .len = 0.20 },
-            .{ .clip = "swd_slash_02", .rate = 1.28, .at = 0.03, .hp = 600, .len = 0.36, .out = 0.12 },
-            .{ .clip = "rp2_shade_02", .rate = 1.12, .at = 0.05, .lp = 2600, .len = 0.40, .out = 0.18, .db = -3 },
-        }),
-        .evelynn_r => ult(-12, 0.30, 0.36, &.{
-            .{ .clip = "cr1_scream_01", .rate = 0.76, .lp = 3600, .len = 0.78, .out = 0.32, .db = -3 },
-            .{ .clip = "rp2_shade_03", .rate = 0.68, .at = 0.02, .lp = 2200, .len = 1.10, .out = 0.48 },
-            .{ .clip = "swd_slash_06", .rate = 0.72, .at = 0.04, .len = 0.98, .out = 0.42, .db = 1 },
-            .{ .clip = "ghs_breath", .rate = 1.35, .rev = true, .at = 0.24, .in = 0.16, .hp = 500, .len = 0.62, .out = 0.24, .db = -4 },
-        }),
-
-        .fizz_q => skill(-19, 0.16, 0.20, &.{
-            .{ .clip = "ws_splash_05", .rate = 1.35, .hp = 500, .len = 0.34, .out = 0.12 },
-            .{ .clip = "rpg_blade_03", .rate = 1.25, .at = 0.02, .hp = 700, .len = 0.28, .out = 0.10, .db = -1 },
-            .{ .clip = "ws_bubble_02", .rate = 1.22, .at = 0.06, .len = 0.26, .out = 0.10, .db = -4 },
-        }),
-        .fizz_w => skill(-20, 0.18, 0.18, &.{
-            .{ .clip = "ws_bubble_03", .rate = 1.15, .hp = 600, .len = 0.42, .out = 0.16, .db = -1 },
-            .{ .clip = "wep_unsheathe_01", .from = 0.10, .rate = 1.48, .at = 0.02, .hp = 900, .len = 0.36, .out = 0.14 },
-            .{ .clip = "ws_water_01", .rate = 1.35, .at = 0.06, .hp = 700, .len = 0.38, .out = 0.18, .db = -5 },
-        }),
-        .fizz_e => skill(-18, 0.20, 0.22, &.{
-            .{ .clip = "p1_plop_02", .rate = 1.15, .rate_end = 1.65, .len = 0.26, .out = 0.06, .db = -1 },
-            .{ .clip = "ws_splash_02", .rate = 0.95, .at = 0.14, .len = 0.52, .out = 0.22, .db = 1 },
-            .{ .clip = "ws_bubble_01", .rate = 1.10, .at = 0.18, .len = 0.44, .out = 0.20, .db = -3 },
-        }),
-        .fizz_r => ult(-12, 0.30, 0.38, &.{
-            .{ .clip = "hrn_02", .rate = 0.85, .lp = 1500, .len = 0.72, .in = 0.04, .out = 0.28, .db = -4 },
-            .{ .clip = "ws_splash_01", .rate = 0.78, .at = 0.16, .len = 1.05, .out = 0.44 },
-            .{ .clip = "cr1_roar_02", .rate = 0.62, .at = 0.20, .lp = 2000, .len = 0.98, .out = 0.40, .db = -1 },
-            .{ .clip = "rp2_bite_02", .rate = 0.65, .at = 0.22, .len = 0.72, .out = 0.24, .db = 2 },
-        }),
-
-        .katarina_q => skill(-19, 0.16, 0.22, &.{
-            .{ .clip = "rpg_blade_01", .rate = 1.35, .hp = 800, .len = 0.22, .out = 0.06 },
-            .{ .clip = "wep_clash_03", .rate = 1.38, .at = 0.10, .hp = 1000, .len = 0.26, .out = 0.10, .db = -1 },
-            .{ .clip = "swd_clash_02", .rate = 1.62, .at = 0.21, .hp = 1200, .len = 0.32, .out = 0.14, .db = -2 },
-        }),
-        .katarina_w => skill(-20, 0.14, 0.16, &.{
-            .{ .clip = "rp2_unsheathe_02", .rate = 1.15, .rate_end = 1.78, .hp = 900, .len = 0.38, .out = 0.14 },
-            .{ .clip = "rp2_swing_03", .rate = 0.62, .rate_end = 0.82, .at = 0.02, .len = 0.20, .db = -3 },
-            .{ .clip = "p1_metal_02", .rate = 1.45, .at = 0.14, .hp = 1400, .len = 0.20, .out = 0.08, .db = -5 },
-        }),
-        .katarina_e => skill(-18, 0.12, 0.28, &.{
-            .{ .clip = "shd_07", .rate = 1.85, .hp = 600, .len = 0.22, .out = 0.08, .db = -1 },
-            .{ .clip = "swd_slash_03", .rate = 1.42, .at = 0.03, .hp = 800, .len = 0.28, .out = 0.10, .db = 1 },
-            .{ .clip = "krpg_slice_01", .rate = 1.65, .at = 0.05, .len = 0.24, .out = 0.08, .db = -3 },
-        }),
-        .katarina_r => ult(-13, 0.26, 0.34, &.{
-            .{ .clip = "swd_clash_01", .rate = 1.35, .hp = 800, .len = 0.72, .out = 0.26 },
-            .{ .clip = "loop_saw", .rate = 1.65, .rate_end = 1.88, .at = 0.04, .hp = 1200, .len = 1.05, .in = 0.05, .out = 0.40, .db = -3 },
-            .{ .clip = "swd_clash_05", .rate = 1.48, .at = 0.18, .hp = 900, .len = 0.75, .out = 0.30 },
-            .{ .clip = "wep_clash_02", .from = 0.20, .rate = 1.55, .at = 0.32, .hp = 1000, .len = 0.80, .out = 0.36, .db = -1 },
-        }),
-
-        .khazix_q => skill(-17, 0.12, 0.34, &.{
-            .{ .clip = "cr2_atk_02", .rate = 1.18, .hp = 500, .len = 0.34, .out = 0.10, .db = 1 },
-            .{ .clip = "cr2_bug_01", .rate = 1.15, .at = 0.02, .hp = 700, .len = 0.28, .out = 0.10, .db = -2 },
-            .{ .clip = "krpg_chop", .rate = 0.92, .at = 0.04, .len = 0.24, .out = 0.08, .db = -1 },
-        }),
-        .khazix_w => skill(-19, 0.16, 0.24, &.{
-            .{ .clip = "cr1_alien_03", .rate = 1.25, .len = 0.34, .out = 0.12 },
-            .{ .clip = "cr1_spit_01", .rate = 0.88, .at = 0.05, .lp = 3800, .len = 0.38, .out = 0.14, .db = -2 },
-            .{ .clip = "ws_slime_02", .rate = 1.05, .at = 0.09, .len = 0.34, .out = 0.14, .db = -4 },
-        }),
-        .khazix_e => skill(-18, 0.14, 0.28, &.{
-            .{ .clip = "cr2_bug_02", .rate = 0.85, .rate_end = 1.35, .len = 0.32, .out = 0.10 },
-            .{ .clip = "rp2_swing_02", .rate = 0.62, .at = 0.04, .len = 0.22, .out = 0.08, .db = -3 },
-            .{ .clip = "cr2_stomp", .rate = 1.15, .at = 0.16, .len = 0.32, .out = 0.12 },
-        }),
-        .khazix_r => ult(-14, 0.28, 0.26, &.{
-            .{ .clip = "cr1_alien_01", .rate = 0.82, .rate_end = 1.25, .len = 0.78, .out = 0.34 },
-            .{ .clip = "cr2_alien_04", .rate = 0.90, .rev = true, .at = 0.06, .in = 0.16, .len = 0.72, .out = 0.28, .db = -2 },
-            .{ .clip = "ghs_breath", .from = 0.25, .rate = 1.20, .at = 0.08, .hp = 600, .len = 0.85, .out = 0.40, .db = -5 },
-            .{ .clip = "cr1_alien_02", .rate = 0.78, .at = 0.12, .lp = 2400, .len = 0.88, .out = 0.40, .db = -3 },
-        }),
-
-        .leblanc_q => skill(-19, 0.20, 0.18, &.{
-            .{ .clip = "chm_02", .rate = 1.35, .hp = 500, .len = 0.38, .out = 0.14 },
-            .{ .clip = "rpg_gem_02", .rate = 0.95, .at = 0.06, .hp = 900, .len = 0.20, .out = 0.08, .db = -1 },
-            .{ .clip = "p1_glass_02", .rate = 1.25, .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.12, .db = -4 },
-        }),
-        .leblanc_w => skill(-18, 0.20, 0.24, &.{
-            .{ .clip = "spl_tp", .rate = 1.45, .rate_end = 1.95, .hp = 350, .len = 0.42, .out = 0.16 },
-            .{ .clip = "chm_01", .rate = 1.40, .at = 0.04, .lp = 3500, .len = 0.44, .out = 0.20, .db = -3 },
-            .{ .clip = "bfh1_glass_falling_03", .rate = 1.22, .at = 0.05, .hp = 1100, .len = 0.38, .out = 0.16, .db = -2 },
-        }),
-        .leblanc_e => skill(-19, 0.22, 0.18, &.{
-            .{ .clip = "rpg_chain_01", .rate = 1.25, .hp = 1000, .len = 0.38, .out = 0.14 },
-            .{ .clip = "spl_tp", .rate = 1.32, .at = 0.03, .hp = 800, .len = 0.48, .out = 0.22, .db = -2 },
-            .{ .clip = "p1_glass_04", .rate = 1.45, .at = 0.08, .hp = 900, .len = 0.42, .out = 0.20, .db = -5 },
-        }),
-        .leblanc_r => ult(-14, 0.32, 0.24, &.{
-            .{ .clip = "rp2_magic", .rate = 1.05, .len = 0.78, .out = 0.32 },
-            .{ .clip = "bfh1_glass_brk_04", .rate = 0.92, .at = 0.05, .hp = 800, .len = 0.72, .out = 0.32, .db = -2 },
-            .{ .clip = "rp2_spell", .rate = 1.28, .at = 0.11, .hp = 500, .len = 0.85, .out = 0.38, .db = -1 },
-            .{ .clip = "p1_bell_01", .rate = 0.92, .at = 0.16, .hp = 700, .len = 0.82, .out = 0.40, .db = -4 },
-        }),
-
-        .naafiri_q => skill(-18, 0.14, 0.30, &.{
-            .{ .clip = "swd_slash_04", .rate = 1.32, .hp = 600, .len = 0.38, .out = 0.14 },
-            .{ .clip = "rp2_bite_01", .rate = 1.18, .at = 0.04, .len = 0.30, .out = 0.10, .db = -1 },
-            .{ .clip = "cr1_bark", .rate = 1.28, .at = 0.06, .lp = 2800, .len = 0.28, .out = 0.10, .db = -4 },
-        }),
-        .naafiri_w => skill(-18, 0.18, 0.26, &.{
-            .{ .clip = "rp2_wolf", .rate = 0.92, .len = 0.42, .out = 0.14 },
-            .{ .clip = "rpg_spell_fire_05", .rate = 1.25, .at = 0.04, .lp = 3400, .len = 0.50, .out = 0.22, .db = -3 },
-            .{ .clip = "rp2_chainmail", .rate = 1.35, .at = 0.08, .hp = 900, .len = 0.38, .out = 0.16, .db = -4 },
-        }),
-        .naafiri_e => skill(-17, 0.16, 0.34, &.{
-            .{ .clip = "cr2_atk_01", .rate = 0.85, .len = 0.22, .out = 0.06, .db = -1 },
-            .{ .clip = "swd_slash_05", .rate = 1.12, .at = 0.04, .hp = 600, .len = 0.34, .out = 0.12 },
-            .{ .clip = "cr1_bark", .rate = 0.95, .at = 0.12, .len = 0.34, .out = 0.12, .db = -4 },
-            .{ .clip = "swd_clash_04", .rate = 1.28, .at = 0.16, .hp = 700, .len = 0.42, .out = 0.18, .db = 1 },
-        }),
-        .naafiri_r => ult(-12, 0.28, 0.40, &.{
-            .{ .clip = "cr1_howl", .rate = 0.82, .rate_end = 1.05, .len = 0.84, .out = 0.34, .db = 1 },
-            .{ .clip = "cr2_roar_05", .rate = 0.85, .at = 0.14, .lp = 2400, .len = 0.98, .out = 0.42 },
-            .{ .clip = "wep_clash_01", .rate = 0.95, .at = 0.22, .hp = 700, .len = 0.78, .out = 0.34, .db = -2 },
-            .{ .clip = "p1_slam_04", .rate = 0.62, .at = 0.24, .len = 0.46, .out = 0.18, .db = -1 },
-        }),
-
-        .pyke_q => skill(-18, 0.18, 0.30, &.{
-            .{ .clip = "chn_03", .rate = 1.15, .rate_end = 0.80, .hp = 500, .len = 0.44, .out = 0.16 },
-            .{ .clip = "krpg_slice_01", .rate = 0.82, .at = 0.03, .lp = 3600, .len = 0.36, .out = 0.12, .db = 1 },
-            .{ .clip = "ws_splash_04", .rate = 0.90, .at = 0.06, .lp = 2800, .len = 0.44, .out = 0.18, .db = -4 },
-        }),
-        .pyke_w => skill(-19, 0.24, 0.18, &.{
-            .{ .clip = "ws_splash_03", .rate = 0.72, .lp = 1800, .len = 0.56, .out = 0.24 },
-            .{ .clip = "loop_water_boiling", .rate = 0.65, .at = 0.06, .lp = 1200, .len = 0.58, .in = 0.08, .out = 0.28, .db = -3 },
-            .{ .clip = "hrn_01", .rate = 0.52, .at = 0.08, .lp = 950, .len = 0.58, .in = 0.10, .out = 0.28, .db = -5 },
-        }),
-        .pyke_e => skill(-18, 0.20, 0.26, &.{
-            .{ .clip = "ws_water_01", .rate = 0.85, .rate_end = 1.25, .lp = 2800, .len = 0.50, .out = 0.20 },
-            .{ .clip = "rp2_shade_01", .rate = 0.82, .at = 0.05, .lp = 2200, .len = 0.48, .out = 0.20, .db = -2 },
-            .{ .clip = "md_01", .rate = 0.85, .at = 0.12, .lp = 2600, .len = 0.38, .out = 0.16, .db = -3 },
-        }),
-        .pyke_r => ult(-12, 0.34, 0.36, &.{
-            .{ .clip = "p1_gong_02", .rate = 0.48, .lp = 2400, .len = 1.20, .out = 0.55, .db = 1 },
-            .{ .clip = "ws_splash_01", .rate = 0.68, .at = 0.02, .lp = 3200, .len = 0.95, .out = 0.42, .db = -2 },
-            .{ .clip = "kjng_steel_01", .rate = 0.72, .at = 0.04, .hp = 300, .len = 0.98, .out = 0.44 },
-            .{ .clip = "rpg_item_coins_02", .rate = 1.08, .at = 0.18, .hp = 1200, .len = 0.56, .out = 0.24, .db = -5 },
-        }),
-
-        .qiyana_q => skill(-18, 0.18, 0.24, &.{
-            .{ .clip = "swd_slash_01", .rate = 1.28, .hp = 600, .len = 0.38, .out = 0.14 },
-            .{ .clip = "bfh1_rock_hit_01", .rate = 0.52, .at = 0.03, .len = 0.20, .db = -3 },
-            .{ .clip = "ice_spell", .rate = 1.35, .at = 0.04, .hp = 800, .len = 0.44, .out = 0.20, .db = -2 },
-        }),
-        .qiyana_w => skill(-19, 0.18, 0.18, &.{
-            .{ .clip = "rpg_stones_02", .rate = 1.35, .rev = true, .in = 0.12, .len = 0.36, .out = 0.08, .db = -2 },
-            .{ .clip = "rp2_metal_ring", .rate = 1.18, .at = 0.08, .hp = 800, .len = 0.38, .out = 0.16 },
-            .{ .clip = "rpg_gem_01", .rate = 1.22, .at = 0.10, .len = 0.22, .out = 0.08, .db = -3 },
-        }),
-        .qiyana_e => skill(-19, 0.14, 0.22, &.{
-            .{ .clip = "bat_swish_04", .rate = 1.42, .rate_end = 1.85, .len = 0.26, .out = 0.08, .db = -1 },
-            .{ .clip = "sfx100v2_footstep_wood_02", .rate = 1.15, .at = 0.02, .len = 0.20, .out = 0.06, .db = -5 },
-            .{ .clip = "wep_clash_01", .rate = 1.48, .at = 0.04, .hp = 700, .len = 0.34, .out = 0.14 },
-        }),
-        .qiyana_r => ult(-12, 0.32, 0.40, &.{
-            .{ .clip = "sfx100v2_air_01", .rate = 0.92, .rate_end = 1.45, .hp = 400, .len = 0.56, .out = 0.18, .db = -2 },
-            .{ .clip = "bfh1_rock_breaking_01", .rate = 0.72, .at = 0.14, .len = 0.98, .out = 0.42, .db = 1 },
-            .{ .clip = "bg_bang_03", .rate = 0.65, .at = 0.14, .lp = 1800, .len = 0.88, .out = 0.40 },
-            .{ .clip = "ice_coldsnap", .from = 0.15, .rate = 0.95, .at = 0.18, .hp = 700, .len = 0.96, .out = 0.44, .db = -1 },
-        }),
-
-        else => null,
-    };
-}
+pub const entries = [_]hc.Entry{
+    sk(.twitch_q, -20, 0.14, 0.12, &.{ l("krpg_cloth", 1.35, .{ .hp = 500, .len = 0.34, .out = 0.14 }), l("stm_01", 1.45, .{ .rate_end = 1.95, .at = 0.04, .hp = 1200, .lp = 5500, .len = 0.44, .in = 0.06, .out = 0.22, .db = -3 }), l("rp2_bubble_01", 1.50, .{ .at = 0.10, .len = 0.28, .out = 0.10, .db = -6 }) }),
+    sk(.twitch_w, -19, 0.16, 0.18, &.{ l("swh_04", 0.65, .{ .len = 0.20, .db = -4 }), l("bfh1_glass_brk_02", 1.18, .{ .at = 0.06, .hp = 900, .len = 0.30, .out = 0.10, .db = -1 }), l("ws_slime_01", 0.92, .{ .at = 0.08, .lp = 4200, .len = 0.44, .out = 0.16 }), l("stm_02", 1.15, .{ .at = 0.12, .hp = 900, .lp = 4800, .len = 0.48, .out = 0.24, .db = -5 }) }),
+    sk(.twitch_e, -18, 0.16, 0.30, &.{ l("ws_slime_03", 1.25, .{ .rate_end = 0.72, .len = 0.42, .out = 0.14 }), l("bfh1_hit_08", 1.05, .{ .at = 0.02, .lp = 3200, .len = 0.30, .out = 0.10, .db = -2 }), l("cr1_spit_01", 1.12, .{ .at = 0.03, .hp = 600, .len = 0.36, .out = 0.12, .db = -1 }) }),
+    ul(.twitch_r, -14, 0.24, 0.34, &.{ l("krpg_latch", 0.75, .{ .len = 0.34 }), l("stm_03", 0.90, .{ .rate_end = 1.25, .at = 0.04, .hp = 700, .len = 0.95, .out = 0.40, .db = -3 }), l("bat_bow", 0.78, .{ .rate_end = 1.15, .at = 0.05, .len = 0.56, .out = 0.20, .db = 1 }), l("ws_slime_04", 0.60, .{ .at = 0.12, .lp = 4500, .len = 0.72, .out = 0.30, .db = -5 }) }),
+    sk(.varus_q, -18, 0.18, 0.26, &.{ l("bat_bow", 0.85, .{ .rate_end = 1.25, .len = 0.46, .out = 0.14 }), l("wep_arrow_02", 1.15, .{ .at = 0.03, .hp = 700, .len = 0.48, .out = 0.18, .db = -1 }), l("rp2_shade_01", 1.10, .{ .at = 0.05, .lp = 2400, .len = 0.42, .out = 0.18, .db = -5 }) }),
+    sk(.varus_w, -20, 0.20, 0.18, &.{ l("rp2_shade_02", 1.20, .{ .rev = true, .in = 0.12, .len = 0.44, .out = 0.12, .db = -2 }), l("heal_restore", 0.72, .{ .at = 0.08, .lp = 2000, .len = 0.48, .out = 0.22, .db = -4 }), l("rpg_blade_03", 1.45, .{ .at = 0.10, .hp = 1200, .len = 0.26, .out = 0.08, .db = -3 }) }),
+    sk(.varus_e, -18, 0.20, 0.24, &.{ l("wep_arrow_01", 1.18, .{ .len = 0.36, .out = 0.10, .db = -1 }), l("wep_arrow_02", 0.96, .{ .at = 0.07, .len = 0.42, .out = 0.14, .db = -2 }), l("rp2_shade_03", 1.25, .{ .at = 0.10, .lp = 2200, .len = 0.50, .out = 0.24, .db = -6 }), l("bfh1_rock_falling_08", 1.15, .{ .at = 0.12, .lp = 3600, .len = 0.34, .out = 0.12, .db = -3 }) }),
+    ul(.varus_r, -13, 0.30, 0.32, &.{ l("chn_01", 0.88, .{ .rate_end = 1.18, .len = 1.05, .out = 0.38 }), l("rp2_shade_03", 0.75, .{ .at = 0.02, .lp = 2400, .len = 1.15, .out = 0.45, .db = -1 }), l("rpg_chain_02", 0.72, .{ .at = 0.04, .hp = 700, .len = 0.62, .out = 0.20, .db = -2 }), l("p1_gong_02", 0.58, .{ .at = 0.08, .lp = 1600, .len = 1.00, .out = 0.45, .db = -5 }) }),
+    sk(.vayne_q, -21, 0.10, 0.14, &.{ l("krpg_cloth", 1.75, .{ .hp = 400, .len = 0.28, .out = 0.10 }), l("swh_03", 0.72, .{ .at = 0.02, .len = 0.20, .db = -3 }), l("krpg_latch", 1.48, .{ .at = 0.08, .hp = 1200, .len = 0.20, .out = 0.06, .db = -3 }) }),
+    sk(.vayne_w, -19, 0.16, 0.20, &.{ l("rp2_metal_ring", 1.45, .{ .hp = 1000, .len = 0.38, .out = 0.18 }), l("wep_arrow_01", 1.65, .{ .at = 0.01, .hp = 900, .len = 0.26, .out = 0.08, .db = -2 }), l("rpg_gem_03", 1.35, .{ .at = 0.03, .hp = 1400, .len = 0.22, .out = 0.10, .db = -4 }) }),
+    sk(.vayne_e, -17, 0.16, 0.34, &.{ l("bat_bow", 0.68, .{ .len = 0.38, .out = 0.12 }), l("mw_wood_slam_01", 0.82, .{ .at = 0.04, .len = 0.38, .out = 0.12, .db = 1 }), l("mw_metal_hit_02", 0.95, .{ .at = 0.05, .len = 0.32, .out = 0.10, .db = -2 }), l("bfh1_wood_hit_02", 0.72, .{ .at = 0.06, .lp = 1200, .len = 0.34, .out = 0.14, .db = -2 }) }),
+    ul(.vayne_r, -14, 0.28, 0.26, &.{ l("p1_bell_03", 0.62, .{ .lp = 3600, .len = 1.10, .out = 0.48, .db = -1 }), l("ghs_breath", 0.95, .{ .rate_end = 0.65, .at = 0.02, .hp = 350, .lp = 2800, .len = 1.05, .out = 0.45, .db = -3 }), l("wep_unsheathe_02", 0.88, .{ .at = 0.05, .len = 0.50, .out = 0.18 }), l("crow_caw", 0.68, .{ .at = 0.10, .lp = 2200, .len = 0.65, .out = 0.30, .db = -6 }) }),
+    sk(.xayah_q, -19, 0.14, 0.20, &.{ l("krpg_slice_01", 1.55, .{ .hp = 900, .len = 0.28, .out = 0.10 }), l("kcas_card_slide", 1.45, .{ .at = 0.02, .hp = 1400, .len = 0.32, .out = 0.12, .db = -4 }), l("krpg_slice_02", 1.70, .{ .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.10, .db = -1 }) }),
+    sk(.xayah_w, -20, 0.16, 0.16, &.{ l("kcas_card_fan", 1.25, .{ .rate_end = 1.65, .hp = 800, .len = 0.46, .out = 0.18 }), l("bat_swish_04", 1.20, .{ .at = 0.04, .len = 0.30, .out = 0.12, .db = -2 }), l("rp2_unsheathe_02", 1.42, .{ .at = 0.09, .hp = 1300, .len = 0.32, .out = 0.14, .db = -4 }) }),
+    sk(.xayah_e, -18, 0.18, 0.28, &.{ l("sfx100v2_air_02", 1.45, .{ .rev = true, .in = 0.14, .hp = 700, .len = 0.44, .out = 0.08, .db = -2 }), l("wep_arrow_01", 1.30, .{ .rev = true, .at = 0.06, .in = 0.10, .len = 0.36, .out = 0.08 }), l("swd_clash_03", 1.55, .{ .at = 0.18, .hp = 900, .len = 0.34, .out = 0.14, .db = -1 }), l("bfh1_hit_10", 1.15, .{ .at = 0.19, .len = 0.24, .out = 0.08, .db = -3 }) }),
+    ul(.xayah_r, -14, 0.26, 0.28, &.{ l("bat_swish_03", 0.82, .{ .rate_end = 1.55, .len = 0.56, .out = 0.18, .db = -1 }), l("kcas_card_shuf", 1.35, .{ .from = 0.15, .at = 0.14, .hp = 1000, .len = 0.78, .out = 0.30 }), l("swd_slash_06", 1.25, .{ .at = 0.24, .hp = 700, .len = 0.76, .out = 0.32, .db = 1 }), l("wep_clash_04", 1.35, .{ .at = 0.28, .hp = 1100, .len = 0.52, .out = 0.24, .db = -3 }) }),
+    sk(.zeri_q, -19, 0.10, 0.24, &.{ l("sf1_shoot_02", 0.72, .{ .hp = 900, .len = 0.20 }), l("elc_crackle", 1.65, .{ .at = 0.02, .hp = 1400, .len = 0.24, .out = 0.08, .db = -2 }), l("elc_snap", 1.80, .{ .at = 0.04, .hp = 500, .len = 0.22, .out = 0.08, .db = -3 }) }),
+    sk(.zeri_w, -17, 0.18, 0.32, &.{ l("elc_tp", 1.25, .{ .len = 0.26, .out = 0.06, .db = -2 }), l("shd_09", 1.45, .{ .rate_end = 0.95, .at = 0.10, .hp = 400, .len = 0.52, .out = 0.22, .db = 1 }), l("elc_snap", 1.35, .{ .at = 0.11, .hp = 900, .len = 0.36, .out = 0.16, .db = -2 }) }),
+    sk(.zeri_e, -20, 0.14, 0.22, &.{ l("elc_turbo", 1.15, .{ .rate_end = 1.85, .hp = 500, .len = 0.44, .out = 0.18 }), l("elc_ground", 1.25, .{ .at = 0.04, .hp = 1000, .len = 0.22, .out = 0.08, .db = -3 }), l("sf1_shoot_01", 1.10, .{ .at = 0.08, .len = 0.22, .out = 0.08, .db = -4 }) }),
+    ul(.zeri_r, -12, 0.28, 0.40, &.{ l("elc_boom", 0.95, .{ .len = 0.85, .out = 0.38, .db = 1 }), l("spl_elec_02", 1.10, .{ .at = 0.02, .len = 0.65, .out = 0.28, .db = -3 }), l("sf2_02a", 1.05, .{ .rate_end = 1.75, .at = 0.03, .hp = 600, .len = 1.00, .out = 0.42 }), l("spl_elec_01", 1.20, .{ .at = 0.05, .hp = 800, .len = 0.95, .out = 0.44, .db = -2 }) }),
+    sk(.akali_q, -19, 0.14, 0.22, &.{ l("krpg_draw_01", 1.50, .{ .hp = 900, .len = 0.24, .out = 0.08 }), l("rpg_blade_02", 1.38, .{ .at = 0.03, .hp = 1100, .len = 0.22, .out = 0.08, .db = -1 }), l("swd_slash_03", 1.55, .{ .at = 0.06, .hp = 1200, .len = 0.30, .out = 0.12, .db = -3 }) }),
+    sk(.akali_w, -19, 0.22, 0.14, &.{ l("p1_pot_01", 1.45, .{ .lp = 2800, .len = 0.22, .out = 0.08, .db = -1 }), l("stm_02", 0.82, .{ .rate_end = 0.58, .at = 0.03, .hp = 400, .lp = 4200, .len = 0.62, .out = 0.32 }), l("sfx100v2_air_01", 0.90, .{ .at = 0.08, .hp = 500, .lp = 2600, .len = 0.54, .out = 0.28, .db = -5 }) }),
+    sk(.akali_e, -19, 0.14, 0.20, &.{ l("rp2_swing_01", 1.05, .{ .rate_end = 1.55, .len = 0.22, .out = 0.06, .db = -2 }), l("rpg_blade_01", 1.42, .{ .at = 0.05, .hp = 900, .len = 0.22, .out = 0.08 }), l("wep_clash_03", 1.50, .{ .at = 0.11, .hp = 1200, .len = 0.28, .out = 0.12, .db = -3 }) }),
+    ul(.akali_r, -13, 0.26, 0.34, &.{ l("rp2_unsheathe_01", 1.05, .{ .hp = 600, .len = 0.45, .out = 0.14 }), l("swh_05", 0.50, .{ .rate_end = 0.85, .at = 0.02, .len = 0.24, .out = 0.08, .db = -2 }), l("swd_slash_04", 0.92, .{ .at = 0.08, .hp = 500, .len = 0.85, .out = 0.38, .db = 1 }), l("wep_scrape_01", 1.35, .{ .from = 0.20, .at = 0.12, .hp = 1200, .len = 0.82, .out = 0.40, .db = -4 }) }),
+    sk(.akshan_q, -19, 0.14, 0.20, &.{ l("bat_swish_02", 0.88, .{ .rate_end = 1.48, .len = 0.36, .out = 0.12 }), l("wep_clash_04", 1.55, .{ .at = 0.03, .hp = 1100, .len = 0.34, .out = 0.14, .db = -3 }), l("sfx100v2_air_03", 0.92, .{ .rev = true, .at = 0.12, .in = 0.08, .hp = 800, .len = 0.26, .out = 0.08, .db = -5 }) }),
+    sk(.akshan_w, -21, 0.18, 0.10, &.{ l("krpg_cloth", 1.05, .{ .lp = 2800, .len = 0.42, .out = 0.18, .db = -1 }), l("rp2_magic", 1.32, .{ .at = 0.05, .hp = 800, .lp = 4600, .len = 0.46, .out = 0.24, .db = -4 }), l("chm_01", 1.55, .{ .at = 0.09, .hp = 900, .len = 0.40, .out = 0.20, .db = -6 }) }),
+    sk(.akshan_e, -18, 0.16, 0.26, &.{ l("mw_spring_01", 1.38, .{ .hp = 600, .len = 0.28, .out = 0.08, .db = -1 }), l("chn_02", 1.42, .{ .rate_end = 1.85, .at = 0.04, .hp = 600, .len = 0.48, .out = 0.18 }), l("mw_metal_hit_01", 1.22, .{ .at = 0.07, .len = 0.22, .out = 0.08, .db = -2 }), l("bg_shot_02", 1.35, .{ .at = 0.18, .hp = 450, .len = 0.28, .out = 0.10, .db = -3 }) }),
+    ul(.akshan_r, -13, 0.28, 0.36, &.{ l("sf2_04a", 0.95, .{ .rate_end = 1.65, .hp = 800, .len = 0.40, .out = 0.10, .db = -3 }), l("gun2_mosin", 1.15, .{ .at = 0.14, .lp = 5800, .len = 0.78, .out = 0.34, .db = 1 }), l("gun_pistol", 1.05, .{ .at = 0.30, .len = 0.72, .out = 0.32 }), l("bg_shot_01", 0.92, .{ .at = 0.46, .len = 0.48, .out = 0.22, .db = -1 }) }),
+    sk(.diana_q, -19, 0.20, 0.18, &.{ l("swd_slash_01", 1.08, .{ .rate_end = 1.38, .hp = 500, .len = 0.44, .out = 0.18 }), l("chm_02", 1.35, .{ .at = 0.04, .hp = 600, .len = 0.48, .out = 0.24, .db = -2 }), l("shd_07", 1.20, .{ .at = 0.06, .hp = 700, .len = 0.42, .out = 0.20, .db = -5 }) }),
+    sk(.diana_w, -19, 0.22, 0.16, &.{ l("shd_01", 1.15, .{ .len = 0.48, .out = 0.22, .db = -1 }), l("p1_glass_03", 1.18, .{ .at = 0.04, .hp = 800, .len = 0.34, .out = 0.14, .db = -2 }), l("chm_04", 1.42, .{ .at = 0.08, .hp = 700, .len = 0.50, .out = 0.26, .db = -4 }) }),
+    sk(.diana_e, -18, 0.18, 0.24, &.{ l("elc_tp", 1.45, .{ .hp = 500, .len = 0.30, .out = 0.10 }), l("swd_slash_05", 1.40, .{ .at = 0.04, .hp = 800, .len = 0.32, .out = 0.12, .db = -1 }), l("p1_bell_01", 1.38, .{ .at = 0.06, .hp = 1000, .len = 0.38, .out = 0.20, .db = -5 }) }),
+    ul(.diana_r, -12, 0.32, 0.32, &.{ l("shd_05", 1.25, .{ .rev = true, .in = 0.22, .len = 0.52, .out = 0.06, .db = -1 }), l("shd_02", 0.78, .{ .at = 0.24, .lp = 1200, .len = 0.88, .out = 0.40, .db = -2 }), l("p1_gong_01", 0.72, .{ .at = 0.26, .len = 1.05, .out = 0.48, .db = 1 }), l("bfh1_glass_breaking_06", 0.85, .{ .at = 0.28, .hp = 800, .len = 0.72, .out = 0.34, .db = -2 }) }),
+    sk(.ekko_q, -19, 0.18, 0.20, &.{ l("mw_spring_01", 1.25, .{ .rate_end = 0.85, .len = 0.44, .out = 0.16 }), l("sf2_01a", 1.15, .{ .at = 0.03, .hp = 700, .len = 0.46, .out = 0.18, .db = -2 }), l("p1_glass_01", 1.32, .{ .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.10, .db = -5 }) }),
+    sk(.ekko_w, -19, 0.24, 0.16, &.{ l("shd_08", 0.92, .{ .rate_end = 0.65, .len = 0.56, .out = 0.24 }), l("p1_spring_03", 0.90, .{ .at = 0.04, .hp = 700, .len = 0.42, .out = 0.18, .db = -3 }), l("shd_04", 1.15, .{ .at = 0.06, .lp = 1600, .len = 0.58, .out = 0.28, .db = -4 }) }),
+    sk(.ekko_e, -19, 0.14, 0.22, &.{ l("sf2_20a", 0.95, .{ .len = 0.22 }), l("elc_tp", 1.35, .{ .rate_end = 1.85, .at = 0.04, .len = 0.28, .out = 0.10, .db = -1 }), l("mw_metal_hit_03", 1.32, .{ .at = 0.09, .len = 0.24, .out = 0.08, .db = -3 }) }),
+    ul(.ekko_r, -12, 0.30, 0.34, &.{ l("sf2_16a", 1.45, .{ .from = 0.15, .rate_end = 1.95, .rev = true, .in = 0.18, .len = 0.50, .out = 0.05 }), l("p1_spring_03", 1.15, .{ .rev = true, .at = 0.04, .in = 0.10, .len = 0.40, .out = 0.06, .db = -2 }), l("sf1_tp_02", 1.12, .{ .at = 0.24, .hp = 450, .len = 0.96, .out = 0.46, .db = -2 }), l("sf1_exp_02", 0.92, .{ .at = 0.26, .len = 0.90, .out = 0.42, .db = 1 }) }),
+    sk(.evelynn_q, -19, 0.18, 0.22, &.{ l("rp2_shade_01", 1.38, .{ .hp = 450, .len = 0.34, .out = 0.12 }), l("krpg_slice_02", 1.32, .{ .at = 0.03, .hp = 800, .len = 0.30, .out = 0.10, .db = -2 }), l("bfh1_rock_breaking_03", 1.45, .{ .at = 0.06, .lp = 4200, .len = 0.26, .out = 0.10, .db = -5 }) }),
+    sk(.evelynn_w, -19, 0.24, 0.12, &.{ l("chm_03", 0.88, .{ .rate_end = 1.08, .hp = 500, .len = 0.60, .out = 0.28 }), l("ghs_breath", 1.15, .{ .from = 0.10, .at = 0.04, .hp = 500, .lp = 3200, .len = 0.58, .in = 0.08, .out = 0.28, .db = -3 }), l("rp2_magic", 0.78, .{ .at = 0.08, .lp = 2400, .len = 0.54, .out = 0.26, .db = -4 }) }),
+    sk(.evelynn_e, -18, 0.16, 0.30, &.{ l("swh_06", 0.58, .{ .len = 0.20 }), l("swd_slash_02", 1.28, .{ .at = 0.03, .hp = 600, .len = 0.36, .out = 0.12 }), l("rp2_shade_02", 1.12, .{ .at = 0.05, .lp = 2600, .len = 0.40, .out = 0.18, .db = -3 }) }),
+    ul(.evelynn_r, -12, 0.30, 0.36, &.{ l("cr1_scream_01", 0.76, .{ .lp = 3600, .len = 0.78, .out = 0.32, .db = -3 }), l("rp2_shade_03", 0.68, .{ .at = 0.02, .lp = 2200, .len = 1.10, .out = 0.48 }), l("swd_slash_06", 0.72, .{ .at = 0.04, .len = 0.98, .out = 0.42, .db = 1 }), l("ghs_breath", 1.35, .{ .rev = true, .at = 0.24, .in = 0.16, .hp = 500, .len = 0.62, .out = 0.24, .db = -4 }) }),
+    sk(.fizz_q, -19, 0.16, 0.20, &.{ l("ws_splash_05", 1.35, .{ .hp = 500, .len = 0.34, .out = 0.12 }), l("rpg_blade_03", 1.25, .{ .at = 0.02, .hp = 700, .len = 0.28, .out = 0.10, .db = -1 }), l("ws_bubble_02", 1.22, .{ .at = 0.06, .len = 0.26, .out = 0.10, .db = -4 }) }),
+    sk(.fizz_w, -20, 0.18, 0.18, &.{ l("ws_bubble_03", 1.15, .{ .hp = 600, .len = 0.42, .out = 0.16, .db = -1 }), l("wep_unsheathe_01", 1.48, .{ .from = 0.10, .at = 0.02, .hp = 900, .len = 0.36, .out = 0.14 }), l("ws_water_01", 1.35, .{ .at = 0.06, .hp = 700, .len = 0.38, .out = 0.18, .db = -5 }) }),
+    sk(.fizz_e, -18, 0.20, 0.22, &.{ l("p1_plop_02", 1.15, .{ .rate_end = 1.65, .len = 0.26, .out = 0.06, .db = -1 }), l("ws_splash_02", 0.95, .{ .at = 0.14, .len = 0.52, .out = 0.22, .db = 1 }), l("ws_bubble_01", 1.10, .{ .at = 0.18, .len = 0.44, .out = 0.20, .db = -3 }) }),
+    ul(.fizz_r, -12, 0.30, 0.38, &.{ l("hrn_02", 0.85, .{ .lp = 1500, .len = 0.72, .in = 0.04, .out = 0.28, .db = -4 }), l("ws_splash_01", 0.78, .{ .at = 0.16, .len = 1.05, .out = 0.44 }), l("cr1_roar_02", 0.62, .{ .at = 0.20, .lp = 2000, .len = 0.98, .out = 0.40, .db = -1 }), l("rp2_bite_02", 0.65, .{ .at = 0.22, .len = 0.72, .out = 0.24, .db = 2 }) }),
+    sk(.katarina_q, -19, 0.16, 0.22, &.{ l("rpg_blade_01", 1.35, .{ .hp = 800, .len = 0.22, .out = 0.06 }), l("wep_clash_03", 1.38, .{ .at = 0.10, .hp = 1000, .len = 0.26, .out = 0.10, .db = -1 }), l("swd_clash_02", 1.62, .{ .at = 0.21, .hp = 1200, .len = 0.32, .out = 0.14, .db = -2 }) }),
+    sk(.katarina_w, -20, 0.14, 0.16, &.{ l("rp2_unsheathe_02", 1.15, .{ .rate_end = 1.78, .hp = 900, .len = 0.38, .out = 0.14 }), l("rp2_swing_03", 0.62, .{ .rate_end = 0.82, .at = 0.02, .len = 0.20, .db = -3 }), l("p1_metal_02", 1.45, .{ .at = 0.14, .hp = 1400, .len = 0.20, .out = 0.08, .db = -5 }) }),
+    sk(.katarina_e, -18, 0.12, 0.28, &.{ l("shd_07", 1.85, .{ .hp = 600, .len = 0.22, .out = 0.08, .db = -1 }), l("swd_slash_03", 1.42, .{ .at = 0.03, .hp = 800, .len = 0.28, .out = 0.10, .db = 1 }), l("krpg_slice_01", 1.65, .{ .at = 0.05, .len = 0.24, .out = 0.08, .db = -3 }) }),
+    ul(.katarina_r, -13, 0.26, 0.34, &.{ l("swd_clash_01", 1.35, .{ .hp = 800, .len = 0.72, .out = 0.26 }), l("loop_saw", 1.65, .{ .rate_end = 1.88, .at = 0.04, .hp = 1200, .len = 1.05, .in = 0.05, .out = 0.40, .db = -3 }), l("swd_clash_05", 1.48, .{ .at = 0.18, .hp = 900, .len = 0.75, .out = 0.30 }), l("wep_clash_02", 1.55, .{ .from = 0.20, .at = 0.32, .hp = 1000, .len = 0.80, .out = 0.36, .db = -1 }) }),
+    sk(.khazix_q, -17, 0.12, 0.34, &.{ l("cr2_atk_02", 1.18, .{ .hp = 500, .len = 0.34, .out = 0.10, .db = 1 }), l("cr2_bug_01", 1.15, .{ .at = 0.02, .hp = 700, .len = 0.28, .out = 0.10, .db = -2 }), l("krpg_chop", 0.92, .{ .at = 0.04, .len = 0.24, .out = 0.08, .db = -1 }) }),
+    sk(.khazix_w, -19, 0.16, 0.24, &.{ l("cr1_alien_03", 1.25, .{ .len = 0.34, .out = 0.12 }), l("cr1_spit_01", 0.88, .{ .at = 0.05, .lp = 3800, .len = 0.38, .out = 0.14, .db = -2 }), l("ws_slime_02", 1.05, .{ .at = 0.09, .len = 0.34, .out = 0.14, .db = -4 }) }),
+    sk(.khazix_e, -18, 0.14, 0.28, &.{ l("cr2_bug_02", 0.85, .{ .rate_end = 1.35, .len = 0.32, .out = 0.10 }), l("rp2_swing_02", 0.62, .{ .at = 0.04, .len = 0.22, .out = 0.08, .db = -3 }), l("cr2_stomp", 1.15, .{ .at = 0.16, .len = 0.32, .out = 0.12 }) }),
+    ul(.khazix_r, -14, 0.28, 0.26, &.{ l("cr1_alien_01", 0.82, .{ .rate_end = 1.25, .len = 0.78, .out = 0.34 }), l("cr2_alien_04", 0.90, .{ .rev = true, .at = 0.06, .in = 0.16, .len = 0.72, .out = 0.28, .db = -2 }), l("ghs_breath", 1.20, .{ .from = 0.25, .at = 0.08, .hp = 600, .len = 0.85, .out = 0.40, .db = -5 }), l("cr1_alien_02", 0.78, .{ .at = 0.12, .lp = 2400, .len = 0.88, .out = 0.40, .db = -3 }) }),
+    sk(.leblanc_q, -19, 0.20, 0.18, &.{ l("chm_02", 1.35, .{ .hp = 500, .len = 0.38, .out = 0.14 }), l("rpg_gem_02", 0.95, .{ .at = 0.06, .hp = 900, .len = 0.20, .out = 0.08, .db = -1 }), l("p1_glass_02", 1.25, .{ .at = 0.08, .hp = 1000, .len = 0.28, .out = 0.12, .db = -4 }) }),
+    sk(.leblanc_w, -18, 0.20, 0.24, &.{ l("spl_tp", 1.45, .{ .rate_end = 1.95, .hp = 350, .len = 0.42, .out = 0.16 }), l("chm_01", 1.40, .{ .at = 0.04, .lp = 3500, .len = 0.44, .out = 0.20, .db = -3 }), l("bfh1_glass_falling_03", 1.22, .{ .at = 0.05, .hp = 1100, .len = 0.38, .out = 0.16, .db = -2 }) }),
+    sk(.leblanc_e, -19, 0.22, 0.18, &.{ l("rpg_chain_01", 1.25, .{ .hp = 1000, .len = 0.38, .out = 0.14 }), l("spl_tp", 1.32, .{ .at = 0.03, .hp = 800, .len = 0.48, .out = 0.22, .db = -2 }), l("p1_glass_04", 1.45, .{ .at = 0.08, .hp = 900, .len = 0.42, .out = 0.20, .db = -5 }) }),
+    ul(.leblanc_r, -14, 0.32, 0.24, &.{ l("rp2_magic", 1.05, .{ .len = 0.78, .out = 0.32 }), l("bfh1_glass_brk_04", 0.92, .{ .at = 0.05, .hp = 800, .len = 0.72, .out = 0.32, .db = -2 }), l("rp2_spell", 1.28, .{ .at = 0.11, .hp = 500, .len = 0.85, .out = 0.38, .db = -1 }), l("p1_bell_01", 0.92, .{ .at = 0.16, .hp = 700, .len = 0.82, .out = 0.40, .db = -4 }) }),
+    sk(.naafiri_q, -18, 0.14, 0.30, &.{ l("swd_slash_04", 1.32, .{ .hp = 600, .len = 0.38, .out = 0.14 }), l("rp2_bite_01", 1.18, .{ .at = 0.04, .len = 0.30, .out = 0.10, .db = -1 }), l("cr1_bark", 1.28, .{ .at = 0.06, .lp = 2800, .len = 0.28, .out = 0.10, .db = -4 }) }),
+    sk(.naafiri_w, -18, 0.18, 0.26, &.{ l("rp2_wolf", 0.92, .{ .len = 0.42, .out = 0.14 }), l("rpg_spell_fire_05", 1.25, .{ .at = 0.04, .lp = 3400, .len = 0.50, .out = 0.22, .db = -3 }), l("rp2_chainmail", 1.35, .{ .at = 0.08, .hp = 900, .len = 0.38, .out = 0.16, .db = -4 }) }),
+    sk(.naafiri_e, -17, 0.16, 0.34, &.{ l("cr2_atk_01", 0.85, .{ .len = 0.22, .out = 0.06, .db = -1 }), l("swd_slash_05", 1.12, .{ .at = 0.04, .hp = 600, .len = 0.34, .out = 0.12 }), l("cr1_bark", 0.95, .{ .at = 0.12, .len = 0.34, .out = 0.12, .db = -4 }), l("swd_clash_04", 1.28, .{ .at = 0.16, .hp = 700, .len = 0.42, .out = 0.18, .db = 1 }) }),
+    ul(.naafiri_r, -12, 0.28, 0.40, &.{ l("cr1_howl", 0.82, .{ .rate_end = 1.05, .len = 0.84, .out = 0.34, .db = 1 }), l("cr2_roar_05", 0.85, .{ .at = 0.14, .lp = 2400, .len = 0.98, .out = 0.42 }), l("wep_clash_01", 0.95, .{ .at = 0.22, .hp = 700, .len = 0.78, .out = 0.34, .db = -2 }), l("p1_slam_04", 0.62, .{ .at = 0.24, .len = 0.46, .out = 0.18, .db = -1 }) }),
+    sk(.pyke_q, -18, 0.18, 0.30, &.{ l("chn_03", 1.15, .{ .rate_end = 0.80, .hp = 500, .len = 0.44, .out = 0.16 }), l("krpg_slice_01", 0.82, .{ .at = 0.03, .lp = 3600, .len = 0.36, .out = 0.12, .db = 1 }), l("ws_splash_04", 0.90, .{ .at = 0.06, .lp = 2800, .len = 0.44, .out = 0.18, .db = -4 }) }),
+    sk(.pyke_w, -19, 0.24, 0.18, &.{ l("ws_splash_03", 0.72, .{ .lp = 1800, .len = 0.56, .out = 0.24 }), l("loop_water_boiling", 0.65, .{ .at = 0.06, .lp = 1200, .len = 0.58, .in = 0.08, .out = 0.28, .db = -3 }), l("hrn_01", 0.52, .{ .at = 0.08, .lp = 950, .len = 0.58, .in = 0.10, .out = 0.28, .db = -5 }) }),
+    sk(.pyke_e, -18, 0.20, 0.26, &.{ l("ws_water_01", 0.85, .{ .rate_end = 1.25, .lp = 2800, .len = 0.50, .out = 0.20 }), l("rp2_shade_01", 0.82, .{ .at = 0.05, .lp = 2200, .len = 0.48, .out = 0.20, .db = -2 }), l("md_01", 0.85, .{ .at = 0.12, .lp = 2600, .len = 0.38, .out = 0.16, .db = -3 }) }),
+    ul(.pyke_r, -12, 0.34, 0.36, &.{ l("p1_gong_02", 0.48, .{ .lp = 2400, .len = 1.20, .out = 0.55, .db = 1 }), l("ws_splash_01", 0.68, .{ .at = 0.02, .lp = 3200, .len = 0.95, .out = 0.42, .db = -2 }), l("kjng_steel_01", 0.72, .{ .at = 0.04, .hp = 300, .len = 0.98, .out = 0.44 }), l("rpg_item_coins_02", 1.08, .{ .at = 0.18, .hp = 1200, .len = 0.56, .out = 0.24, .db = -5 }) }),
+    sk(.qiyana_q, -18, 0.18, 0.24, &.{ l("swd_slash_01", 1.28, .{ .hp = 600, .len = 0.38, .out = 0.14 }), l("bfh1_rock_hit_01", 0.52, .{ .at = 0.03, .len = 0.20, .db = -3 }), l("ice_spell", 1.35, .{ .at = 0.04, .hp = 800, .len = 0.44, .out = 0.20, .db = -2 }) }),
+    sk(.qiyana_w, -19, 0.18, 0.18, &.{ l("rpg_stones_02", 1.35, .{ .rev = true, .in = 0.12, .len = 0.36, .out = 0.08, .db = -2 }), l("rp2_metal_ring", 1.18, .{ .at = 0.08, .hp = 800, .len = 0.38, .out = 0.16 }), l("rpg_gem_01", 1.22, .{ .at = 0.10, .len = 0.22, .out = 0.08, .db = -3 }) }),
+    sk(.qiyana_e, -19, 0.14, 0.22, &.{ l("bat_swish_04", 1.42, .{ .rate_end = 1.85, .len = 0.26, .out = 0.08, .db = -1 }), l("sfx100v2_footstep_wood_02", 1.15, .{ .at = 0.02, .len = 0.20, .out = 0.06, .db = -5 }), l("wep_clash_01", 1.48, .{ .at = 0.04, .hp = 700, .len = 0.34, .out = 0.14 }) }),
+    ul(.qiyana_r, -12, 0.32, 0.40, &.{ l("sfx100v2_air_01", 0.92, .{ .rate_end = 1.45, .hp = 400, .len = 0.56, .out = 0.18, .db = -2 }), l("bfh1_rock_breaking_01", 0.72, .{ .at = 0.14, .len = 0.98, .out = 0.42, .db = 1 }), l("bg_bang_03", 0.65, .{ .at = 0.14, .lp = 1800, .len = 0.88, .out = 0.40 }), l("ice_coldsnap", 0.95, .{ .from = 0.15, .at = 0.18, .hp = 700, .len = 0.96, .out = 0.44, .db = -1 }) }),
+};

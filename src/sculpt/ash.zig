@@ -11,47 +11,29 @@ const smax = A.smax;
 const cap = A.cap;
 const ell = A.ell;
 const sph = A.sph;
-const Part = A.Part;
 const c = A.c;
 const sat = A.sat;
+const rxz = A.rxz;
 
-fn rxz(p: V) f32 {
-    return @sqrt(p.x * p.x + p.z * p.z);
-}
-
-const foot = v(0.0, 0.80, 0.0);
-const pitch: f32 = 0.30;
 fn vs(p: V) V {
-    return s.rz(p, foot, -pitch);
+    return s.rz(p, v(0.0, 0.80, 0.0), -0.30);
 }
 const vase_pts = s.spline(&.{ .{ 0, -0.02 }, .{ 0.10, -0.02 }, .{ 0.125, 0.10 }, .{ 0.17, 0.30 }, .{ 0.27, 0.50 }, .{ 0.285, 0.57 }, .{ 0.19, 0.665 }, .{ 0.074, 0.70 }, .{ 0.066, 0.74 }, .{ 0.084, 0.765 }, .{ 0, 0.77 } });
-fn vaseD(q: V) f32 {
+fn pVase(p: V) S {
+    const q = vs(p);
     const w = s.noise(q, 2.3) * 0.016 + s.noise(q, 7.1) * 0.005;
     const ring = 0.0028 * @sin(q.y * 70 + 2.5 * s.noise(q, 3.0)) * s.smooth(0.05, 0.40, q.y);
     const neck = 0.004 * @sin(q.y * 260) * s.smooth(0.63, 0.67, q.y);
     const dent = 0.018 * @exp(-(q.x - 0.20) * (q.x - 0.20) * 90 - (q.y - 0.36) * (q.y - 0.36) * 60 - (q.z + 0.08) * (q.z + 0.08) * 90);
-    return s.poly(rxz(v(q.x * 1.16, 0, q.z)), q.y, &vase_pts) + w + ring + dent + neck;
-}
-fn glazeD(q: V) f32 {
+    const d = s.poly(rxz(v(q.x * 1.16, 0, q.z)), q.y, &vase_pts) + w + ring + dent + neck;
     const a = std.math.atan2(q.z, q.x);
-    const side = @abs(a - 1.35) - 0.54 - 0.10 * s.noise(q, 4.0);
-    const run = 0.52 - 0.13 * @max(0, @sin(a * 7.3 + 0.6)) - 0.09 * @max(0, @sin(a * 13.1 + 2.0)) - 0.05 * s.noise(q, 6);
-    return @max(side, run - q.y);
+    const glaze = @max(@abs(a - 1.35) - 0.54 - 0.10 * s.noise(q, 4.0), 0.52 - 0.13 * @max(0, @sin(a * 7.3 + 0.6)) - 0.09 * @max(0, @sin(a * 13.1 + 2.0)) - 0.05 * s.noise(q, 6) - q.y);
+    return if (glaze < 0) m(d - 0.0035, c(.celadon)) else m(d, if (q.y < 0.18 or (q.x < -0.12 and q.y < 0.40)) c(.soot) else c(.clay));
 }
-fn pVase(p: V) S {
-    const q = vs(p);
-    const d = vaseD(q);
-    if (glazeD(q) < 0) return m(d - 0.0035, c(.celadon));
-    return m(d, if (q.y < 0.18 or (q.x < -0.12 and q.y < 0.40)) c(.soot) else c(.clay));
-}
-
-const head_o = v(0.37, 1.62, 0.01);
 fn pHead(p: V) S {
-    const q = s.rz(p, head_o, -0.25);
-    var r = m(ell(q, v(0, 0, 0), v(0.105, 0.118, 0.092)) + s.noise(p, 9) * 0.004, c(.soot));
-    const edge = q.z + 0.006 + 0.010 * @sin(q.y * 70) + 0.006 * @sin(q.y * 150 + 1);
-    const shell = smax(smax(ell(q, v(0.012, 0.002, -0.004), v(0.110, 0.124, 0.098)), edge, 0.003), -0.01 - q.x, 0.01);
-    r = u(r, m(shell, c(.porcelain)));
+    const q = s.rz(p, v(0.37, 1.62, 0.01), -0.25);
+    const shell = smax(smax(ell(q, v(0.012, 0.002, -0.004), v(0.110, 0.124, 0.098)), q.z + 0.006 + 0.010 * @sin(q.y * 70) + 0.006 * @sin(q.y * 150 + 1), 0.003), -0.01 - q.x, 0.01);
+    var r = u(m(ell(q, v(0, 0, 0), v(0.105, 0.118, 0.092)) + s.noise(p, 9) * 0.004, c(.soot)), m(shell, c(.porcelain)));
     const e = q.sub(v(0.098, 0.016, -0.040));
     if (@abs(e.y + 0.18 * e.z) < 0.006 and @abs(e.z) < 0.026 and e.x > -0.02) r = m(shell + 0.004, c(.ms_wisteria));
     if (shell < 0.002 and q.x > 0.02) {
@@ -59,126 +41,92 @@ fn pHead(p: V) S {
         const k2 = @abs(q.z + 0.07 - 0.3 * q.y) + @max(0, q.y - 0.05);
         if (k1 < 0.0018 or k2 < 0.0015) r = m(shell + 0.001, c(.lacquer));
     }
-    r = u(r, m(sph(q, v(-0.10, 0.06, 0.04), 0.040) + 0.004 * @sin(q.y * 120) + 0.003 * @sin(q.z * 170 + q.x * 60), c(.hemp)));
-    return r;
+    return u(r, m(sph(q, v(-0.10, 0.06, 0.04), 0.040) + 0.004 * @sin(q.y * 120) + 0.003 * @sin(q.z * 170 + q.x * 60), c(.hemp)));
 }
-
 fn pArmR(p: V) S {
-    const q = p.sub(v(0.16, 0, 0.26));
-    return m(cap(q, v(0, 1.36, 0), v(0, 1.07, 0), 0.052, 0.040) + s.noise(p, 8) * 0.004, c(.clay));
+    return m(cap(p.sub(v(0.16, 0, 0.26)), v(0, 1.36, 0), v(0, 1.07, 0), 0.052, 0.040) + s.noise(p, 8) * 0.004, c(.clay));
 }
 fn pForeR(p: V) S {
     const q = p.sub(v(0.16, 0, 0.26)).add(v(0, 0.02, 0));
     var r = m(cap(q, v(0, 1.09, 0), v(0, 0.86, 0), 0.040, 0.034), c(.clay));
     for ([_][2]f32{ .{ 1.02, 0.020 }, .{ 0.96, 0.013 }, .{ 0.905, 0.024 } }) |w| r = u(r, m(s.torus(q, v(0, w[0], 0), 0.037, w[1] * 0.55), c(.linen)));
-    r = u(r, m(s.box(q, v(0.005, 0.77, 0), v(0.034, 0.045, 0.030), 0.022), c(.clay)));
-    return r;
+    return u(r, m(s.box(q, v(0.005, 0.77, 0), v(0.034, 0.045, 0.030), 0.022), c(.clay)));
 }
 fn pArmL(p: V) S {
-    const q = p.sub(v(0.13, 0, -0.23));
-    return m(cap(q, v(0, 1.34, 0), v(0, 1.06, 0), 0.046, 0.038) + s.noise(p, 8) * 0.004, c(.clay));
+    return m(cap(p.sub(v(0.13, 0, -0.23)), v(0, 1.34, 0), v(0, 1.06, 0), 0.046, 0.038) + s.noise(p, 8) * 0.004, c(.clay));
 }
 fn pForeL(p: V) S {
     const q = p.sub(v(0.13, 0, -0.23)).add(v(0, 0.02, 0));
-    var r = m(cap(q, v(0, 1.08, 0), v(0, 0.86, 0), 0.036, 0.031), c(.clay));
-    r = u(r, m(cap(q, v(0, 1.05, 0), v(0, 0.98, 0), 0.042, 0.040) + 0.003 * @sin(q.y * 200), c(.linen)));
     const h = q.sub(v(0.0, 0.80, 0));
-    r = u(r, m(ell(h, v(0, 0, 0), v(0.034, 0.045, 0.020)), c(.clay)));
+    var r = u(u(m(cap(q, v(0, 1.08, 0), v(0, 0.86, 0), 0.036, 0.031), c(.clay)), m(cap(q, v(0, 1.05, 0), v(0, 0.98, 0), 0.042, 0.040) + 0.003 * @sin(q.y * 200), c(.linen))), m(ell(h, v(0, 0, 0), v(0.034, 0.045, 0.020)), c(.clay)));
     for ([_][3]f32{ .{ 0.028, -0.090, 0.004 }, .{ 0.008, -0.105, 0.0 }, .{ -0.014, -0.096, -0.003 }, .{ -0.030, -0.070, -0.004 } }) |f| r = u(r, m(cap(h, v(f[0] * 0.7, -0.03, 0), v(f[0], f[1], f[2]), 0.011, 0.008), c(.clay)));
     return r;
 }
-
-fn pThighR(p: V) S {
-    const q = p.sub(v(0, 0, 0.10));
-    return m(cap(q, v(0, 0.84, 0), v(0.01, 0.47, 0), 0.056, 0.042) + 0.004 * @sin(p.y * 30 + p.x * 10), c(.linen));
+fn thighFn(comptime z: f32, comptime r0: f32, comptime y1: f32, comptime kx: f32) *const fn (V) S {
+    return struct {
+        fn f(p: V) S {
+            return m(cap(p.sub(v(0, 0, z)), v(0, 0.84, 0), v(0.01, y1, 0), r0, 0.042) + 0.004 * @sin(p.y * (28 + kx * 0.2) + p.x * kx), c(.linen));
+        }
+    }.f;
 }
-fn pThighL(p: V) S {
-    const q = p.sub(v(0, 0, -0.09));
-    return m(cap(q, v(0, 0.84, 0), v(0.01, 0.48, 0), 0.052, 0.042) + 0.004 * @sin(p.y * 26 - p.x * 12), c(.linen));
+fn shinFn(comptime z: f32, comptime top: f32, comptime turns: f32, comptime phase: f32) *const fn (V) S {
+    return struct {
+        fn f(p: V) S {
+            const q = p.sub(v(0.01, 0, z));
+            const band = @abs(@mod(q.y * turns + std.math.atan2(q.z, q.x) / std.math.tau + phase, 1) - 0.5) - 0.18;
+            return m(cap(q, v(0, top, 0), v(0, 0.12, 0), 0.046, 0.032) - 0.006 * s.smooth(0.05, -0.05, band), if (band < 0 and q.y > 0.18) c(.hemp) else c(.clay));
+        }
+    }.f;
 }
-fn shin(p: V, z: f32, top: f32, turns: f32, phase: f32) S {
-    const q = p.sub(v(0.01, 0, z));
-    const d = cap(q, v(0, top, 0), v(0, 0.12, 0), 0.046, 0.032);
-    const a = std.math.atan2(q.z, q.x);
-    const band = @abs(@mod(q.y * turns + a / std.math.tau + phase, 1) - 0.5) - 0.18;
-    return m(d - 0.006 * s.smooth(0.05, -0.05, band), if (band < 0 and q.y > 0.18) c(.hemp) else c(.clay));
+fn footFn(comptime z: f32, comptime splay: f32, comptime long: f32) *const fn (V) S {
+    return struct {
+        fn f(p: V) S {
+            const q = p.sub(v(0, 0, z));
+            var d = ell(q, v(0.01, 0.07, 0), v(0.050, 0.050, 0.040));
+            for ([_][3]f32{ .{ 0.19 * long, 0.012, splay }, .{ 0.17, 0.010, 0.0 }, .{ 0.15, 0.012, -splay * 0.8 }, .{ -0.09, 0.016, 0.01 } }) |t| d = smin(d, cap(q, v(0, 0.05, 0), v(t[0], t[1], t[2]), 0.022, 0.011), 0.014);
+            return m(d, c(.clay));
+        }
+    }.f;
 }
-fn pShinR(p: V) S {
-    return shin(p, 0.10, 0.47, 11, 0.1);
-}
-fn pShinL(p: V) S {
-    return shin(p, -0.09, 0.48, 7, 0.6);
-}
-fn birdFoot(p: V, z: f32, splay: f32, long: f32) S {
-    const q = p.sub(v(0, 0, z));
-    var d = ell(q, v(0.01, 0.07, 0), v(0.050, 0.050, 0.040));
-    const toes = [_][3]f32{ .{ 0.19 * long, 0.012, splay }, .{ 0.17, 0.010, 0.0 }, .{ 0.15, 0.012, -splay * 0.8 }, .{ -0.09, 0.016, 0.01 } };
-    for (toes) |t| d = smin(d, cap(q, v(0, 0.05, 0), v(t[0], t[1], t[2]), 0.022, 0.011), 0.014);
-    return m(d, c(.clay));
-}
-fn pFootR(p: V) S {
-    return birdFoot(p, 0.10, 0.075, 1.1);
-}
-fn pFootL(p: V) S {
-    return birdFoot(p, -0.09, 0.05, 1.0);
-}
-
 fn pBelt(p: V) S {
     const q = vs(p);
     const r0 = s.poly(rxz(v(q.x * 1.16, 0, q.z)), q.y, &vase_pts);
-    var r = m(@max(@abs(r0 + 0.004) - 0.010, @abs(q.y - 0.075 - 0.02 * q.z) - 0.040), c(.linen));
-    r = u(r, m(@max(@abs(r0 - 0.004) - 0.008, @abs(q.y - 0.105 - 0.03 * q.z) - 0.011), c(.hemp)));
-    r = u(r, m(sph(q, v(0.10, 0.10, -0.07), 0.024), c(.hemp)));
-    return r;
+    return u(u(m(@max(@abs(r0 + 0.004) - 0.010, @abs(q.y - 0.075 - 0.02 * q.z) - 0.040), c(.linen)), m(@max(@abs(r0 - 0.004) - 0.008, @abs(q.y - 0.105 - 0.03 * q.z) - 0.011), c(.hemp))), m(sph(q, v(0.10, 0.10, -0.07), 0.024), c(.hemp)));
 }
 fn pSash(p: V) S {
     const t = sat((0.94 - p.y) / 0.74);
     const z = p.z - 0.03 - 0.05 * @sin(t * 2.4);
-    const half = 0.055 + 0.085 * t;
-    const x = -0.17 - 0.03 * t - 0.012 * @sin(p.z * 30);
     const fray = 0.20 + 0.035 * @abs(@sin(p.z * 47)) + 0.02 * @abs(@sin(p.z * 113 + 1));
-    const reg = @max(@max(p.y - 0.94, fray - p.y), @abs(z) - half);
-    const d = @max(@abs(p.x - x) - 0.012, reg) * 0.8;
-    return m(d, if (reg > -0.018 and p.y < fray + 0.03) c(.silk_ink) else c(.silk_team));
+    const reg = @max(@max(p.y - 0.94, fray - p.y), @abs(z) - (0.055 + 0.085 * t));
+    return m(@max(@abs(p.x - (-0.17 - 0.03 * t - 0.012 * @sin(p.z * 30))) - 0.012, reg) * 0.8, if (reg > -0.018 and p.y < fray + 0.03) c(.silk_ink) else c(.silk_team));
 }
-const stick_a = v(-0.24, 0.94, -0.20);
-const stick_b = v(-0.04, 1.64, 0.24);
 fn pStick(p: V) S {
+    const stick_a = v(-0.24, 0.94, -0.20);
+    const stick_b = v(-0.04, 1.64, 0.24);
     const ab = stick_b.sub(stick_a);
     const t = sat(p.sub(stick_a).dot(ab) / ab.dot(ab));
-    var d = cap(p, stick_a, stick_b, 0.036, 0.026) + 0.0015 * @sin(t * 37) + s.noise(p, 14) * 0.004;
-    d = smin(d, sph(p, stick_a.add(ab.mul(0.46)).add(v(0.02, 0, 0.022)), 0.022), 0.01);
-    var r = m(d, if (t > 0.78) c(.soot) else c(.wood));
-    if (t > 0.965) r = m(d, c(.ms_wisteria));
-    r = u(r, m(s.torus(s.rx(p.sub(stick_a.add(ab.mul(0.30))), v(0, 0, 0), 0.30), v(0, 0, 0), 0.038, 0.008), c(.hemp)));
-    return r;
+    const d = smin(cap(p, stick_a, stick_b, 0.036, 0.026) + 0.0015 * @sin(t * 37) + s.noise(p, 14) * 0.004, sph(p, stick_a.add(ab.mul(0.46)).add(v(0.02, 0, 0.022)), 0.022), 0.01);
+    const mat = if (t > 0.965) c(.ms_wisteria) else if (t > 0.78) c(.soot) else c(.wood);
+    return u(m(d, mat), m(s.torus(s.rx(p.sub(stick_a.add(ab.mul(0.30))), v(0, 0, 0), 0.30), v(0, 0, 0), 0.038, 0.008), c(.hemp)));
 }
-const grip = v(0.16, 0.72, 0.26);
 fn pBlade(pin: V) S {
-    const q = pin.sub(grip);
+    const q = pin.sub(v(0.16, 0.72, 0.26));
     var r = m(cap(q, v(0, -0.10, 0), v(0, 0.07, 0), 0.020, 0.018), c(.bamboo));
     for ([_][2]f32{ .{ -0.06, 0.006 }, .{ 0.0, 0.010 }, .{ 0.05, 0.007 } }) |w| r = u(r, m(s.torus(q, v(0, w[0], 0), 0.020, w[1] * 0.5), c(.hemp)));
     const y = q.y - 0.07;
     const bow = 0.012 * y * y * 4;
     const back = -0.020 - bow;
-    const edge = 0.030 - 0.008 * y - bow;
-    const tipcut = y - 0.76 + 0.9 * (q.x - back);
-    const out = @max(@max(back - q.x, q.x - edge), @max(-y, tipcut));
-    const d = s.bevel(out, q.z, 0.012, 0.6);
-    var b = m(d, c(.porcelain));
-    if (q.x - back < 0.007 and y > 0.04) b.m = c(.soot);
-    const crack = @abs(q.x - (back + 0.020 + 0.006 * @sin(y * 21))) - 0.0022;
-    if (crack < 0 and y > 0.12 and y < 0.58) b = m(d - 0.0015, c(.gold));
-    r = u(r, b);
-    return r;
+    const d = s.bevel(@max(@max(back - q.x, q.x - (0.030 - 0.008 * y - bow)), @max(-y, y - 0.76 + 0.9 * (q.x - back))), q.z, 0.012, 0.6);
+    var b = m(d, if (q.x - back < 0.007 and y > 0.04) c(.soot) else c(.porcelain));
+    if (@abs(q.x - (back + 0.020 + 0.006 * @sin(y * 21))) - 0.0022 < 0 and y > 0.12 and y < 0.58) b = m(d - 0.0015, c(.gold));
+    return u(r, b);
 }
 
 const whole = [_]A.Link{ .{ .b = .spine }, .{ .b = .chest, .y = 1.12 } };
 fn one(comptime b: A.B) []const A.Link {
     return &.{.{ .b = b }};
 }
-
-pub const parts = [_]Part{
+pub const parts = [_]A.Part{
     .{ .name = "vase", .f = pVase, .lo = v(-0.36, 0.74, -0.36), .hi = v(0.62, 1.62, 0.36), .cell = 0.0110, .chain = &whole, .band = 0.10 },
     .{ .name = "belt", .f = pBelt, .lo = v(-0.22, 0.78, -0.22), .hi = v(0.24, 0.98, 0.22), .cell = 0.0070, .chain = one(.hips) },
     .{ .name = "head", .f = pHead, .lo = v(0.20, 1.46, -0.14), .hi = v(0.52, 1.80, 0.16), .cell = 0.0060, .chain = one(.head) },
@@ -186,12 +134,12 @@ pub const parts = [_]Part{
     .{ .name = "fore_r", .f = pForeR, .lo = v(0.08, 0.66, 0.18), .hi = v(0.24, 1.12, 0.34), .cell = 0.0070, .chain = one(.fore_r) },
     .{ .name = "arm_l", .f = pArmL, .lo = v(0.05, 0.99, -0.31), .hi = v(0.21, 1.42, -0.15), .cell = 0.0090, .chain = one(.arm_l) },
     .{ .name = "fore_l", .f = pForeL, .lo = v(0.03, 0.62, -0.32), .hi = v(0.23, 1.10, -0.14), .cell = 0.0060, .chain = one(.fore_l) },
-    .{ .name = "thigh_r", .f = pThighR, .lo = v(-0.10, 0.38, 0.0), .hi = v(0.12, 0.94, 0.20), .cell = 0.0100, .chain = one(.thigh_r) },
-    .{ .name = "thigh_l", .f = pThighL, .lo = v(-0.10, 0.39, -0.19), .hi = v(0.12, 0.94, 0.01), .cell = 0.0100, .chain = one(.thigh_l) },
-    .{ .name = "shin_r", .f = pShinR, .lo = v(-0.07, 0.06, 0.03), .hi = v(0.09, 0.54, 0.17), .cell = 0.0070, .chain = one(.shin_r) },
-    .{ .name = "shin_l", .f = pShinL, .lo = v(-0.07, 0.06, -0.16), .hi = v(0.09, 0.55, -0.02), .cell = 0.0070, .chain = one(.shin_l) },
-    .{ .name = "foot_r", .f = pFootR, .lo = v(-0.14, -0.02, -0.02), .hi = v(0.26, 0.14, 0.22), .cell = 0.0060, .chain = one(.foot_r) },
-    .{ .name = "foot_l", .f = pFootL, .lo = v(-0.14, -0.02, -0.18), .hi = v(0.24, 0.14, 0.01), .cell = 0.0060, .chain = one(.foot_l) },
+    .{ .name = "thigh_r", .f = thighFn(0.10, 0.056, 0.47, 10), .lo = v(-0.10, 0.38, 0.0), .hi = v(0.12, 0.94, 0.20), .cell = 0.0100, .chain = one(.thigh_r) },
+    .{ .name = "thigh_l", .f = thighFn(-0.09, 0.052, 0.48, -12), .lo = v(-0.10, 0.39, -0.19), .hi = v(0.12, 0.94, 0.01), .cell = 0.0100, .chain = one(.thigh_l) },
+    .{ .name = "shin_r", .f = shinFn(0.10, 0.47, 11, 0.1), .lo = v(-0.07, 0.06, 0.03), .hi = v(0.09, 0.54, 0.17), .cell = 0.0070, .chain = one(.shin_r) },
+    .{ .name = "shin_l", .f = shinFn(-0.09, 0.48, 7, 0.6), .lo = v(-0.07, 0.06, -0.16), .hi = v(0.09, 0.55, -0.02), .cell = 0.0070, .chain = one(.shin_l) },
+    .{ .name = "foot_r", .f = footFn(0.10, 0.075, 1.1), .lo = v(-0.14, -0.02, -0.02), .hi = v(0.26, 0.14, 0.22), .cell = 0.0060, .chain = one(.foot_r) },
+    .{ .name = "foot_l", .f = footFn(-0.09, 0.05, 1.0), .lo = v(-0.14, -0.02, -0.18), .hi = v(0.24, 0.14, 0.01), .cell = 0.0060, .chain = one(.foot_l) },
     .{ .name = "sash", .f = pSash, .lo = v(-0.26, 0.14, -0.18), .hi = v(-0.10, 0.98, 0.26), .cell = 0.0065, .chain = &.{ .{ .b = .cape0 }, .{ .b = .cape1, .y = 0.79 }, .{ .b = .cape2, .y = 0.64 }, .{ .b = .cape3, .y = 0.49 }, .{ .b = .cape4, .y = 0.34 } }, .band = 0.10, .loose = true },
     .{ .name = "stick", .f = pStick, .lo = v(-0.40, 0.86, -0.32), .hi = v(0.26, 1.72, 0.32), .cell = 0.0065, .chain = one(.chest), .loose = true },
     .{ .name = "blade", .f = pBlade, .lo = v(0.11, 0.60, 0.22), .hi = v(0.23, 1.56, 0.30), .cell = 0.0045, .chain = one(.weapon), .loose = true },

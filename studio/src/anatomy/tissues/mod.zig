@@ -11,13 +11,7 @@ pub fn buildFatAndVessels(scene: *sys.AnatomyScene, atlas: *const ansur.Landmark
     try buildFatAndVesselsAttached(scene, atlas, &fallback, null, null);
 }
 
-pub fn buildFatAndVesselsAttached(
-    scene: *sys.AnatomyScene,
-    atlas: *const ansur.LandmarkAtlas,
-    anc: *const ba.OsteoAnchors,
-    surface: ?*const ba.TissueSurfaceSnapper,
-    trace: ?*trace_mod.SculptTrace,
-) !void {
+pub fn buildFatAndVesselsAttached(scene: *sys.AnatomyScene, atlas: *const ansur.LandmarkAtlas, anc: *const ba.OsteoAnchors, surface: ?*const ba.TissueSurfaceSnapper, trace: ?*trace_mod.SculptTrace) !void {
     try fat.build(scene, atlas, anc, surface, trace);
     try veins.build(scene, atlas, anc);
 }

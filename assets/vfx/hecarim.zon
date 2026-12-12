@@ -1,164 +1,75 @@
-.{
-    .primary = .teal,
-    .accent = .spectral,
-    .dash_afterimage = false,
+.{ .primary = .teal, .accent = .spectral, .dash_afterimage = false,
     .textures = .{
-        .{ .name = "halberd_arc", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.14, .reach = 0.94, .teeth = 0.12, .hollow = 0.42, .ragged = 0.26 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.88, .thick = 0.22, .lead = 0.68, .fibres = 14, .hollow = 0.45 } }, .op = .add, .rot = 0.32, .weight = 0.56 },
-        } },
-        .{ .name = "rampage_arc", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.16, .reach = 0.96, .teeth = 0.10, .hollow = 0.64, .ragged = 0.22 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.50, .radius = 0.92, .thick = 0.15, .lead = 0.74, .fibres = 14, .hollow = 0.64 } }, .op = .add, .rot = 0.24, .weight = 0.62 },
-        } },
-        .{ .name = "dread_aura_ring", .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.010, .breaks = 0.44, .ticks = 14, .tick_len = 0.032, .brush = 0.82 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.006, .breaks = 0.54, .ticks = 8, .tick_len = 0.035, .brush = 0.85 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "dread_inner", .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.026, .breaks = 0.32, .ticks = 8, .tick_len = 0.05, .brush = 0.70 } } },
-            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.4, .blades = 3, .gap = 0.30 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "enemy_mark_ring", .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.026, .breaks = 0.28, .ticks = 6, .tick_len = 0.05, .brush = 0.65 } } },
-        } },
-        .{ .name = "soul_wisp", .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.30, .wisps = 5 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.22, .tail = 1.35, .fibres = 7, .ragged = 0.20 } }, .op = .add, .weight = 0.58 },
-        } },
-        .{ .name = "soul_orb", .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.34, .wisps = 5 } } },
-        } },
-        .{ .name = "cavalry_charge", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.95, .fibres = 14, .kink = 0.18, .ragged = 0.30 } } },
-            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.32, .arch = 0.78, .thick = 0.14 } }, .op = .add, .scale = 0.84, .weight = 0.50 },
-        } },
-        .{ .name = "spectral_mist_ring", .layers = .{
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.6, .width = 0.56, .hole = 0.12, .fibres = 22 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.68, .warp = 0.65, .lumps = 5, .thin = 0.60, .rise = 0.14 } }, .op = .add, .weight = 0.58 },
-        } },
-        .{ .name = "shadow_mist", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.26 } } },
-        } },
-        .{ .name = "spectral_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.42, .width = 0.09, .jag = 0.32 } } },
-        } },
-        .{ .name = "mist_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.06 } } },
-        } },
-        .{ .name = "halberd_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.86, .ragged = 0.28 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.09, .jag = 0.28 } }, .op = .add, .rot = 0.26, .weight = 0.52 },
-        } },
-        .{ .name = "nightmare_grin", .layers = .{
-            .{ .prim = .{ .nightmare_face = .{ .eye_w = 0.16, .eye_h = 0.10, .slant = 0.62, .mouth_w = 0.50, .teeth = 4 } } },
-        } },
-        .{ .name = "fear_shadow", .tile = true, .layers = .{
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.65, .hole = 0.05, .fibres = 12 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.70, .warp = 0.76, .lumps = 5, .thin = 0.55, .rise = 0.10 } }, .op = .add, .weight = 0.62 },
-        } },
-    },
+        .{ .name = "halberd_arc", .toon = true, .layers = .{ .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.14, .reach = 0.94, .teeth = 0.12, .hollow = 0.42, .ragged = 0.26 } } }, .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.88, .thick = 0.22, .lead = 0.68, .hollow = 0.45 } }, .rot = 0.32, .weight = 0.56 } } },
+        .{ .name = "rampage_arc", .toon = true, .layers = .{ .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.16, .reach = 0.96, .teeth = 0.10, .hollow = 0.64, .ragged = 0.22 } } }, .{ .prim = .{ .crescent = .{ .span = 1.50, .radius = 0.92, .thick = 0.15, .lead = 0.74, .hollow = 0.64 } }, .rot = 0.24, .weight = 0.62 } } },
+        .{ .name = "dread_aura_ring", .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.010, .breaks = 0.44, .ticks = 14, .tick_len = 0.032, .brush = 0.82 } } }, .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.006, .breaks = 0.54, .ticks = 8, .tick_len = 0.035, .brush = 0.85 } }, .weight = 0.48 } } },
+        .{ .name = "dread_inner", .layers = .{ .{ .prim = .{ .ring = .{ .w = 0.026, .breaks = 0.32, .ticks = 8, .tick_len = 0.05, .brush = 0.70 } } }, .{ .prim = .{ .wind_spiral = .{ .arms = 3, .gap = 0.30 } }, .weight = 0.48 } } },
+        .{ .name = "enemy_mark_ring", .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.026, .breaks = 0.28, .ticks = 6, .tick_len = 0.05, .brush = 0.65 } } } } },
+        .{ .name = "soul_wisp", .toon = true, .layers = .{ .{ .prim = .{ .glow = .{ .breakup = 0.30 } } }, .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.22, .tail = 1.35, .fibres = 7, .ragged = 0.20 } }, .weight = 0.58 } } },
+        .{ .name = "soul_orb", .layers = .{ .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.34 } } } } },
+        .{ .name = "cavalry_charge", .tile_u = true, .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.95, .fibres = 14, .kink = 0.18, .ragged = 0.30 } } }, .{ .prim = .{ .wave_crest = .{ .foam = 0.32, .arch = 0.78 } }, .scale = 0.84, .weight = 0.50 } } },
+        .{ .name = "spectral_mist_ring", .layers = .{ .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.6, .width = 0.56, .hole = 0.12, .fibres = 22 } } }, .{ .prim = .{ .smoke = .{ .grow = 0.68, .warp = 0.65, .lumps = 5, .thin = 0.60, .rise = 0.14 } }, .weight = 0.58 } } },
+        .{ .name = "shadow_mist", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.26 } } } } },
+        .{ .name = "spectral_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .long = 0.92, .short = 0.42, .jag = 0.32 } } } } },
+        .{ .name = "mist_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.06 } } } } },
+        .{ .name = "halberd_hit", .toon = true, .layers = .{ .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.86, .ragged = 0.28 } } }, .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .jag = 0.28 } }, .rot = 0.26, .weight = 0.52 } } },
+        .{ .name = "nightmare_grin", .layers = .{ .{ .prim = .{ .nightmare_face = .{ .eye_w = 0.16, .eye_h = 0.10, .slant = 0.62, .mouth_w = 0.50, .teeth = 4 } } } } },
+        .{ .name = "fear_shadow", .tile = true, .layers = .{ .{ .prim = .{ .swirl = .{ .arms = 4, .width = 0.65, .hole = 0.05, .fibres = 12 } } }, .{ .prim = .{ .smoke = .{ .grow = 0.70, .warp = 0.76, .lumps = 5, .thin = 0.55, .rise = 0.10 } }, .weight = 0.62 } } } },
     .signature = .{
-        .{ .min_stacks = 1, .pt = .chest, .tex = "soul_orb", .count = 1, .orbit_r = 0.82, .up = 0.15, .speed = 2.8, .size = 0.24, .spin = 2.6, .col = .a },
-        .{ .min_stacks = 2, .pt = .chest, .tex = "soul_orb", .count = 1, .orbit_r = 0.92, .up = 0.30, .speed = -3.1, .size = 0.26, .spin = 3.0, .col = .a },
-        .{ .min_stacks = 3, .pt = .chest, .tex = "soul_orb", .count = 1, .orbit_r = 0.88, .up = 0.05, .speed = 3.5, .size = 0.28, .spin = 3.4, .col = .b },
-        .{ .min_stacks = 4, .pt = .chest, .tex = "soul_orb", .count = 1, .orbit_r = 0.98, .up = 0.22, .speed = -3.8, .size = 0.30, .spin = 3.8, .col = .b },
-    },
+        .{ .min_stacks = 1, .tex = "soul_orb", .orbit_r = 0.82, .up = 0.15, .speed = 2.8, .size = 0.24, .spin = 2.6 },
+        .{ .min_stacks = 2, .tex = "soul_orb", .orbit_r = 0.92, .up = 0.30, .speed = -3.1, .size = 0.26, .spin = 3.0 },
+        .{ .min_stacks = 3, .tex = "soul_orb", .orbit_r = 0.88, .up = 0.05, .speed = 3.5, .size = 0.28, .spin = 3.4, .col = .b },
+        .{ .min_stacks = 4, .tex = "soul_orb", .orbit_r = 0.98, .up = 0.22, .speed = -3.8, .size = 0.30, .spin = 3.8, .col = .b } },
     .live_vfx = .{
-        // W active: deep cobalt torso swirl + rising spirit wisps on Hecarim
         .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .disc, .tex = "dread_inner", .r = 1.15, .spin = 1.4, .pal = .spectral, .pal2 = .spectral, .k = 0.88, .a = 0.34, .add = 0.75 },
-        .{ .when_dyn_f_pos = 0, .pt = .chest, .shell_kind = .tornado, .tex = "dread_inner", .r = 0.95, .h = 1.35, .spin = 2.8, .pal = .spectral, .pal2 = .ice, .k = 1.05, .a = 0.45 },
-        .{ .when_dyn_f_pos = 0, .pt = .chest, .tex = "shadow_mist", .r = 0.48, .pal = .spectral, .pal2 = .ice, .k = 1.02, .a = 0.56, .body_glow = 0.46, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.24, .emit_speed = 1.1, .emit_up = 0.9, .add = 1.0 },
-        // E active: soft icy-cyan hoof glow + visible dark-cobalt shadow smoke & cyan sparks trail
-        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .tex = "soul_orb", .r = 1.05, .spin = 1.2, .pal = .ice, .pal2 = .spectral, .k = 1.08, .a = 0.62, .add = 1.0 },
+        .{ .when_dyn_f_pos = 0, .shell_kind = .tornado, .tex = "dread_inner", .r = 0.95, .h = 1.35, .spin = 2.8, .pal = .spectral, .pal2 = .ice, .k = 1.05, .a = 0.45 },
+        .{ .when_dyn_f_pos = 0, .tex = "shadow_mist", .r = 0.48, .pal = .spectral, .pal2 = .ice, .k = 1.02, .a = 0.56, .body_glow = 0.46, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.24, .emit_speed = 1.1, .emit_up = 0.9 },
+        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .tex = "soul_orb", .r = 1.05, .spin = 1.2, .pal = .ice, .pal2 = .spectral, .k = 1.08, .a = 0.62 },
         .{ .when_dyn_f_pos = 2, .pt = .ground, .up = 0.28, .tex = "shadow_mist", .r = 0.58, .pal = .spectral, .col2 = .d, .k = 0.72, .a = 0.78, .add = 0.0, .emit_pk = .smoke, .emit_rate = 34, .emit_size = 0.48, .emit_speed = 1.6, .emit_up = 0.45 },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .tex = "soul_orb", .r = 0.42, .pal = .ice, .pal2 = .teal, .k = 1.22, .a = 0.80, .body_glow = 0.62, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.15, .emit_speed = 2.4, .emit_up = 0.5 },
-        // R dash flight: layered dark-cobalt shadow smoke & frosted ice-mist wake + soft forward shroud
+        .{ .when_dyn_f_pos = 2, .tex = "soul_orb", .r = 0.42, .pal = .ice, .pal2 = .teal, .k = 1.22, .a = 0.80, .body_glow = 0.62, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.15, .emit_speed = 2.4, .emit_up = 0.5 },
         .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.30, .tex = "shadow_mist", .r = 0.85, .pal = .spectral, .col2 = .d, .k = 0.58, .a = 0.85, .add = 0.0, .emit_pk = .smoke, .emit_rate = 34, .emit_size = 0.62, .emit_speed = 1.8, .emit_up = 0.45, .body_glow = 0.72 },
-        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.45, .tex = "shadow_mist", .r = 0.70, .pal = .ice, .pal2 = .teal, .k = 0.92, .a = 0.55, .add = 1.0, .emit_pk = .smoke, .emit_rate = 24, .emit_size = 0.48, .emit_speed = 1.6, .emit_up = 0.55 },
-        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .shell_kind = .tornado, .tex = "cavalry_charge", .mask = "mist_mask", .r = 1.15, .h = 1.65, .spin = 3.2, .pal = .ice, .pal2 = .spectral, .k = 1.10, .a = 0.52, .distort = true },
-        // R fear on enemies: pitch-black swirling head smoke + glowing cyan nightmare face above head
-        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.40, .tex = "fear_shadow", .shell_kind = .sphere, .r = 0.38, .spin = 3.8, .col = .d, .col2 = .d, .k = 0.48, .a = 0.92, .ink = true, .distort = true, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.18, .emit_speed = 0.6, .add = 0.0 },
-        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.44, .tex = "nightmare_grin", .r = 0.34, .pal = .ice, .pal2 = .teal, .k = 1.42, .a = 0.98, .add = 1.0, .fixed_rot = 0.0 },
-    },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.45, .tex = "shadow_mist", .r = 0.70, .pal = .ice, .pal2 = .teal, .k = 0.92, .a = 0.55, .emit_pk = .smoke, .emit_rate = 24, .emit_size = 0.48, .emit_speed = 1.6, .emit_up = 0.55 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .shell_kind = .tornado, .tex = "cavalry_charge", .mask = "mist_mask", .r = 1.15, .h = 1.65, .spin = 3.2, .pal = .ice, .pal2 = .spectral, .a = 0.52, .distort = true },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.40, .tex = "fear_shadow", .shell_kind = .sphere, .r = 0.38, .spin = 3.8, .col = .d, .col2 = .d, .k = 0.48, .a = 0.92, .ink = true, .distort = true, .emit_pk = .smoke, .emit_rate = 12, .emit_speed = 0.6, .add = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.44, .tex = "nightmare_grin", .r = 0.34, .pal = .ice, .pal2 = .teal, .k = 1.42, .a = 0.98, .fixed_rot = 0.0 } },
     .skills = .{
-        // Q: Rampage — sleek hollow 360-degree aqua-mint halberd cleave arc + subtle wind dust
-        .{
-            .shape = .spin,
-            .cast = .{},
-            .release = .{},
-            .area = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.50, .h = 0.28, .half = 2.45, .tilt = 0.06, .dur = 0.22, .tex = "rampage_arc", .mask = "mist_mask", .distort = true, .col = .a, .pal = .teal, .pal2 = .mist, .k = 1.18, .a = 0.90, .ink = true, .toon = true, .spin = 10.5, .ramp = .strike },
-                .{ .what = .stamp, .r = 3.50, .dur = 0.22, .tex = "rampage_arc", .col = .a, .pal = .teal, .pal2 = .mist, .k = 1.05, .a = 0.46, .spin = 12.0, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .ring_r = 2.8, .count = 10, .speed = .{ 2.8, 5.4 }, .jitter = 0.30, .s0 = 0.15, .s1 = 0.04, .tex = "spectral_sparks", .col = .a, .pal = .teal, .pal2 = .ice, .k = 1.12, .a = 0.78 },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 2.8, .count = 8, .speed = .{ 1.5, 3.0 }, .s0 = 0.20, .s1 = 0.36, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .teal, .k = 0.75, .a = 0.26, .ramp = .smoke },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.16, .tex = "halberd_hit", .col = .a, .pal = .teal, .pal2 = .ice, .k = 1.15, .a = 0.85, .toon = true, .ramp = .strike },
-            },
-        },
-        // W: Spirit of Dread — focused cobalt burst on Hecarim + delicate 5.25m dashed cobalt ring + soft orbiting/draining wisps
-        .{
-            .shape = .circle,
-            .cast = .{},
-            .release = .{},
-            .proj = .{ .tex = "soul_orb", .shell_kind = null, .r = 0.20, .spin = 3.2, .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.16, .a = 0.86, .trail_w = 0.10, .trail_l = 0.65, .trail_strip = false, .curve_trail = true, .trail_col = .b, .trail_pal = .spectral, .trail_pal2 = .ice, .emit_pk = .glow, .emit_tex = "soul_orb", .emit_size = 0.12 },
-            .field = .{ .tex = "dread_aura_ring", .shell_kind = null, .ground_tex = "dread_aura_ring", .ground_a = 0.44, .ground_add = 0.65, .spin = 0.45, .col = .b, .col2 = .b, .pal = .spectral, .pal2 = .spectral, .k = 0.90, .perimeter_ring = false, .orbit_emit = true, .orbit_count = 10, .orbit_speed = 1.15, .emit_tex = "soul_orb", .emit_size = 0.16, .emit_col = .b, .emit_pal = .spectral, .enemy_mark_tex = "enemy_mark_ring", .enemy_mark_r = 0.64, .enemy_mark_count = 2 },
-            .area = .{
-                .{ .what = .halo, .pt = .chest, .r = 1.65, .dur = 0.30, .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.24 },
+        .{ .shape = .spin,
+            .area = .{ .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.50, .h = 0.28, .half = 2.45, .tilt = 0.06, .dur = 0.22, .tex = "rampage_arc", .mask = "mist_mask", .distort = true, .pal = .teal, .pal2 = .mist, .k = 1.18, .ink = true, .toon = true, .spin = 10.5, .ramp = .strike },
+                .{ .what = .stamp, .r = 3.50, .dur = 0.22, .tex = "rampage_arc", .pal = .teal, .pal2 = .mist, .k = 1.05, .a = 0.46, .spin = 12.0, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .ring_r = 2.8, .count = 10, .speed = .{ 2.8, 5.4 }, .s0 = 0.15, .s1 = 0.04, .tex = "spectral_sparks", .pal = .teal, .pal2 = .ice, .k = 1.12, .a = 0.78 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 2.8, .speed = .{ 1.5, 3.0 }, .s0 = 0.20, .s1 = 0.36, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .teal, .k = 0.75, .a = 0.26, .ramp = .smoke } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.65, .dur = 0.16, .tex = "halberd_hit", .pal = .teal, .pal2 = .ice, .k = 1.15, .a = 0.85, .toon = true, .ramp = .strike } } },
+        .{ .shape = .circle,
+            .proj = .{ .tex = "soul_orb", .r = 0.20, .spin = 3.2, .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.16, .a = 0.86, .trail_w = 0.10, .trail_l = 0.65, .trail_strip = false, .curve_trail = true, .trail_col = .b, .trail_pal = .spectral, .trail_pal2 = .ice, .emit_pk = .glow, .emit_tex = "soul_orb", .emit_size = 0.12 },
+            .field = .{ .tex = "dread_aura_ring", .shell_kind = null, .ground_tex = "dread_aura_ring", .ground_a = 0.44, .ground_add = 0.65, .spin = 0.45, .col = .b, .pal = .spectral, .pal2 = .spectral, .k = 0.90, .orbit_emit = true, .orbit_count = 10, .orbit_speed = 1.15, .emit_tex = "soul_orb", .emit_size = 0.16, .emit_col = .b, .emit_pal = .spectral, .enemy_mark_tex = "enemy_mark_ring", .enemy_mark_r = 0.64 },
+            .area = .{ .{ .what = .halo, .pt = .chest, .r = 1.65, .dur = 0.30, .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.24 },
                 .{ .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.20, .col = .b, .pal = .ice, .k = 1.28 },
                 .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.32, .col = .b, .pal = .spectral, .k = 1.16 },
-                .{ .what = .stamp, .r = 1.85, .dur = 0.34, .tex = "dread_inner", .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.05, .a = 0.56, .ramp = .strike },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.34, .dur = 0.16, .tex = "soul_orb", .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.12, .a = 0.70 },
-            },
-        },
-        // E: Devastating Charge — activation speed ring -> live icy-cyan hooves & shadow smoke -> clean cyan ram impact
-        .{
-            .shape = .single,
-            .cast = .{
-                .{ .what = .halo, .pt = .ground, .up = 0.15, .r = 1.35, .dur = 0.28, .col = .b, .pal = .ice, .k = 1.18 },
+                .{ .what = .stamp, .r = 1.85, .dur = 0.34, .tex = "dread_inner", .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.05, .a = 0.56, .ramp = .strike } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.34, .dur = 0.16, .tex = "soul_orb", .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.12, .a = 0.70 } } },
+        .{ .shape = .single,
+            .cast = .{ .{ .what = .halo, .up = 0.15, .r = 1.35, .dur = 0.28, .col = .b, .pal = .ice, .k = 1.18 },
                 .{ .what = .stamp, .r = 1.45, .dur = 0.32, .tex = "dread_inner", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.12, .a = 0.68, .ramp = .strike },
-                .{ .what = .flecks, .at = 0.02, .pt = .ground, .up = 0.25, .count = 10, .speed = .{ 2.8, 5.8 }, .col = .b, .pal = .ice, .k = 1.14 },
-            },
-            .release = .{},
-            .area = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.16, .col = .b, .pal = .ice, .k = 1.30, .shake = 0.26 },
+                .{ .what = .flecks, .at = 0.02, .up = 0.25, .count = 10, .speed = .{ 2.8, 5.8 }, .col = .b, .pal = .ice, .k = 1.14 } },
+            .area = .{ .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.16, .col = .b, .pal = .ice, .k = 1.30, .shake = 0.26 },
                 .{ .what = .halo, .pt = .chest, .r = 1.40, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.22 },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.38, .half = 1.35, .dur = 0.22, .tex = "rampage_arc", .mask = "mist_mask", .distort = true, .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.22, .a = 0.88, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.24, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.24, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .speed = .{ 3.2, 6.4 }, .s0 = 0.18, .s1 = 0.05, .tex = "spectral_sparks", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.18, .a = 0.86 },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .radial = true, .flat = true, .ring_r = 0.8, .count = 8, .speed = .{ 1.8, 3.6 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .spectral, .k = 0.72, .a = 0.68, .ramp = .smoke },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.75, .dur = 0.18, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.20, .a = 0.88, .toon = true },
-            },
-        },
-        // R: Onslaught of Shadows — 4-rider V-formation spectral cavalry charge + shadow/frost wake -> soft frost-mist landing & fear nightmare face
-        .{
-            .shape = .rect,
-            .cast = .{
-                .{ .what = .halo, .pt = .chest, .r = 1.40, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.18 },
-                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.42, .col = .b, .pal = .spectral, .k = 1.16 },
-            },
-            .release = .{
-                .{ .what = .erupt_prop, .prop_asset = .spectral_rider, .formation_v = true, .count = 4, .prop_scale = 0.92, .h = 7.2, .dur = 0.62, .prop_fade = 0.56, .col = .b, .pal = .mist, .pal2 = .ice, .k = 1.05, .wake_tex = "cavalry_charge", .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 0.8, .speed = .{ 1.8, 3.6 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .spectral, .k = 0.72, .a = 0.68, .ramp = .smoke } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.75, .dur = 0.18, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.20, .a = 0.88, .toon = true } } },
+        .{ .shape = .rect,
+            .cast = .{ .{ .what = .halo, .pt = .chest, .r = 1.40, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.18 },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.42, .col = .b, .pal = .spectral, .k = 1.16 } },
+            .release = .{ .{ .what = .erupt_prop, .prop_asset = .spectral_rider, .formation_v = true, .count = 4, .prop_scale = 0.92, .h = 7.2, .dur = 0.62, .prop_fade = 0.56, .col = .b, .pal = .mist, .pal2 = .ice, .k = 1.05, .wake_tex = "cavalry_charge", .toon = true },
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.24, .col = .d, .pal = .spectral, .dark_tint = true, .k = 0.85, .a = 0.48 },
-                .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.25, .count = 10, .jitter = 0.65, .speed = .{ 1.8, 4.2 }, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .spectral, .k = 0.68, .a = 0.82, .ramp = .smoke },
-            },
-            .area = .{
-                .{ .what = .stamp, .dk = .disc, .r = 2.90, .dur = 0.65, .col = .d, .a = 0.46, .add = 0, .height = 0.04, .shake = 0.32 },
+                .{ .what = .emit, .pk = .smoke, .up = 0.25, .count = 10, .jitter = 0.65, .speed = .{ 1.8, 4.2 }, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .spectral, .k = 0.68, .a = 0.82, .ramp = .smoke } },
+            .area = .{ .{ .what = .stamp, .dk = .disc, .r = 2.90, .dur = 0.65, .col = .d, .a = 0.46, .add = 0, .height = 0.04, .shake = 0.32 },
                 .{ .what = .stamp, .r = 3.00, .dur = 0.52, .tex = "spectral_mist_ring", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.05, .a = 0.55, .ramp = .smoke },
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.90, .h = 1.15, .dur = 0.30, .tex = "spectral_mist_ring", .mask = "mist_mask", .distort = true, .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.08, .a = 0.52, .ramp = .smoke },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 1.1, .count = 20, .speed = .{ 2.2, 5.0 }, .s0 = 0.46, .s1 = 0.92, .add = 1, .tex = "shadow_mist", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.04, .a = 0.72, .ramp = .smoke },
+                .{ .what = .shell, .r = 2.90, .h = 1.15, .dur = 0.30, .tex = "spectral_mist_ring", .mask = "mist_mask", .distort = true, .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.08, .a = 0.52, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 1.1, .count = 20, .speed = .{ 2.2, 5.0 }, .s0 = 0.46, .s1 = 0.92, .tex = "shadow_mist", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.04, .a = 0.72, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .ring_r = 0.8, .count = 14, .speed = .{ 3.4, 7.6 }, .up_vel = 2.0, .grav = 3.5, .s0 = 0.20, .s1 = 0.06, .tex = "spectral_sparks", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.16, .a = 0.84 },
-                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 6.8, .dur = 0.38, .col = .b, .pal = .ice, .k = 1.18 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.75, .dur = 0.20, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.18, .a = 0.88, .toon = true },
-            },
-        },
-    },
-    .hit = .{ .tex = "halberd_hit", .slash_tex = "halberd_arc", .scale = 1.16, .toon = true, .col = .a },
+                .{ .what = .light, .up = 1.0, .r = 6.8, .dur = 0.38, .col = .b, .pal = .ice, .k = 1.18 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.75, .dur = 0.20, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.18, .a = 0.88, .toon = true } } } },
+    .hit = .{ .tex = "halberd_hit", .slash_tex = "halberd_arc", .scale = 1.16, .toon = true },
 }

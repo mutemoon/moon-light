@@ -1,36 +1,6 @@
 const c = @import("common.zig");
-const std = c.std;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
 
-const taste_max_stacks: u8 = 3;
-const taste_dur: f32 = 5.0;
-
-const taste_slots: usize = 3;
-const devour_ent_idx: usize = 3;
-const grey_hp_idx: usize = 4;
-const grey_delay_idx: usize = 5;
-const q_flight_idx: usize = 7;
-const wr_ignore_idx: usize = 8;
-const devour_vis_u_idx: usize = 3;
-const devour_enemy_u_idx: usize = 4;
-const devour_rank_u_idx: usize = 5;
-const w_phase_u_idx: usize = 6;
-const e_shield_u_idx: usize = 7;
-
-const q_width: f32 = 70.0;
-const q_proj_speed: f32 = 2600.0;
-const w_radius: f32 = 275.0;
-const w_dive_dur: f32 = 1.25;
-const w_submerge_at: f32 = 0.55;
-const e_ally_check_range: f32 = 800.0;
-const e_decay_delay: f32 = 4.0;
-const e_shield_dur: f32 = 2.5;
-const r_carry_dur: f32 = 3.0;
-const r_ally_shield_dur: f32 = 5.5;
-const r_enemy_stun_dur: f32 = 1.5;
-const r_ally_carry_ms_val: f32 = 0.001;
+const K = .{ .t_dur = @as(f32, 5.0), .d_ent = @as(usize, 3), .grey_hp = @as(usize, 4), .grey_del = @as(usize, 5), .q_flt = @as(usize, 7), .wr_ign = @as(usize, 8), .d_vis = @as(usize, 3), .d_en = @as(usize, 4), .d_rk = @as(usize, 5), .w_ph = @as(usize, 6), .e_sh = @as(usize, 7), .q_w = @as(f32, 70.0), .q_spd = @as(f32, 2600.0), .w_r = @as(f32, 275.0), .w_dive = @as(f32, 1.25), .e_dur = @as(f32, 2.5), .r_carry = @as(f32, 3.0), .r_stun = @as(f32, 1.5), .r_ms = @as(f32, 0.001) };
 
 pub const def: c.data.HeroDef = .{
     .name = "塔姆",
@@ -45,793 +15,371 @@ pub const def: c.data.HeroDef = .{
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_shield, .heartsteel, .steelcaps, .sunfire_aegis, .spirit_visage, .unending_despair, .jaksho },
     .abilities = .{
-        .{
-            .name = "舌头打击",
-            .desc = "吐出长舌伤害并减速首个命中的敌人50%（2秒），叠加品味并命中英雄时回复自身已损失生命值。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 7,
-            .cd_per = 0.5,
-            .mana = 50,
-            .dmg = 75,
-            .dmg_per = 45,
-            .ap = 1.0,
-            .dtype = .magic,
-            .range = 900,
-            .radius = q_width,
-            .windup = 0.25,
-            .recover = 0.1,
-            .cc = .slow,
-            .cc_amt = 0.50,
-            .cc_dur = 2.0,
-        },
-        .{
-            .name = "深渊潜行",
-            .desc = "短暂蓄力潜入地下并突现于目标地点，击飞周围敌人1秒并造成魔法伤害；命中英雄返还40%-50%冷却。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 21,
-            .cd_per = 1,
-            .mana = 60,
-            .dmg = 100,
-            .dmg_per = 35,
-            .ap = 1.5,
-            .dtype = .magic,
-            .range = 1000,
-            .radius = w_radius,
-            .windup = 0.1,
-            .recover = 0.1,
-            .cc = .knockup,
-            .cc_dur = 1.0,
-        },
-        .{
-            .name = "厚皮",
-            .desc = "被动：将所受伤害的15%-47%（附近有多名敌方英雄时为42%-50%）储存为灰色生命值并在脱战后回复。主动：将灰色生命值转化为护盾。",
-            .kind = .special,
-            .style = .buff_shield,
-            .cd = 3,
-            .mana = 0,
-            .shield_per = 1.0,
-            .buff_dur = e_shield_dur,
-        },
-        .{
-            .name = "吞噬",
-            .desc = "吞噬一名友方英雄（提供护盾）或满3层品味的敌方英雄（最多3秒），再次施放将其吐出，对敌人造成魔法伤害并眩晕1.5秒。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 100,
-            .dmg_per = 150,
-            .dtype = .magic,
-            .range = 250,
-            .windup = 0.15,
-            .recover = 0.1,
-            .cc = .stun,
-            .cc_dur = r_enemy_stun_dur,
-        },
+        .{ .name = "舌头打击", .desc = "吐出长舌伤害并减速首个命中的敌人50%（2秒），叠加品味并命中英雄时回复自身已损失生命值。", .kind = .special, .style = .bolt_magic, .cd = 7, .cd_per = 0.5, .mana = 50, .dmg = 75, .dmg_per = 45, .ap = 1.0, .dtype = .magic, .range = 900, .radius = K.q_w, .windup = 0.25, .recover = 0.1, .cc = .slow, .cc_amt = 0.50, .cc_dur = 2.0 },
+        .{ .name = "深渊潜行", .desc = "短暂蓄力潜入地下并突现于目标地点，击飞周围敌人1秒并造成魔法伤害；命中英雄返还40%-50%冷却。", .kind = .special, .style = .dash_strike, .cd = 21, .cd_per = 1, .mana = 60, .dmg = 100, .dmg_per = 35, .ap = 1.5, .dtype = .magic, .range = 1000, .radius = K.w_r, .windup = 0.1, .recover = 0.1, .cc = .knockup, .cc_dur = 1.0 },
+        .{ .name = "厚皮", .desc = "被动：将所受伤害的15%-47%（附近有多名敌方英雄时为42%-50%）储存为灰色生命值并在脱战后回复。主动：将灰色生命值转化为护盾。", .kind = .special, .style = .buff_shield, .cd = 3, .mana = 0, .shield_per = 1.0, .buff_dur = K.e_dur },
+        .{ .name = "吞噬", .desc = "吞噬一名友方英雄（提供护盾）或满3层品味的敌方英雄（最多3秒），再次施放将其吐出，对敌人造成魔法伤害并眩晕1.5秒。", .kind = .special, .style = .ult_control, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 150, .dtype = .magic, .range = 250, .windup = 0.15, .recover = 0.1, .cc = .stun, .cc_dur = K.r_stun },
     },
 };
 
-fn bonusHp(h: *const c.comp.Hero, st: c.data.Stats) f32 {
-    const base_hp = def.base.hp + def.per.hp * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, st.hp - base_hp);
-}
-
 fn passivePerStack(h: *const c.comp.Hero, st: c.data.Stats) f32 {
-    return c.effect.levelLerp(h.level, 6.0, 48.0) + 0.015 * st.ap + 0.045 * bonusHp(h, st);
+    return c.effect.levelLerp(h.level, 6.0, 48.0) + 0.015 * st.ap + 0.045 * @max(0.0, st.hp - (def.base.hp + def.per.hp * @as(f32, @floatFromInt(h.level -| 1))));
 }
-
-fn getStacks(h: *const c.comp.Hero, target: Entity) u8 {
+fn clearTasteSlot(d: *c.kits.DynState, i: usize) void {
+    d.ent[i] = .none;
+    d.u[i] = 0;
+    d.f[i] = 0;
+}
+fn clearDevour(d: *c.kits.DynState) void {
+    d.ent[K.d_ent] = .none;
+    d.u[K.d_vis..6].* = .{ 0, 0, 0 };
+}
+fn snapUnit(g: *c.Game, target: c.Entity, p: c.Vec2, clear_order: bool) void {
+    if (c.pos(g, target)) |tp| {
+        tp.p = p;
+        tp.prev = p;
+    }
+    if (c.mov(g, target)) |tm| c.movement.stop(tm);
+    if (clear_order) if (c.ord(g, target)) |to| {
+        to.* = .{};
+    };
+}
+fn getStacks(h: *const c.comp.Hero, target: c.Entity) u8 {
     if (target.isNone()) return 0;
     const d = c.dynConst(h);
-    for (0..taste_slots) |i| {
-        if (d.ent[i].eql(target) and d.f[i] > 0) return d.u[i];
-    }
+    for (0..3) |i| if (d.ent[i].eql(target) and d.f[i] > 0) return d.u[i];
     return 0;
 }
-
-fn syncTasteBuff(g: *Game, src: Entity, target: Entity, stacks: u8) void {
-    const bf = g.w.get(target, .buffs) orelse return;
+fn syncTasteBuff(g: *c.Game, src: c.Entity, target: c.Entity, stacks: u8) void {
+    const bf = c.buf(g, target) orelse return;
     var found = false;
-    for (&bf.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and x.value >= 0.5 and x.value <= 3.5) {
-            if (stacks == 0) {
-                x.* = .{};
-            } else if (!found) {
-                x.value = @floatFromInt(stacks);
-                x.time = taste_dur;
-                x.dur = taste_dur;
-                x.stats = .{};
-                found = true;
-            } else {
-                x.* = .{};
-            }
+    for (&bf.list) |*x| if (x.kind == .stats and x.src.eql(src) and x.value >= 0.5 and x.value <= 3.5) {
+        if (stacks == 0 or found) x.* = .{} else {
+            x.* = .{ .kind = .stats, .value = @floatFromInt(stacks), .time = K.t_dur, .dur = K.t_dur, .src = src };
+            found = true;
         }
-    }
-    if (stacks > 0 and !found) {
-        bf.add(.{ .kind = .stats, .value = @floatFromInt(stacks), .time = taste_dur, .dur = taste_dur, .src = src });
-    } else {
-        bf.settle();
-    }
+    };
+    if (stacks > 0 and !found) bf.add(.{ .kind = .stats, .value = @floatFromInt(stacks), .time = K.t_dur, .dur = K.t_dur, .src = src }) else bf.settle();
 }
-
-fn addStack(g: *Game, src: Entity, h: *c.comp.Hero, target: Entity) u8 {
+fn addStack(g: *c.Game, src: c.Entity, h: *c.comp.Hero, target: c.Entity) u8 {
     if (target.isNone()) return 0;
     const d = c.dyn(h);
-    var free_idx: ?usize = null;
     var oldest_idx: usize = 0;
-    var oldest_t: f32 = std.math.floatMax(f32);
-
-    for (0..taste_slots) |i| {
+    var oldest_t: f32 = c.std.math.floatMax(f32);
+    const idx = for (0..3) |i| {
         if (d.ent[i].eql(target) and d.f[i] > 0) {
-            d.u[i] = @min(taste_max_stacks, d.u[i] +| 1);
-            d.f[i] = taste_dur;
-            syncTasteBuff(g, src, target, d.u[i]);
-            return d.u[i];
+            d.u[i] = @min(@as(u8, 3), d.u[i] +| 1);
+            break i;
         }
-        if ((d.ent[i].isNone() or d.f[i] <= 0) and free_idx == null) {
-            free_idx = i;
-        }
-        if (d.f[i] < oldest_t) {
-            oldest_t = d.f[i];
+        const t_score: f32 = if (d.ent[i].isNone() or d.f[i] <= 0) -1.0 else d.f[i];
+        if (t_score < oldest_t) {
+            oldest_t = t_score;
             oldest_idx = i;
         }
-    }
-    const idx = free_idx orelse oldest_idx;
-    if (!d.ent[idx].isNone() and !d.ent[idx].eql(target) and d.f[idx] > 0) {
-        syncTasteBuff(g, src, d.ent[idx], 0);
-    }
-    d.ent[idx] = target;
-    d.u[idx] = 1;
-    d.f[idx] = taste_dur;
-    syncTasteBuff(g, src, target, 1);
-    return 1;
+    } else blk: {
+        if (!d.ent[oldest_idx].isNone() and !d.ent[oldest_idx].eql(target) and d.f[oldest_idx] > 0) syncTasteBuff(g, src, d.ent[oldest_idx], 0);
+        d.ent[oldest_idx] = target;
+        d.u[oldest_idx] = 1;
+        break :blk oldest_idx;
+    };
+    d.f[idx] = K.t_dur;
+    syncTasteBuff(g, src, target, d.u[idx]);
+    return d.u[idx];
 }
-
-fn clearStacks(g: *Game, src: Entity, h: *c.comp.Hero, target: Entity) void {
-    const d = c.dyn(h);
-    for (0..taste_slots) |i| {
-        if (d.ent[i].eql(target)) {
-            d.ent[i] = .none;
-            d.u[i] = 0;
-            d.f[i] = 0;
-        }
-    }
-    syncTasteBuff(g, src, target, 0);
-}
-
-fn findDevourTarget(g: *Game, e: Entity, h: *const c.comp.Hero, cursor: Vec2) Entity {
+fn findDevourTarget(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, cursor: c.Vec2) c.Entity {
     const my_pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
-    const max_r = def.abilities[3].range;
-
-    var best: Entity = .none;
-    var best_score: f32 = std.math.floatMax(f32);
-
+    var best: c.Entity = .none;
+    var best_score: f32 = c.std.math.floatMax(f32);
     var q = g.w.query(&.{ .hero, .unit, .pos, .health });
     while (q.next()) |r| {
-        if (r.e.eql(e)) continue;
         const u = r.get(.unit);
-        if (!u.alive or c.kits.realmIsolated(g, e, r.e)) continue;
-        const dist = r.get(.pos).p.dist(my_pos) - u.radius;
-        if (dist > max_r) continue;
-        if (u.team != my_team) {
-            if (!g.targetable(r.e, my_team)) continue;
-            if (getStacks(h, r.e) < taste_max_stacks) continue;
-        }
-        const score = r.get(.pos).p.dist(cursor);
-        if (score < best_score) {
-            best_score = score;
-            best = r.e;
-        }
+        if (r.e.eql(e) or !u.alive or c.kits.realmIsolated(g, e, r.e) or r.get(.pos).p.dist(my_pos) - u.radius > def.abilities[3].range) continue;
+        if ((u.team != my_team and (!g.targetable(r.e, my_team) or getStacks(h, r.e) < 3)) or r.get(.pos).p.dist(cursor) >= best_score) continue;
+        best_score = r.get(.pos).p.dist(cursor);
+        best = r.e;
     }
     return best;
 }
-
-fn spitOut(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
+fn finishDevour(g: *c.Game, e: c.Entity, h: *c.comp.Hero, spit_at: ?c.Vec2) void {
     const d = c.dyn(h);
-    const target = d.ent[devour_ent_idx];
-    const is_enemy = d.u[devour_enemy_u_idx] != 0;
-    const rank = @max(@as(u8, 1), d.u[devour_rank_u_idx]);
-    d.ent[devour_ent_idx] = .none;
-    d.u[devour_vis_u_idx] = 0;
-    d.u[devour_enemy_u_idx] = 0;
-    d.u[devour_rank_u_idx] = 0;
-
+    const full_cd = d.recast.full_cd;
+    d.recast.reset();
+    if (spit_at) |cursor| spitOut(g, e, h, cursor) else clearDevour(d);
+    h.cd[3] = full_cd;
+    h.cd_max[3] = @max(1.0, full_cd);
+}
+fn spitOut(g: *c.Game, e: c.Entity, h: *c.comp.Hero, cursor: c.Vec2) void {
+    const d = c.dyn(h);
+    const target = d.ent[K.d_ent];
+    const is_enemy = d.u[K.d_en] != 0;
+    const rank_f: f32 = @floatFromInt(@max(@as(u8, 1), d.u[K.d_rk]) - 1);
+    clearDevour(d);
     if (target.isNone() or g.aliveUnit(target) == null) return;
-
-    if (g.w.get(target, .buffs)) |tb| {
+    if (c.buf(g, target)) |tb| {
         tb.remove(.stasis);
         tb.remove(.suppress);
         if (!is_enemy) {
-            for (&tb.list) |*x| {
-                if (x.kind == .ms and x.src.eql(e) and @abs(x.value - r_ally_carry_ms_val) < 0.0005) {
-                    x.* = .{};
-                }
-            }
+            for (&tb.list) |*x| if (x.kind == .ms and x.src.eql(e) and @abs(x.value - K.r_ms) < 0.0005) {
+                x.* = .{};
+            };
             tb.settle();
         }
     }
-
     const my_pos = c.posOf(g, e);
-    const my_face = if (g.w.get(e, .pos)) |p| p.face else 0;
-    const dir = if (cursor.dist(my_pos) > 5.0) c.dirTo(my_pos, cursor) else Vec2.fromAngle(my_face);
+    const dir = if (cursor.dist(my_pos) > 5.0) c.dirTo(my_pos, cursor) else c.Vec2.fromAngle(if (c.pos(g, e)) |p| p.face else 0);
     var spit_p = my_pos.add(dir.mul(160.0));
     if (!g.nav.walkable(spit_p)) spit_p = g.nav.snap(my_pos.add(dir.mul(80.0)));
     spit_p = c.kits.clampPos(g, target, spit_p);
-    if (g.w.get(target, .pos)) |tp| {
-        tp.p = spit_p;
-        tp.prev = spit_p;
-    }
-    if (g.w.get(target, .mover)) |tm| c.movement.stop(tm);
-
+    snapUnit(g, target, spit_p, false);
     if (is_enemy) {
-        const thp = g.w.get(target, .health);
-        const tmax: f32 = if (thp) |hp| hp.max else 0;
-        const dmg = 100.0 + 150.0 * @as(f32, @floatFromInt(rank - 1)) + 0.15 * tmax;
-        d.f[wr_ignore_idx] = 0.06;
-        g.hit(.{
-            .src = e,
-            .dst = target,
-            .amount = dmg,
-            .dtype = .magic,
-            .flags = .{ .ability = true },
-            .style = def.abilities[3].style,
-        });
-        _ = c.effect.applyCc(g, e, target, .stun, r_enemy_stun_dur, 0);
-    } else {
-        const my_ap: f32 = if (g.w.get(e, .stats)) |st| st.ap else 0;
-        const shield_amt = 650.0 + 150.0 * @as(f32, @floatFromInt(rank - 1)) + my_ap;
-        shieldUnitWithSrc(g, e, target, shield_amt, r_ally_shield_dur);
-    }
-    const spit_mouth = my_pos.add(dir.mul(45.0));
-    g.emit(.{ .area = .{
-        .p = spit_mouth,
-        .dir = dir.angle(),
-        .radius = 120,
-        .a = &def.abilities[3],
-        .src = e,
-        .variant = if (is_enemy) 5 else 4,
-    } });
-    g.emit(.{ .area = .{
-        .p = spit_p,
-        .dir = dir.angle(),
-        .radius = 160,
-        .a = &def.abilities[3],
-        .src = e,
-        .variant = if (is_enemy) 3 else 2,
-    } });
+        d.f[K.wr_ign] = 0.06;
+        g.hit(.{ .src = e, .dst = target, .amount = 100.0 + 150.0 * rank_f + 0.15 * (if (c.hp(g, target)) |hp| hp.max else 0), .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[3].style });
+        _ = c.applyCc(g, e, target, .stun, K.r_stun, 0);
+    } else shieldUnitWithSrc(g, e, target, 650.0 + 150.0 * rank_f + (if (c.st(g, e)) |st| st.ap else 0), 5.5);
+    g.emit(.{ .area = .{ .p = my_pos.add(dir.mul(45.0)), .dir = dir.angle(), .radius = 120, .a = &def.abilities[3], .src = e, .variant = if (is_enemy) 5 else 4 } });
+    g.emit(.{ .area = .{ .p = spit_p, .dir = dir.angle(), .radius = 160, .a = &def.abilities[3], .src = e, .variant = if (is_enemy) 3 else 2 } });
 }
-
-fn shieldUnitWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+fn shieldUnitWithSrc(g: *c.Game, src: c.Entity, dst: c.Entity, amount: f32, dur: f32) void {
     if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
-    const b = g.w.get(dst, .buffs) orelse return;
-    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
-    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
-    if (g.w.get(dst, .health)) |hp| {
+    const b = c.buf(g, dst) orelse return;
+    b.add(.{ .kind = .shield, .value = amount * (if (c.hero(g, dst)) |dh| c.items.shieldAmp(dh) else 1.0), .time = dur, .dur = dur, .src = src });
+    if (c.hp(g, dst)) |hp| {
         var total: f32 = 0;
-        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
-            total += x.value;
-        };
+        for (b.list) |x| total += if (x.kind == .shield and x.value > 0 and x.time > 0) x.value else 0;
         hp.shield = total;
     }
 }
-
-fn findWalkableLanding(g: *Game, origin: Vec2, dest: Vec2, max_range: f32) Vec2 {
-    const delta = dest.sub(origin);
-    const raw_len = delta.len();
-    const dir = if (raw_len < 1e-5) Vec2.init(1, 0) else delta.mul(1.0 / raw_len);
-    var dist = @min(raw_len, max_range);
-    while (dist > 25.0 and !g.nav.walkable(origin.add(dir.mul(dist)))) {
-        dist -= 25.0;
-    }
-    const cand = origin.add(dir.mul(dist));
-    return if (g.nav.walkable(cand)) cand else g.nav.snap(cand);
-}
-
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
-    return switch (slot) {
-        0 => 50.0 - 4.0 * @as(f32, @floatFromInt(h.rank[0] -| 1)),
-        1 => 60.0 + 15.0 * @as(f32, @floatFromInt(h.rank[1] -| 1)),
-        2 => 0,
-        3 => if (c.dynConst(h).recast.active()) 0 else def.abilities[3].mana,
-        else => 0,
-    };
+    if (slot >= 4 or (slot == 3 and c.dynConst(h).recast.active())) return 0;
+    return c.manaLinear(h.rank[slot], ([4]f32{ 50, 60, 0, def.abilities[3].mana })[slot], ([4]f32{ -4, 15, 0, 0 })[slot]);
 }
-
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
-    const d = c.dynConst(h);
-    if (d.recast.active() and d.u[devour_enemy_u_idx] != 0) {
-        s.ms *= 0.60;
-    }
+    if (c.dynConst(h).recast.active() and c.dynConst(h).u[K.d_en] != 0) s.ms *= 0.60;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    const st = g.w.get(e, .stats) orelse return .{};
-    const existing = getStacks(h, target);
-    const mult = @as(f32, @floatFromInt(@max(@as(u8, 1), existing)));
-    return .{
-        .magic_bonus = passivePerStack(h, st.*) * mult,
-        .hit_style = .sunder,
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
+    const st = c.st(g, e) orelse return .{};
+    return .{ .magic_bonus = passivePerStack(h, st.*) * @as(f32, @floatFromInt(@max(@as(u8, 1), getStacks(h, target)))), .hit_style = .sunder };
+}
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    if (g.aliveUnit(target) != null) if (c.unit(g, target)) |tu| if (!tu.kind.structure()) {
+        _ = addStack(g, e, h, target);
     };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    if (g.aliveUnit(target) == null) return;
-    const tu = g.w.get(target, .unit) orelse return;
-    if (tu.kind.structure()) return;
-    _ = addStack(g, e, h, target);
-}
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
-    _ = dealt;
-    if (tu.kind.structure() or !flags.ability or flags.proc) return;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     const d = c.dyn(h);
-    if (d.f[q_flight_idx] <= 0 or d.f[wr_ignore_idx] > 0) return;
-    d.f[q_flight_idx] = 0;
-
-    const st = g.w.get(src, .stats) orelse return;
-    const stacks = addStack(g, src, h, dst);
-    const bonus = passivePerStack(h, st.*) * @as(f32, @floatFromInt(stacks));
-    if (bonus > 0) {
-        g.hit(.{
-            .src = src,
-            .dst = dst,
-            .amount = bonus,
-            .dtype = .magic,
-            .flags = .{ .ability = true, .proc = true },
-            .style = def.abilities[0].style,
-        });
-    }
-    _ = c.projectile.spawnHoming(g, .{
-        .src = src,
-        .team = c.teamOf(g, src),
-        .start = c.posOf(g, dst),
-        .target = src,
-        .speed = q_proj_speed * 1.15,
-        .dmg = 0,
-        .dtype = .magic,
-        .flags = .{},
-        .color = def.abilities[0].color,
-        .size = q_width * 0.7,
-        .blockable = false,
-        .reflectable = false,
-        .no_collide = true,
-        .vfx_slot = 0,
-        .vfx_variant = 1,
-    });
+    if (tu.kind.structure() or !flags.ability or flags.proc or d.f[K.q_flt] <= 0 or d.f[K.wr_ign] > 0) return;
+    d.f[K.q_flt] = 0;
+    const bonus = passivePerStack(h, (c.st(g, src) orelse return).*) * @as(f32, @floatFromInt(addStack(g, src, h, dst)));
+    if (bonus > 0) g.hit(.{ .src = src, .dst = dst, .amount = bonus, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = def.abilities[0].style });
+    _ = c.spawnHoming(g, src, src, null, 0, .{ .start = c.posOf(g, dst), .speed = K.q_spd * 1.15, .dtype = .magic, .flags = .{}, .color = def.abilities[0].color, .size = K.q_w * 0.7, .blockable = false, .reflectable = false, .no_collide = true, .vfx_slot = 0, .vfx_variant = 1 });
     if (tu.kind == .hero) {
-        if (g.w.get(src, .health)) |my_hp| {
-            const r_idx = @as(f32, @floatFromInt(h.rank[0] -| 1));
-            const base_heal = 10.0 + 5.0 * r_idx;
-            const missing_pct = 0.05 + 0.005 * r_idx;
-            const missing = @max(0.0, my_hp.max - my_hp.hp);
-            _ = c.effect.healUnit(g, src, src, base_heal + missing_pct * missing);
+        if (c.hp(g, src)) |my_hp| {
+            const r_idx: f32 = @floatFromInt(h.rank[0] -| 1);
+            _ = c.healUnit(g, src, src, 10.0 + 5.0 * r_idx + (0.05 + 0.005 * r_idx) * @max(0.0, my_hp.max - my_hp.hp));
         }
-        const face = if (g.w.get(src, .pos)) |sp| sp.face else 0;
-        g.emit(.{ .area = .{
-            .p = c.posOf(g, src),
-            .dir = face,
-            .radius = 90,
-            .a = &def.abilities[0],
-            .src = src,
-            .variant = 1,
-        } });
+        g.emit(.{ .area = .{ .p = c.posOf(g, src), .dir = if (c.pos(g, src)) |sp| sp.face else 0, .radius = 90, .a = &def.abilities[0], .src = src, .variant = 1 } });
     }
 }
-
-pub fn onHurt(g: *Game, e: Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dtype: c.data.DamageType) void {
-    _ = dtype;
+pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, _: c.data.DamageType) void {
     if (h.rank[2] == 0 or dealt <= 0) return;
     const pos = c.posOf(g, e);
-    const my_team = c.teamOf(g, e);
-    var nearby_heroes: u8 = 0;
-    for (g.heroes[1 - my_team]) |fe| {
-        if (g.aliveUnit(fe) != null and c.posOf(g, fe).dist(pos) <= e_ally_check_range) {
-            nearby_heroes +|= 1;
-        }
-    }
-    const r_idx = @as(f32, @floatFromInt(h.rank[2] -| 1));
-    const store_frac = if (nearby_heroes >= 2)
-        0.42 + 0.02 * r_idx
-    else
-        0.15 + 0.08 * r_idx;
-
+    var nearby: u8 = 0;
+    for (g.heroes[1 - c.teamOf(g, e)]) |fe| nearby += @intFromBool(g.aliveUnit(fe) != null and c.posOf(g, fe).dist(pos) <= 800.0);
+    const r_idx: f32 = @floatFromInt(h.rank[2] -| 1);
     const d = c.dyn(h);
-    d.f[grey_hp_idx] = @min(max_hp, d.f[grey_hp_idx] + dealt * store_frac);
-    d.f[grey_delay_idx] = e_decay_delay;
+    d.f[K.grey_hp] = @min(max_hp, d.f[K.grey_hp] + dealt * (if (nearby >= 2) 0.42 + 0.02 * r_idx else 0.15 + 0.08 * r_idx));
+    d.f[K.grey_del] = 4.0;
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Vec2) bool {
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
     return switch (slot) {
-        2 => h.rank[2] > 0 and c.dynConst(h).f[grey_hp_idx] > 1.0,
-        3 => if (c.dynConst(h).recast.active())
-            true
-        else
-            !findDevourTarget(g, e, h, cursor orelse c.posOf(g, e)).isNone(),
+        2 => h.rank[2] > 0 and c.dynConst(h).f[K.grey_hp] > 1.0,
+        3 => c.dynConst(h).recast.active() or !findDevourTarget(g, e, h, cursor orelse c.posOf(g, e)).isNone(),
         else => true,
     };
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) bool {
-    const d = c.dyn(h);
-    if (slot == 3 and d.recast.active()) {
-        const full_cd = d.recast.full_cd;
-        d.recast.reset();
-        spitOut(g, e, h, cursor);
-        h.cd[3] = full_cd;
-        h.cd_max[3] = @max(1.0, full_cd);
-        return true;
-    }
-    return false;
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
+    if (slot != 3 or !c.dyn(h).recast.active()) return false;
+    finishDevour(g, e, h, cursor);
+    return true;
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const a = ctx.spell.def;
-    const my_pos = c.posOf(g, e);
-    const my_team = c.teamOf(g, e);
-
+    const my_pos = c.posOf(ctx.g, ctx.e);
+    const my_team = c.teamOf(ctx.g, ctx.e);
+    const d = c.dyn(ctx.h);
     switch (ctx.slot) {
         0 => {
-            const dir = c.dirTo(my_pos, ctx.cursor);
-            const u_rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 45.0;
-            const d = c.dyn(h);
-            d.f[q_flight_idx] = 0.50;
-            _ = c.projectile.spawnLinear(g, .{
-                .src = e,
-                .team = my_team,
-                .start = my_pos.add(dir.mul(u_rad)),
-                .dir = dir,
-                .speed = q_proj_speed,
-                .range = a.range,
-                .width = q_width,
-                .dmg = ctx.dmg,
-                .dtype = .magic,
-                .flags = .{ .ability = true },
-                .pierce = false,
-                .ability = a,
-                .color = a.color,
-                .size = q_width,
-                .vfx_slot = 0,
-                .hit_style = a.style,
-            });
+            d.f[K.q_flt] = 0.50;
+            _ = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, ctx.dmg, .{ .speed = K.q_spd, .range = ctx.spell.def.range, .width = K.q_w, .pierce = false, .size = K.q_w, .vfx_slot = 0, .hit_style = ctx.spell.def.style });
         },
         1 => {
-            const max_r = a.range + 50.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
-            const landing = findWalkableLanding(g, my_pos, ctx.cursor, max_r);
-            g.fx(landing, .{
-                .kind = .telegraph_ring,
-                .dur = w_dive_dur,
-                .radius = w_radius,
-                .team = my_team,
-                .color = a.color,
-            });
-            g.fields.clearSlot(g, e, 1);
-            if (g.fields.spawnGroundZone(e, my_team, landing, w_radius, w_dive_dur, 0, 0, .magic)) |zi| {
-                g.fields.list[zi].slot = 1;
-                g.fields.list[zi].charge_dur = w_dive_dur * 0.48;
-            }
-            c.dyn(h).u[w_phase_u_idx] = 1;
-            c.startChannel(h, 1, w_dive_dur, landing, .none, false);
+            const delta = ctx.cursor.sub(my_pos);
+            const raw_len = delta.len();
+            const ldir = if (raw_len < 1e-5) c.Vec2.init(1, 0) else delta.mul(1.0 / raw_len);
+            var dist = @min(raw_len, c.manaLinear(ctx.spell.rank, ctx.spell.def.range, 50.0));
+            while (dist > 25.0 and !ctx.g.nav.walkable(my_pos.add(ldir.mul(dist)))) dist -= 25.0;
+            const cand = my_pos.add(ldir.mul(dist));
+            const landing = if (ctx.g.nav.walkable(cand)) cand else ctx.g.nav.snap(cand);
+            ctx.g.fx(landing, .{ .kind = .telegraph_ring, .dur = K.w_dive, .radius = K.w_r, .team = my_team, .color = ctx.spell.def.color });
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
+            _ = c.spawnZone(ctx.g, ctx.e, landing, K.w_r, K.w_dive, .{ .slot = 1, .charge_dur = K.w_dive * 0.48 });
+            d.u[K.w_ph] = 1;
+            c.startChannel(ctx.h, 1, K.w_dive, landing, .none, false);
         },
-        2 => {
-            const d = c.dyn(h);
-            const shield_amt = d.f[grey_hp_idx];
-            if (shield_amt > 0) {
-                d.f[grey_hp_idx] = 0;
-                d.u[e_shield_u_idx] = 1;
-                shieldUnitWithSrc(g, e, e, shield_amt, e_shield_dur);
-            }
+        2 => if (d.f[K.grey_hp] > 0) {
+            const amt = d.f[K.grey_hp];
+            d.f[K.grey_hp] = 0;
+            d.u[K.e_sh] = 1;
+            shieldUnitWithSrc(ctx.g, ctx.e, ctx.e, amt, K.e_dur);
         },
         3 => {
-            const target = findDevourTarget(g, e, h, ctx.cursor);
+            const target = findDevourTarget(ctx.g, ctx.e, ctx.h, ctx.cursor);
             if (target.isNone()) {
-                h.cd[3] = 0;
-                h.mp = @min(ctx.stats.mp, h.mp + a.mana);
+                ctx.h.cd[3] = 0;
+                ctx.h.mp = @min(ctx.stats.mp, ctx.h.mp + ctx.spell.def.mana);
                 return;
             }
-            const target_pos = c.posOf(g, target);
-            const is_enemy = c.teamOf(g, target) != my_team;
+            const is_enemy = c.teamOf(ctx.g, target) != my_team;
             if (is_enemy) {
-                clearStacks(g, e, h, target);
+                for (0..3) |i| if (d.ent[i].eql(target)) clearTasteSlot(d, i);
+                syncTasteBuff(ctx.g, ctx.e, target, 0);
             }
-
-            const d = c.dyn(h);
-            d.ent[devour_ent_idx] = target;
-            d.u[devour_vis_u_idx] = if (is_enemy) 2 else 1;
-            d.u[devour_enemy_u_idx] = if (is_enemy) 1 else 0;
-            d.u[devour_rank_u_idx] = ctx.spell.rank;
-
-            if (g.w.get(target, .buffs)) |tb| {
-                tb.add(.{ .kind = .stasis, .time = r_carry_dur + 0.5, .src = e });
-                if (is_enemy) {
-                    tb.add(.{ .kind = .suppress, .time = r_carry_dur + 0.5, .src = e });
-                } else {
-                    tb.add(.{ .kind = .ms, .value = r_ally_carry_ms_val, .time = r_carry_dur + 0.5, .dur = r_carry_dur + 0.5, .src = e });
-                }
+            d.ent[K.d_ent] = target;
+            d.u[K.d_vis..6].* = .{ if (is_enemy) 2 else 1, @intFromBool(is_enemy), ctx.spell.rank };
+            if (c.buf(ctx.g, target)) |tb| {
+                tb.add(.{ .kind = .stasis, .time = K.r_carry + 0.5, .src = ctx.e });
+                if (is_enemy) tb.add(.{ .kind = .suppress, .time = K.r_carry + 0.5, .src = ctx.e }) else tb.add(.{ .kind = .ms, .value = K.r_ms, .time = K.r_carry + 0.5, .dur = K.r_carry + 0.5, .src = ctx.e });
             }
-            if (g.w.get(target, .pos)) |tp| {
-                tp.p = my_pos;
-                tp.prev = my_pos;
-            }
-            if (g.w.get(target, .mover)) |tm| c.movement.stop(tm);
-            if (g.w.get(target, .order)) |to| to.* = .{};
-
-            const full_cd = a.cooldown(ctx.spell.rank, ctx.stats);
-            d.recast.arm(full_cd, r_carry_dur, 2);
-            h.cd[3] = 0;
-            h.cd_max[3] = @max(1.0, full_cd);
-            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-            g.emit(.{ .area = .{
-                .p = my_pos.lerp(target_pos, 0.85),
-                .dir = face,
-                .radius = 140,
-                .a = a,
-                .src = e,
-                .variant = if (is_enemy) 1 else 0,
-            } });
+            const full_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
+            d.recast.arm(full_cd, K.r_carry, 2);
+            ctx.h.cd[3] = 0;
+            ctx.h.cd_max[3] = @max(1.0, full_cd);
+            ctx.g.emit(.{ .area = .{ .p = my_pos.lerp(c.posOf(ctx.g, target), 0.85), .dir = if (c.pos(ctx.g, ctx.e)) |p| p.face else 0, .radius = 140, .a = ctx.spell.def, .src = ctx.e, .variant = @intFromBool(is_enemy) } });
+            snapUnit(ctx.g, target, my_pos, true);
         },
         else => {},
     }
 }
-
-pub fn onChannelEnd(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2, target: Entity) void {
-    _ = target;
+pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2, _: c.Entity) void {
     if (slot != 1) return;
-    const st = g.w.get(e, .stats) orelse return;
+    const st = c.st(g, e) orelse return;
     const a = &def.abilities[1];
     const rank = @max(@as(u8, 1), h.rank[1]);
     const landing = c.kits.clampPos(g, e, g.nav.snap(cursor));
-
     const d = c.dyn(h);
-    d.u[w_phase_u_idx] = 0;
+    d.u[K.w_ph] = 0;
     g.fields.clearSlot(g, e, 1);
-
-    if (g.w.get(e, .pos)) |pos| {
-        pos.p = landing;
-        pos.prev = landing;
-    }
-    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-
-    if (d.recast.active() and !d.ent[devour_ent_idx].isNone()) {
-        if (g.w.get(d.ent[devour_ent_idx], .pos)) |tp| {
-            tp.p = landing;
-            tp.prev = landing;
-        }
-    }
-
+    snapUnit(g, e, landing, false);
+    if (d.recast.active() and !d.ent[K.d_ent].isNone()) snapUnit(g, d.ent[K.d_ent], landing, false);
     const dmg = a.damage(rank, st.*);
-    const hits = c.effect.queryCircle(g, e, c.teamOf(g, e), landing, w_radius, .{});
     var hero_hits: u8 = 0;
-    d.f[wr_ignore_idx] = 0.06;
-    for (hits.slice()) |dst| {
+    d.f[K.wr_ign] = 0.06;
+    for (c.effect.queryCircle(g, e, c.teamOf(g, e), landing, K.w_r, .{}).slice()) |dst| {
         if (c.kits.realmIsolated(g, e, dst)) continue;
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-        _ = c.effect.applyCc(g, e, dst, .knockup, 1.0, 0);
+        _ = c.applyCc(g, e, dst, .knockup, 1.0, 0);
         _ = addStack(g, e, h, dst);
-        if (g.w.get(dst, .unit)) |tu| if (tu.kind == .hero) {
-            hero_hits +|= 1;
-        };
+        if (c.unit(g, dst)) |tu| hero_hits +|= @intFromBool(tu.kind == .hero);
     }
-
-    if (hero_hits > 0) {
-        const refund = 0.40 + 0.025 * @as(f32, @floatFromInt(rank - 1));
-        h.cd[1] *= @max(0.0, 1.0 - refund);
-    }
-    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-    g.emit(.{ .area = .{ .p = landing, .dir = face, .radius = w_radius, .a = a, .src = e } });
+    if (hero_hits > 0) h.cd[1] *= @max(0.0, 1.0 - (0.40 + 0.025 * @as(f32, @floatFromInt(rank - 1))));
+    g.emit(.{ .area = .{ .p = landing, .dir = if (c.pos(g, e)) |p| p.face else 0, .radius = K.w_r, .a = a, .src = e } });
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    if (d.f[q_flight_idx] > 0) d.f[q_flight_idx] = @max(0.0, d.f[q_flight_idx] - c.dt);
-    if (d.f[wr_ignore_idx] > 0) d.f[wr_ignore_idx] = @max(0.0, d.f[wr_ignore_idx] - c.dt);
-
-    if (d.channel.active and d.channel.slot == 1) {
-        const elapsed = d.channel.dur - d.channel.t;
-        d.u[w_phase_u_idx] = if (elapsed >= w_submerge_at) 2 else 1;
-    } else if (d.u[w_phase_u_idx] != 0) {
-        d.u[w_phase_u_idx] = 0;
+    c.tickDown(&d.f[K.q_flt], c.dt);
+    c.tickDown(&d.f[K.wr_ign], c.dt);
+    if (d.channel.active and d.channel.slot == 1) d.u[K.w_ph] = if (d.channel.dur - d.channel.t >= 0.55) 2 else 1 else if (d.u[K.w_ph] != 0) {
+        d.u[K.w_ph] = 0;
         g.fields.clearSlot(g, e, 1);
     }
-
-    if (d.u[e_shield_u_idx] != 0) {
-        const has_shield = if (g.w.get(e, .buffs)) |bf| bf.has(.shield) else false;
-        if (!has_shield) d.u[e_shield_u_idx] = 0;
-    }
-
-    for (0..taste_slots) |i| {
+    if (d.u[K.e_sh] != 0 and !(if (c.buf(g, e)) |bf| bf.has(.shield) else false)) d.u[K.e_sh] = 0;
+    for (0..3) |i| {
         if (d.ent[i].isNone()) continue;
-        if (g.aliveUnit(d.ent[i]) == null) {
-            d.ent[i] = .none;
-            d.u[i] = 0;
-            d.f[i] = 0;
-            continue;
-        }
-        d.f[i] -= c.dt;
-        if (d.f[i] <= 0) {
+        if (g.aliveUnit(d.ent[i]) == null) clearTasteSlot(d, i) else if (c.tickWindow(&d.f[i])) {
             syncTasteBuff(g, e, d.ent[i], 0);
-            d.ent[i] = .none;
-            d.u[i] = 0;
-            d.f[i] = 0;
+            clearTasteSlot(d, i);
         }
     }
-
-    if (d.f[grey_delay_idx] > 0) {
-        d.f[grey_delay_idx] = @max(0.0, d.f[grey_delay_idx] - c.dt);
-    } else if (d.f[grey_hp_idx] > 0) {
-        if (g.w.get(e, .health)) |hp| {
-            const decay = @min(d.f[grey_hp_idx], hp.max * 0.15 * c.dt);
-            d.f[grey_hp_idx] -= decay;
-            const heal_ratio = 0.45 + 0.1375 * @as(f32, @floatFromInt(h.rank[2] -| 1));
-            _ = c.effect.healUnit(g, e, e, decay * heal_ratio);
-        }
-    }
-
+    if (d.f[K.grey_del] > 0) c.tickDown(&d.f[K.grey_del], c.dt) else if (d.f[K.grey_hp] > 0) if (c.hp(g, e)) |hp| {
+        const decay = @min(d.f[K.grey_hp], hp.max * 0.15 * c.dt);
+        d.f[K.grey_hp] -= decay;
+        _ = c.healUnit(g, e, e, decay * (0.45 + 0.1375 * @as(f32, @floatFromInt(h.rank[2] -| 1))));
+    };
     if (d.recast.active()) {
-        const target = d.ent[devour_ent_idx];
-        if (target.isNone() or g.aliveUnit(target) == null) {
-            const full_cd = d.recast.full_cd;
-            d.recast.reset();
-            d.ent[devour_ent_idx] = .none;
-            d.u[devour_vis_u_idx] = 0;
-            d.u[devour_enemy_u_idx] = 0;
-            d.u[devour_rank_u_idx] = 0;
-            h.cd[3] = full_cd;
-            h.cd_max[3] = @max(1.0, full_cd);
-        } else {
+        const target = d.ent[K.d_ent];
+        if (target.isNone() or g.aliveUnit(target) == null) finishDevour(g, e, h, null) else {
             const my_pos = c.posOf(g, e);
-            if (g.w.get(target, .pos)) |tp| {
-                tp.p = my_pos;
-                tp.prev = my_pos;
-            }
-            if (g.w.get(target, .mover)) |tm| c.movement.stop(tm);
-            if (g.w.get(target, .order)) |to| to.* = .{};
-
+            snapUnit(g, target, my_pos, true);
             if (d.recast.tick(c.dt)) |full_cd| {
-                const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-                spitOut(g, e, h, my_pos.add(Vec2.fromAngle(face).mul(160.0)));
+                spitOut(g, e, h, my_pos.add(c.Vec2.fromAngle(if (c.pos(g, e)) |p| p.face else 0).mul(160.0)));
                 h.cd[3] = full_cd;
                 h.cd_max[3] = @max(1.0, full_cd);
             }
         }
     }
 }
-
-pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    const d = c.dyn(h);
-    d.u[w_phase_u_idx] = 0;
-    d.u[e_shield_u_idx] = 0;
+pub fn onDeath(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    c.dyn(h).u[K.w_ph] = 0;
+    c.dyn(h).u[K.e_sh] = 0;
     g.fields.clearSlot(g, e, 1);
-    if (d.recast.active()) {
-        const full_cd = d.recast.full_cd;
-        d.recast.reset();
-        spitOut(g, e, h, c.posOf(g, e));
-        h.cd[3] = full_cd;
-        h.cd_max[3] = @max(1.0, full_cd);
-    }
+    if (c.dyn(h).recast.active()) finishDevour(g, e, h, c.posOf(g, e));
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
     const d = c.dynConst(ctx.h);
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        0 => if (dist <= ctx.a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
-            return true;
-        },
-        1 => if (dist > ctx.st.range + 100 and dist <= ctx.a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.35)) } });
-            return true;
-        },
-        2 => if (d.f[grey_hp_idx] > my_hp.max * 0.12 and my_hp.hp < my_hp.max * 0.75) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
-            return true;
-        },
-        3 => {
-            if (d.recast.active()) {
-                if (d.recast.elapsed >= 1.2) {
-                    g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-                    return true;
-                }
-                return false;
-            }
-            if (canCast(g, e, ctx.h, 3, tp) and (ctx.ehp.hp < ctx.ehp.max * 0.8 or my_hp.hp < my_hp.max * 0.6)) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-                return true;
-            }
-        },
-        else => {},
-    }
-    return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        0 => c.aiLead(ctx, ctx.a.range * 0.9, 0.15),
+        1 => c.aiBand(ctx, ctx.st.range + 100, ctx.a.range * 0.9, ctx.tp.add(ctx.vel.mul(0.35))),
+        2 => d.f[K.grey_hp] > my_hp.max * 0.12 and my_hp.hp < my_hp.max * 0.75 and ctx.cast(ctx.p),
+        3 => if (d.recast.active()) d.recast.elapsed >= 1.2 and ctx.cast(ctx.tp) else canCast(ctx.g, ctx.e, ctx.h, 3, ctx.tp) and (ctx.ehp.hp < ctx.ehp.max * 0.8 or my_hp.hp < my_hp.max * 0.6) and ctx.cast(ctx.tp),
+        else => false,
+    };
 }
 
+const t = c.std.testing;
+fn castRun(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) f32 {
+    const hp0 = r.foeHp(r.foe);
+    r.cast(slot, at);
+    r.run(sec);
+    return hp0;
+}
 test "tahm_kench passive stacks, Q slow and heal, and R enemy devour stun" {
-    const g = try c.testDuel(.tahm_kench);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6540, .y = 7000 });
-    g.tick();
-
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-
-    g.w.get(p, .health).?.hp = 1200;
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.45);
-    try std.testing.expectEqual(@as(u8, 1), getStacks(ph, foe));
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
-    try std.testing.expect(g.w.get(p, .health).?.hp > 1200);
-
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 2.6);
-    g.command(p, .{ .stop = {} });
-    try std.testing.expectEqual(@as(u8, 3), getStacks(ph, foe));
-
-    try std.testing.expect(canCast(g, p, ph, 3, c.posOf(g, foe)));
-    ph.mp = g.w.get(p, .stats).?.mp;
-    const foe_hp_before_r = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.35);
-
-    try std.testing.expect(c.dynConst(ph).recast.active());
-    try std.testing.expectEqual(@as(u8, 2), c.dynConst(ph).u[devour_vis_u_idx]);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.suppress));
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.1);
-    try std.testing.expect(!c.dynConst(ph).recast.active());
-    try std.testing.expectEqual(@as(u8, 0), c.dynConst(ph).u[devour_vis_u_idx]);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before_r - 100);
+    var r = try c.Rig.init(.tahm_kench);
+    defer r.deinit();
+    r.maxFoe();
+    r.fullMp();
+    r.foeAt(6540, 7000);
+    const ph = c.hero(r.g, r.me).?;
+    c.hp(r.g, r.me).?.hp = 1200;
+    _ = castRun(&r, 0, r.foePos(), 0.45);
+    try t.expect(getStacks(ph, r.foe) == 1 and r.hasBuff(r.foe, .slow) and r.hasBuff(r.foe, .stats) and r.myHp() > 1200);
+    r.attack(r.foe);
+    r.run(2.6);
+    r.stop();
+    try t.expect(getStacks(ph, r.foe) == 3 and canCast(r.g, r.me, ph, 3, r.foePos()));
+    r.fullMp();
+    const foe_hp_r = castRun(&r, 3, r.foePos(), 0.35);
+    try t.expect(c.dynConst(ph).recast.active() and c.dynConst(ph).u[K.d_vis] == 2 and r.hasBuff(r.foe, .suppress));
+    _ = castRun(&r, 3, .{ .x = 6700, .y = 7000 }, 0.1);
+    try t.expect(!c.dynConst(ph).recast.active() and c.dynConst(ph).u[K.d_vis] == 0 and r.hasBuff(r.foe, .stun) and r.foeHp(r.foe) < foe_hp_r - 100);
 }
-
 test "tahm_kench W dive knockup cd refund and E thick skin shield" {
-    const g = try c.testDuel(.tahm_kench);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 7000, .y = 7000 });
-    g.tick();
-
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 0.35);
-    try std.testing.expectEqual(@as(u8, 1), c.dynConst(ph).u[w_phase_u_idx]);
-    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
-    c.runSim(g, 0.50);
-    try std.testing.expectEqual(@as(u8, 2), c.dynConst(ph).u[w_phase_u_idx]);
-    c.runSim(g, 0.65);
-    try std.testing.expectEqual(@as(u8, 0), c.dynConst(ph).u[w_phase_u_idx]);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
-    try std.testing.expect(ph.cd[1] < 11.0);
-
-    g.hit(.{ .src = foe, .dst = p, .amount = 500, .dtype = .physical, .flags = .{ .basic = true } });
-    c.runSim(g, 0.05);
-    try std.testing.expect(c.dynConst(ph).f[grey_hp_idx] > 50.0);
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.05);
-    try std.testing.expect(g.w.get(p, .health).?.shield > 50.0);
-    try std.testing.expectEqual(@as(u8, 1), c.dynConst(ph).u[e_shield_u_idx]);
+    var r = try c.Rig.init(.tahm_kench);
+    defer r.deinit();
+    r.maxFoe();
+    r.fullMp();
+    r.foeAt(7000, 7000);
+    const ph = c.hero(r.g, r.me).?;
+    const foe_hp0 = castRun(&r, 1, .{ .x = 7000, .y = 7000 }, 0.35);
+    try t.expect(c.dynConst(ph).u[K.w_ph] == 1 and !r.hasBuff(r.foe, .knockup));
+    r.run(0.50);
+    try t.expectEqual(@as(u8, 2), c.dynConst(ph).u[K.w_ph]);
+    r.run(0.65);
+    try t.expect(c.dynConst(ph).u[K.w_ph] == 0 and r.hasBuff(r.foe, .knockup) and r.foeHp(r.foe) < foe_hp0 and ph.cd[1] < 11.0);
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = 500, .dtype = .physical, .flags = .{ .basic = true } });
+    r.run(0.05);
+    try t.expect(c.dynConst(ph).f[K.grey_hp] > 50.0);
+    _ = castRun(&r, 2, r.myPos(), 0.05);
+    try t.expect(c.hp(r.g, r.me).?.shield > 50.0 and c.dynConst(ph).u[K.e_sh] == 1);
 }

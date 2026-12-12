@@ -16,7 +16,7 @@ fn vert(p: V, n: V, col: style.RGB, ao: f32, across: f32, along: f32) sk.Vertex 
         .n = sk.packNormal(n.x, n.y, n.z),
         .color = .{ u8f(col[0]), u8f(col[1]), u8f(col[2]), 0 },
         .mat = .{ u8f(0.03 + 0.94 * across), u8f(0.9), u8f(ao), u8f(along) },
-        .bones = .{ 0, 0, @intFromEnum(style.Mat.leaf_hi), @intFromEnum(style.Family.leaf) },
+        .bones = .{ 0, 0, @backingInt(style.Mat.leaf_hi), @backingInt(style.Family.leaf) },
         .weights = .{ 255, 0, 0, 0 },
     };
 }
@@ -74,6 +74,13 @@ fn clump(gpa: std.mem.Allocator, verts: *std.ArrayList(sk.Vertex), idx: *std.Arr
     }
 }
 
+fn prof(q: Spray, d: V, t: f32) V {
+    const c = q.at.add(d.mul(q.r * t)).add(v(0, -q.h * (0.15 * t + 0.85 * std.math.pow(f32, t, 1.25)), 0));
+    const th = t * 1.95;
+    const o = q.at.add(d.mul(q.r * @sin(@min(th, 1.75)))).add(v(0, -q.h * 0.62 * (1 - @cos(th)), 0));
+    return o.add(c.sub(o).mul(q.cone));
+}
+
 pub fn append(gpa: std.mem.Allocator, verts: *std.ArrayList(sk.Vertex), idx: *std.ArrayList(u32), sprays: []const Spray) !void {
     if (sprays.len == 0) return;
     var lo = v(9, 9, 9);
@@ -82,12 +89,7 @@ pub fn append(gpa: std.mem.Allocator, verts: *std.ArrayList(sk.Vertex), idx: *st
         lo = v(@min(lo.x, sp.at.x - sp.r), @min(lo.y, sp.at.y - sp.h), @min(lo.z, sp.at.z - sp.r));
         hi = v(@max(hi.x, sp.at.x + sp.r), @max(hi.y, sp.at.y), @max(hi.z, sp.at.z + sp.r));
     }
-    const crown: Crown = .{
-        .c = lo.add(hi).mul(0.5).sub(v(0, (hi.y - lo.y) * 0.12, 0)),
-        .r = hi.sub(lo).mul(0.5).add(v(0.2, 0.2, 0.2)),
-        .lo = lo.y + (hi.y - lo.y) * 0.18,
-        .hi = hi.y,
-    };
+    const crown: Crown = .{ .c = lo.add(hi).mul(0.5).sub(v(0, (hi.y - lo.y) * 0.12, 0)), .r = hi.sub(lo).mul(0.5).add(v(0.2, 0.2, 0.2)), .lo = lo.y + (hi.y - lo.y) * 0.18, .hi = hi.y };
     const first = verts.items.len;
     for (sprays, 0..) |sp, si| for (0..sp.rows) |row| {
         const t1 = (@as(f32, @floatFromInt(row)) + 1) / @as(f32, @floatFromInt(sp.rows));
@@ -101,18 +103,9 @@ pub fn append(gpa: std.mem.Allocator, verts: *std.ArrayList(sk.Vertex), idx: *st
             const k3 = s.hash(fi, salt, 19);
             const ang = sp.turn + (fi + 0.5 * @as(f32, @floatFromInt(row % 2)) + (k - 0.5) * 0.7) / @as(f32, @floatFromInt(n)) * std.math.tau;
             const dir = v(@cos(ang), 0, @sin(ang));
-            const stretch = 0.72 + 0.56 * k2 * k2;
-            const prof = struct {
-                fn at(q: Spray, d: V, t: f32) V {
-                    const c = q.at.add(d.mul(q.r * t)).add(v(0, -q.h * (0.15 * t + 0.85 * std.math.pow(f32, t, 1.25)), 0));
-                    const th = t * 1.95;
-                    const o = q.at.add(d.mul(q.r * @sin(@min(th, 1.75)))).add(v(0, -q.h * 0.62 * (1 - @cos(th)), 0));
-                    return o.add(c.sub(o).mul(q.cone));
-                }
-            }.at;
             const a = prof(sp, dir, t0);
             var b = prof(sp, dir, t1);
-            b = a.add(b.sub(a).mul(stretch)).add(v(0, 0.05 * (k - 0.3) * sp.h, 0)).add(dir.mul(0.06 * sp.r * t1));
+            b = a.add(b.sub(a).mul(0.72 + 0.56 * k2 * k2)).add(v(0, 0.05 * (k - 0.3) * sp.h, 0)).add(dir.mul(0.06 * sp.r * t1));
             const dome = dir.mul(0.35 + 0.65 * t1 * (1 - 0.4 * sp.cone)).add(v(0, 1.0 - 0.75 * t1 * (1 - 0.5 * sp.cone), 0)).norm();
             const w = std.math.pi * sp.r * @max(t1, 0.35) / @as(f32, @floatFromInt(n)) * (1.0 + 0.65 * k3) * sp.wide;
             const left: usize = @intFromFloat(k2 * 4.99);

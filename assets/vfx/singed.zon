@@ -1,134 +1,50 @@
-.{
-    .primary = .void_purple,
-    .accent = .emerald,
+.{ .primary = .void_purple, .accent = .emerald,
     .textures = .{
-        .{ .name = "poison_pool", .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6 } }, .scale = 0.86 },
-            .{ .prim = .{ .smoke = .{ .grow = 0.08, .warp = 0.42, .lumps = 5, .thin = 0.25, .rise = 0.0 } }, .op = .add, .scale = 0.72, .weight = 0.48 },
-            .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.20, .wisps = 4 } }, .op = .mul, .scale = 0.92, .weight = 1.0 },
-        } },
-        .{ .name = "toxic_cloud", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.14, .warp = 0.45, .lumps = 4.5, .thin = 0.35, .rise = 0.05 } }, .scale = 0.72 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.25, .wisps = 4 } }, .op = .mul, .scale = 0.94, .weight = 1.0 },
-        } },
-        .{ .name = "acid_bubbles", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 3 } }, .scale = 0.42, .ox = -0.22, .oy = 0.14 },
-            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.16, .wisps = 3 } }, .op = .add, .scale = 0.32, .ox = 0.28, .oy = -0.20, .weight = 0.92 },
-            .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.14, .wisps = 3 } }, .op = .add, .scale = 0.24, .ox = 0.06, .oy = 0.32, .weight = 0.85 },
-        } },
-        .{ .name = "adhesive_orb", .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.22, .wisps = 4 } }, .scale = 0.86 },
-            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.46, .hole = 0.12, .fibres = 12 } }, .op = .add, .scale = 0.86, .weight = 0.62 },
-        } },
-        .{ .name = "adhesive_web", .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.88, .short = 0.48, .width = 0.11, .core = 0.38, .jag = 0.42 } } },
-            .{ .prim = .{ .crack = .{ .scale = 3.6, .radial = 7, .web = 0.45, .width = 0.026, .reach = 0.88 } }, .op = .add, .weight = 0.68, .warp = 0.22 },
-        } },
-        .{ .name = "adhesive_pool", .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 1.35, .breakup = 0.48, .wisps = 6 } }, .scale = 0.92 },
-            .{ .prim = .{ .crack = .{ .scale = 3.2, .radial = 5, .web = 0.42, .width = 0.018, .reach = 0.82 } }, .op = .add, .weight = 0.42, .warp = 0.30 },
-            .{ .prim = .{ .smoke = .{ .grow = 0.05, .warp = 0.40, .lumps = 5, .thin = 0.20, .rise = 0.0 } }, .op = .max, .scale = 0.78, .weight = 0.55 },
-        } },
-        .{ .name = "fling_arc", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.86, .thick = 0.22, .lead = 0.70, .fibres = 12, .hollow = 0.45 } } },
-            .{ .prim = .{ .swing = .{ .fibres = 9, .edge = 0.12, .reach = 0.80, .ragged = 0.26 } }, .op = .add, .weight = 0.42 },
-        } },
-        .{ .name = "fling_slam", .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 8, .web = 0.35, .width = 0.024, .reach = 0.86 } }, .warp = 0.18 },
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.84, .short = 0.44, .width = 0.09, .core = 0.34, .jag = 0.30 } }, .op = .add, .weight = 0.65 },
-        } },
-        .{ .name = "dust_puff", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.12, .warp = 0.42, .lumps = 4, .thin = 0.35, .rise = 0.05 } }, .scale = 0.72 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.24, .wisps = 4 } }, .op = .mul, .scale = 0.94, .weight = 1.0 },
-        } },
-        .{ .name = "acid_splatter", .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 1.5, .breakup = 0.55, .wisps = 6 } }, .scale = 0.55 },
-            .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.48, .wisps = 5 } }, .op = .max, .scale = 0.34, .ox = 0.28, .oy = -0.18, .weight = 0.95 },
-            .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.48, .wisps = 4 } }, .op = .max, .scale = 0.30, .ox = -0.26, .oy = 0.22, .weight = 0.92 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.42, .wisps = 4 } }, .op = .max, .scale = 0.24, .ox = 0.14, .oy = 0.30, .weight = 0.88 },
-        } },
-        .{ .name = "fume_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 3, .sharp = 1.9, .width = 0.07 } } },
-        } },
-        .{ .name = "toxic_hit", .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.40, .wisps = 5 } }, .scale = 0.82 },
-            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.68, .short = 0.32, .width = 0.07, .core = 0.28, .jag = 0.24 } }, .op = .add, .rot = 0.28, .weight = 0.46 },
-        } },
-    },
-    .signature = .{},
+        .{ .name = "poison_pool", .layers = .{ .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6 } }, .scale = 0.86 }, .{ .prim = .{ .smoke = .{ .grow = 0.08, .warp = 0.42, .lumps = 5, .thin = 0.25, .rise = 0.0 } }, .scale = 0.72, .weight = 0.48 }, .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.20, .wisps = 4 } }, .op = .mul, .scale = 0.92 } } },
+        .{ .name = "toxic_cloud", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.14, .warp = 0.45, .lumps = 4.5, .thin = 0.35, .rise = 0.05 } }, .scale = 0.72 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.25, .wisps = 4 } }, .op = .mul, .scale = 0.94 } } },
+        .{ .name = "acid_bubbles", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 3 } }, .scale = 0.42, .ox = -0.22, .oy = 0.14 }, .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.16, .wisps = 3 } }, .scale = 0.32, .ox = 0.28, .oy = -0.20, .weight = 0.92 }, .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.14, .wisps = 3 } }, .scale = 0.24, .ox = 0.06, .oy = 0.32, .weight = 0.85 } } },
+        .{ .name = "adhesive_orb", .toon = true, .layers = .{ .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.22, .wisps = 4 } }, .scale = 0.86 }, .{ .prim = .{ .swirl = .{ .tight = 2.0, .width = 0.46, .hole = 0.12, .fibres = 12 } }, .scale = 0.86, .weight = 0.62 } } },
+        .{ .name = "adhesive_web", .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.88, .short = 0.48, .width = 0.11, .core = 0.38, .jag = 0.42 } } }, .{ .prim = .{ .crack = .{ .scale = 3.6, .radial = 7, .web = 0.45, .width = 0.026, .reach = 0.88 } }, .weight = 0.68, .warp = 0.22 } } },
+        .{ .name = "adhesive_pool", .layers = .{ .{ .prim = .{ .glow = .{ .power = 1.35, .breakup = 0.48, .wisps = 6 } }, .scale = 0.92 }, .{ .prim = .{ .crack = .{ .scale = 3.2, .radial = 5, .web = 0.42, .width = 0.018, .reach = 0.82 } }, .weight = 0.42, .warp = 0.30 }, .{ .prim = .{ .smoke = .{ .grow = 0.05, .warp = 0.40, .lumps = 5, .thin = 0.20, .rise = 0.0 } }, .op = .max, .scale = 0.78, .weight = 0.55 } } },
+        .{ .name = "fling_arc", .toon = true, .layers = .{ .{ .prim = .{ .crescent = .{ .thick = 0.22, .lead = 0.70, .fibres = 12, .hollow = 0.45 } } }, .{ .prim = .{ .swing = .{ .fibres = 9, .edge = 0.12, .ragged = 0.26 } }, .weight = 0.42 } } },
+        .{ .name = "fling_slam", .layers = .{ .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 8, .web = 0.35, .width = 0.024, .reach = 0.86 } }, .warp = 0.18 }, .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.84, .short = 0.44, .core = 0.34 } }, .weight = 0.65 } } },
+        .{ .name = "dust_puff", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.12, .warp = 0.42, .lumps = 4, .thin = 0.35, .rise = 0.05 } }, .scale = 0.72 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.24, .wisps = 4 } }, .op = .mul, .scale = 0.94 } } },
+        .{ .name = "acid_splatter", .toon = true, .layers = .{ .{ .prim = .{ .glow = .{ .power = 1.5, .breakup = 0.55, .wisps = 6 } }, .scale = 0.55 }, .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.48 } }, .op = .max, .scale = 0.34, .ox = 0.28, .oy = -0.18, .weight = 0.95 }, .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.48, .wisps = 4 } }, .op = .max, .scale = 0.30, .ox = -0.26, .oy = 0.22, .weight = 0.92 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.42, .wisps = 4 } }, .op = .max, .scale = 0.24, .ox = 0.14, .oy = 0.30, .weight = 0.88 } } },
+        .{ .name = "fume_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .nx = 6, .sharp = 1.9, .width = 0.07 } } } } },
+        .{ .name = "toxic_hit", .layers = .{ .{ .prim = .{ .glow = .{ .breakup = 0.40 } }, .scale = 0.82 }, .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.68, .short = 0.32, .width = 0.07, .core = 0.28, .jag = 0.24 } }, .rot = 0.28, .weight = 0.46 } } } },
     .live_vfx = .{
-        // Q active: continuous billowing purple poison fumes + floating bubbles venting from backpack
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.28, .up = 0.34, .r = 0.55, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .shadow, .k = 1.00, .a = 0.80, .add = 0.08, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.52, .emit_speed = 1.2, .emit_spread = 0.85, .emit_up = 0.95, .emit_life = .{ 0.50, 0.85 } },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.24, .up = 0.32, .r = 0.72, .tex = "acid_bubbles", .pal = .magenta, .pal2 = .emerald, .k = 1.15, .a = 0.88, .add = 0.85, .toon = true, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.7, .emit_spread = 0.85, .emit_up = 1.05, .emit_life = .{ 0.38, 0.68 } },
-        // R active: toxic green body glow + cauldron steam + bubbling green potion droplets from backpack
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.20, .up = 0.36, .r = 0.42, .body_glow = 0.65, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.84, .add = 0.42, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.46, .emit_speed = 0.9, .emit_spread = 0.70, .emit_up = 1.15, .emit_life = .{ 0.40, 0.72 } },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.16, .up = 0.46, .r = 0.48, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.22, .a = 0.92, .add = 1.0, .toon = true, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.15, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 1.55, .emit_life = .{ 0.32, 0.58 } },
-    },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .fwd = -0.28, .up = 0.34, .r = 0.55, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .shadow, .k = 1.00, .a = 0.80, .add = 0.08, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.52, .emit_speed = 1.2, .emit_spread = 0.85, .emit_up = 0.95, .emit_life = .{ 0.50, 0.85 } },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .fwd = -0.24, .up = 0.32, .r = 0.72, .tex = "acid_bubbles", .pal = .magenta, .pal2 = .emerald, .k = 1.15, .a = 0.88, .add = 0.85, .toon = true, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.7, .emit_spread = 0.85, .emit_up = 1.05, .emit_life = .{ 0.38, 0.68 } },
+        .{ .when_dyn_f_pos = 2, .fwd = -0.20, .up = 0.36, .r = 0.42, .body_glow = 0.65, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.84, .add = 0.42, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.46, .emit_speed = 0.9, .emit_spread = 0.70, .emit_up = 1.15, .emit_life = .{ 0.40, 0.72 } },
+        .{ .when_dyn_f_pos = 2, .fwd = -0.16, .up = 0.46, .r = 0.48, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.22, .a = 0.92, .toon = true, .emit_pk = .glow, .emit_size = 0.15, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 1.55, .emit_life = .{ 0.32, 0.58 } } },
     .skills = .{
-        // Q: Poison Trail — billowing vivid purple gas clouds & drifting purple droplets (windup=0 -> empty release)
-        .{
-            .shape = .circle,
-            .cast = .{},
-            .release = .{},
-            .field = .{ .tex = "poison_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "poison_pool", .ground_a = 0.38, .ground_add = 0.06, .spin = 0.35, .toon = false, .pal = .emerald, .pal2 = .shadow, .k = 0.98, .ink_ground = false, .perimeter_ring = false, .emit_tex = "toxic_cloud", .emit_add = 0.10, .emit_size = 0.78 },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.34, .dur = 0.22, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .magenta, .k = 1.05, .a = 0.52, .toon = false },
-            },
-        },
-        // W: Mega Adhesive — high lobbed yellow-tan sticky orb -> radial splatter puddle with crisp cyan border ring
-        .{
-            .shape = .circle,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.28, .dur = 0.14, .tex = "adhesive_orb", .pal = .gold, .pal2 = .sand, .k = 1.08, .a = 0.80, .toon = true },
-            },
-            .proj = .{ .tex = "adhesive_orb", .mask = "fume_mask", .shell_kind = .sphere, .fly_h = 0.85, .r = 0.34, .h = 0.34, .spin = 3.2, .ink = false, .toon = true, .distort = true, .pal = .gold, .pal2 = .sand, .k = 1.15, .a = 0.92, .trail_w = 0.22, .trail_l = 1.1, .emit_pk = .glow, .emit_tex = "acid_bubbles" },
-            .field = .{ .tex = "adhesive_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "adhesive_pool", .ground_a = 0.56, .ground_add = 0.08, .spin = 0.06, .toon = false, .pal = .sand, .pal2 = .gold, .k = 1.02, .ink_ground = false, .perimeter_ring = false, .emit_tex = "acid_bubbles", .emit_add = 0.75, .emit_size = 0.13 },
-            .area = .{
-                .{ .what = .stamp, .r = 0, .r_mul = 0.98, .dur = 0.42, .tex = "adhesive_web", .pal = .gold, .pal2 = .sand, .k = 1.12, .a = 0.88, .toon = false, .ramp = .strike },
+        .{ .shape = .circle,
+            .field = .{ .tex = "poison_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "poison_pool", .ground_a = 0.38, .ground_add = 0.06, .spin = 0.35, .pal = .emerald, .pal2 = .shadow, .k = 0.98, .emit_tex = "toxic_cloud", .emit_add = 0.10, .emit_size = 0.78 },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.34, .dur = 0.22, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .magenta, .k = 1.05, .a = 0.52 } } },
+        .{ .shape = .circle,
+            .cast = .{ .{ .pt = .grip, .r = 0.28, .dur = 0.14, .tex = "adhesive_orb", .pal = .gold, .pal2 = .sand, .k = 1.08, .a = 0.80, .toon = true } },
+            .proj = .{ .tex = "adhesive_orb", .mask = "fume_mask", .shell_kind = .sphere, .fly_h = 0.85, .r = 0.34, .h = 0.34, .spin = 3.2, .toon = true, .distort = true, .pal = .gold, .pal2 = .sand, .k = 1.15, .trail_w = 0.22, .trail_l = 1.1, .emit_pk = .glow, .emit_tex = "acid_bubbles" },
+            .field = .{ .tex = "adhesive_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "adhesive_pool", .ground_a = 0.56, .ground_add = 0.08, .spin = 0.06, .pal = .sand, .pal2 = .gold, .k = 1.02, .emit_tex = "acid_bubbles", .emit_add = 0.75, .emit_size = 0.13 },
+            .area = .{ .{ .what = .stamp, .r = 0, .r_mul = 0.98, .dur = 0.42, .tex = "adhesive_web", .pal = .gold, .pal2 = .sand, .k = 1.12, .a = 0.88, .ramp = .strike },
                 .{ .what = .stamp, .dk = .ring, .r = 0, .r_mul = 1.0, .half = 0.06, .dur = 3.0, .pal = .ice, .pal2 = .aqua, .k = 1.12, .a = 0.80, .add = 0.85, .ramp = .mark },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .ring_r = 0.32, .speed = .{ 2.4, 5.0 }, .up_vel = 2.0, .grav = 7.5, .s0 = 0.16, .tex = "acid_bubbles", .pal = .gold, .pal2 = .sand, .k = 1.12, .a = 0.84 },
                 .{ .what = .flash, .r = 1.2, .dur = 0.16, .pal = .gold, .k = 1.05 },
-                .{ .what = .light, .r = 4.0, .dur = 0.22, .pal = .gold, .k = 1.10 },
-            },
-        },
-        // E: Fling — scoop grab -> over-the-shoulder airborne fling with dust puffs -> ground impact slam
-        .{
-            .shape = .single,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.14, .tex = "fling_arc", .pal = .moon, .pal2 = .mist, .k = 1.05, .a = 0.72, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.40, .tilt = 0.65, .dur = 0.22, .tex = "fling_arc", .pal = .moon, .pal2 = .mist, .k = 1.04, .a = 0.62, .ink = false, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 12, .r = 0.85, .speed = .{ 1.2, 3.0 }, .up_vel = 0.9, .jitter = 0.45, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 },
-            },
-            .area = .{
-                .{ .what = .stamp, .r = 1.25, .dur = 0.44, .tex = "fling_slam", .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.86, .add = 0.55, .toon = false, .ramp = .strike, .shake = 0.22 },
-                .{ .what = .emit, .pk = .smoke, .radial = true, .pt = .ground, .count = 10, .ring_r = 0.30, .speed = .{ 1.8, 3.6 }, .up_vel = 0.8, .s0 = 0.30, .s1 = 0.60, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 },
-                .{ .what = .emit, .pk = .spark, .radial = true, .pt = .ground, .count = 8, .ring_r = 0.25, .speed = .{ 2.2, 4.2 }, .up_vel = 1.4, .grav = 5.0, .s0 = 0.14, .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.80 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.16, .tex = "fling_arc", .pal = .moon, .pal2 = .gold, .k = 1.05, .a = 0.68, .toon = false },
-            },
-        },
-        // R: Insanity Potion — gulp potion -> neon-green fume eruption & running green acid footprints (variant 1)
-        .{
-            .shape = .self,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.86, .toon = true },
-            },
-            .release = .{
-                .{ .what = .emit, .pk = .smoke, .pt = .chest, .fwd = -0.18, .up = 0.35, .count = 14, .r = 0.55, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .jitter = 0.35, .s0 = 0.36, .s1 = 0.70, .add = 0.38, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.82 },
-                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .fwd = -0.15, .up = 0.42, .count = 16, .r = 0.55, .speed = .{ 1.8, 4.2 }, .up_vel = 2.6, .s0 = 0.16, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.20, .a = 0.90 },
-                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.42, .pal = .void_purple, .k = 1.20 },
-            },
-            .area = .{
-                // variant 0: initial drink ground splash
-                .{ .when_variant = 0, .what = .stamp, .r = 1.15, .dur = 0.50, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.12, .a = 0.82, .add = 0.45, .toon = true, .ramp = .smoke },
-                // variant 1: running acid puddle footprints while R is active
-                .{ .when_variant = 1, .what = .stamp, .r = 0.68, .dur = 0.95, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.18, .a = 0.90, .add = 0.52, .toon = true, .ramp = .mark },
-                .{ .when_variant = 1, .what = .emit, .pk = .spark, .pt = .ground, .count = 3, .r = 0.35, .speed = .{ 0.4, 1.4 }, .up_vel = 1.5, .grav = 5.0, .life = .{ 0.22, 0.42 }, .s0 = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.18, .a = 0.88 },
-            },
-        },
-    },
-    .hit = .{ .tex = "toxic_hit", .slash_tex = "fling_arc", .scale = 0.46, .k = 0.85, .toon = false, .col = .a },
+                .{ .what = .light, .r = 4.0, .dur = 0.22, .pal = .gold, .k = 1.10 } } },
+        .{ .shape = .single,
+            .cast = .{ .{ .pt = .grip, .r = 0.34, .dur = 0.14, .tex = "fling_arc", .pal = .moon, .pal2 = .mist, .k = 1.05, .a = 0.72, .toon = true } },
+            .release = .{ .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.40, .tilt = 0.65, .dur = 0.22, .tex = "fling_arc", .pal = .moon, .pal2 = .mist, .k = 1.04, .a = 0.62, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .r = 0.85, .speed = .{ 1.2, 3.0 }, .up_vel = 0.9, .jitter = 0.45, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 } },
+            .area = .{ .{ .what = .stamp, .r = 1.25, .dur = 0.44, .tex = "fling_slam", .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.86, .add = 0.55, .ramp = .strike, .shake = 0.22 },
+                .{ .what = .emit, .pk = .smoke, .radial = true, .count = 10, .ring_r = 0.30, .speed = .{ 1.8, 3.6 }, .up_vel = 0.8, .s0 = 0.30, .s1 = 0.60, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 },
+                .{ .what = .emit, .pk = .spark, .radial = true, .ring_r = 0.25, .speed = .{ 2.2, 4.2 }, .up_vel = 1.4, .grav = 5.0, .s0 = 0.14, .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.80 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.42, .dur = 0.16, .tex = "fling_arc", .pal = .moon, .pal2 = .gold, .k = 1.05, .a = 0.68 } } },
+        .{ .shape = .self,
+            .cast = .{ .{ .pt = .grip, .r = 0.40, .dur = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.86, .toon = true } },
+            .release = .{ .{ .what = .emit, .pk = .smoke, .pt = .chest, .fwd = -0.18, .up = 0.35, .count = 14, .r = 0.55, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .jitter = 0.35, .s0 = 0.36, .s1 = 0.70, .add = 0.38, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.82 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .fwd = -0.15, .up = 0.42, .count = 16, .r = 0.55, .speed = .{ 1.8, 4.2 }, .up_vel = 2.6, .s0 = 0.16, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.20 },
+                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.42, .pal = .void_purple, .k = 1.20 } },
+            .area = .{ .{ .when_variant = 0, .what = .stamp, .r = 1.15, .dur = 0.50, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.12, .a = 0.82, .add = 0.45, .toon = true, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.68, .dur = 0.95, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.18, .add = 0.52, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .count = 3, .r = 0.35, .speed = .{ 0.4, 1.4 }, .up_vel = 1.5, .grav = 5.0, .life = .{ 0.22, 0.42 }, .s0 = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.18, .a = 0.88 } } } },
+    .hit = .{ .tex = "toxic_hit", .slash_tex = "fling_arc", .scale = 0.46, .k = 0.85 },
 }

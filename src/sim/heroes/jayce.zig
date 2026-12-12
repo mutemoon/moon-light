@@ -1,442 +1,153 @@
 const c = @import("common.zig");
-const std = c.std;
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
-const style = @import("../../style.zig");
 
-const hammer_q_range: f32 = 600;
-const hammer_q_radius: f32 = 300;
-const hammer_q_speed: f32 = 1150;
-const hammer_q_arc_h: f32 = 2.5;
-const hammer_q_slow_dur: f32 = 2.0;
-
-const hammer_w_dur: f32 = 4.0;
-const hammer_w_radius: f32 = 350;
-
-const hammer_e_range: f32 = 240;
-const hammer_e_knockback: f32 = 600;
-
-const cannon_q_range: f32 = 1050;
-const cannon_q_speed: f32 = 1450;
-const cannon_q_width: f32 = 60;
-const cannon_q_explode: f32 = 175;
-
-const cannon_q_boost_range: f32 = 1600;
-const cannon_q_boost_speed: f32 = 2350;
-const cannon_q_boost_explode: f32 = 250;
-const cannon_q_boost_mult: f32 = 1.4;
-
-const cannon_w_dur: f32 = 4.0;
-const cannon_w_charges: u8 = 3;
-
-const gate_range: f32 = 650;
-const gate_half_width: f32 = 200;
-const gate_dur: f32 = 4.0;
-const gate_ms_dur: f32 = 3.0;
-
-const capacitor_dur: f32 = 0.75;
-const capacitor_ms: f32 = 40;
-const transform_empower_dur: f32 = 5.0;
-
-pub const def: data.HeroDef = .{
+const K = .{ .hq_r = @as(f32, 600), .cq_r = @as(f32, 1050), .cq_boost = @as(f32, 1600) };
+pub const def: c.data.HeroDef = .{
     .name = "杰斯",
     .title = "未来守护者",
     .role = "战士",
     .lore = "海克斯科技锤炮双形态战士，以远程炮击消耗并在近战重锤间切换压制。",
-    .passive = .{
-        "海克斯科技电容",
-        "切换墨丘利之锤或墨丘利之炮时，获得0.75秒幽灵状态与40额外移动速度。",
-    },
-    .base = .{
-        .hp = 620,
-        .mp = 375,
-        .hp_regen = 6.0,
-        .mp_regen = 6.0,
-        .ad = 59,
-        .armor = 22,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 335,
-        .range = 125,
-    },
-    .per = .{
-        .hp = 109,
-        .mp = 45,
-        .hp_regen = 0.6,
-        .mp_regen = 0.8,
-        .ad = 4.25,
-        .armor = 5.0,
-        .mr = 1.3,
-        .as_pct = 0.03,
-    },
+    .passive = .{ "海克斯科技电容", "切换墨丘利之锤或墨丘利之炮时，获得0.75秒幽灵状态与40额外移动速度。" },
+    .base = .{ .hp = 620, .mp = 375, .hp_regen = 6.0, .mp_regen = 6.0, .ad = 59, .armor = 22, .mr = 30, .attack_speed = 0.658, .ms = 335, .range = 125 },
+    .per = .{ .hp = 109, .mp = 45, .hp_regen = 0.6, .mp_regen = 0.8, .ad = 4.25, .armor = 5.0, .mr = 1.3, .as_pct = 0.03 },
     .projectile_speed = 0,
     .visual_base = .warden,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
-    .build = &.{
-        .dorans_blade,
-        .eclipse,
-        .ionian_boots,
-        .spear_shojin,
-        .black_cleaver,
-        .deaths_dance,
-        .steraks_gage,
-    },
+    .build = &.{ .dorans_blade, .eclipse, .ionian_boots, .spear_shojin, .black_cleaver, .deaths_dance, .steraks_gage },
     .abilities = .{
-        .{
-            .name = "天空之极限",
-            .desc = "跃向目标并重砸地面，造成物理伤害并减速敌人2秒。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 16,
-            .cd_per = 2.5,
-            .mana = 40,
-            .dmg = 60,
-            .dmg_per = 50,
-            .ad = 1.35,
-            .dtype = .physical,
-            .range = hammer_q_range,
-            .radius = hammer_q_radius,
-            .speed = hammer_q_speed,
-            .windup = 0.05,
-            .recover = 0.15,
-            .cc = .slow,
-            .cc_amt = 0.35,
-            .cc_dur = hammer_q_slow_dur,
-        },
-        .{
-            .name = "闪电领域",
-            .desc = "被动：锤形态普攻命中回复法力；主动：4秒内以电弧灼烧周围敌人。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 10,
-            .mana = 40,
-            .dmg = 35,
-            .dmg_per = 15,
-            .ap = 0.25,
-            .dtype = .magic,
-            .radius = hammer_w_radius,
-            .windup = 0,
-            .recover = 0,
-        },
-        .{
-            .name = "雷霆一击",
-            .desc = "猛击敌人造成最大生命值魔法伤害并击退600单位。",
-            .kind = .special,
-            .style = .sunder,
-            .cd = 20,
-            .cd_per = 2.0,
-            .mana = 55,
-            .dmg = 0,
-            .ad = 1.0,
-            .dtype = .magic,
-            .range = hammer_e_range,
-            .windup = 0.25,
-            .recover = 0.1,
-            .push = hammer_e_knockback,
-        },
-        .{
-            .name = "变形：墨丘利之炮",
-            .desc = "切换至炮形态获得500射程，强化下次普攻削减目标20%-35%双抗。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 6,
-            .mana = 0,
-            .windup = 0,
-            .recover = 0,
-        },
+        .{ .name = "天空之极限", .desc = "跃向目标并重砸地面，造成物理伤害并减速敌人2秒。", .kind = .special, .style = .dash_strike, .cd = 16, .cd_per = 2.5, .mana = 40, .dmg = 60, .dmg_per = 50, .ad = 1.35, .dtype = .physical, .range = K.hq_r, .radius = 300, .speed = 1150, .windup = 0.05, .recover = 0.15, .cc = .slow, .cc_amt = 0.35, .cc_dur = 2.0 },
+        .{ .name = "闪电领域", .desc = "被动：锤形态普攻命中回复法力；主动：4秒内以电弧灼烧周围敌人。", .kind = .special, .style = .zone_magic, .cd = 10, .mana = 40, .dmg = 35, .dmg_per = 15, .ap = 0.25, .dtype = .magic, .radius = 350, .windup = 0, .recover = 0 },
+        .{ .name = "雷霆一击", .desc = "猛击敌人造成最大生命值魔法伤害并击退600单位。", .kind = .special, .style = .sunder, .cd = 20, .cd_per = 2.0, .mana = 55, .dmg = 0, .ad = 1.0, .dtype = .magic, .range = 240, .windup = 0.25, .recover = 0.1, .push = 600 },
+        .{ .name = "变形：墨丘利之炮", .desc = "切换至炮形态获得500射程，强化下次普攻削减目标20%-35%双抗。", .kind = .special, .style = .ult_burst, .cd = 6, .mana = 0, .windup = 0, .recover = 0 },
     },
     .alt_abilities = .{
-        .{
-            .name = "电能震荡",
-            .desc = "发射引爆电球；穿过加速之门时提升速度、射程、范围与40%伤害。",
-            .kind = .special,
-            .style = .bolt_phys,
-            .cd = 8,
-            .mana = 60,
-            .dmg = 55,
-            .dmg_per = 55,
-            .ad = 1.2,
-            .dtype = .physical,
-            .range = cannon_q_range,
-            .radius = cannon_q_width,
-            .explode = cannon_q_explode,
-            .speed = cannon_q_speed,
-            .windup = 0.2,
-            .recover = 0.1,
-        },
-        .{
-            .name = "超能电荷",
-            .desc = "下3次普攻攻速达到上限并造成70%-102%攻击力伤害。",
-            .kind = .special,
-            .style = .buff_haste,
-            .cd = 13,
-            .cd_per = 1.6,
-            .mana = 40,
-            .windup = 0,
-            .recover = 0,
-            .buff_dur = cannon_w_dur,
-        },
-        .{
-            .name = "加速之门",
-            .desc = "部署持续4秒的能量门，加速通过的友军并强化电能震荡。",
-            .kind = .special,
-            .style = .wall_field,
-            .cd = 16,
-            .mana = 50,
-            .range = gate_range,
-            .radius = gate_half_width,
-            .windup = 0,
-            .recover = 0,
-            .buff_dur = gate_dur,
-        },
-        .{
-            .name = "变形：墨丘利之锤",
-            .desc = "切换至锤形态，强化下次普攻额外造成魔法伤害。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 6,
-            .mana = 0,
-            .windup = 0,
-            .recover = 0,
-        },
+        .{ .name = "电能震荡", .desc = "发射引爆电球；穿过加速之门时提升速度、射程、范围与40%伤害。", .kind = .special, .style = .bolt_phys, .cd = 8, .mana = 60, .dmg = 55, .dmg_per = 55, .ad = 1.2, .dtype = .physical, .range = K.cq_r, .radius = 60, .explode = 175, .speed = 1450, .windup = 0.2, .recover = 0.1 },
+        .{ .name = "超能电荷", .desc = "下3次普攻攻速达到上限并造成70%-102%攻击力伤害。", .kind = .special, .style = .buff_haste, .cd = 13, .cd_per = 1.6, .mana = 40, .windup = 0, .recover = 0, .buff_dur = 4.0 },
+        .{ .name = "加速之门", .desc = "部署持续4秒的能量门，加速通过的友军并强化电能震荡。", .kind = .special, .style = .wall_field, .cd = 16, .mana = 50, .range = 650, .radius = 200, .windup = 0, .recover = 0, .buff_dur = 4.0 },
+        .{ .name = "变形：墨丘利之锤", .desc = "切换至锤形态，强化下次普攻额外造成魔法伤害。", .kind = .special, .style = .ult_burst, .cd = 6, .mana = 0, .windup = 0, .recover = 0 },
     },
-    .alt_form = .{
-        .range_delta = 375,
-        .proj_speed = 1800,
-        .stats = .{},
-    },
+    .alt_form = .{ .range_delta = 375, .proj_speed = 1800, .stats = .{} },
 };
 
 fn levelTier(level: u8) f32 {
-    if (level >= 16) return 3;
-    if (level >= 11) return 2;
-    if (level >= 6) return 1;
-    return 0;
+    return if (level >= 16) 3 else if (level >= 11) 2 else if (level >= 6) 1 else 0;
 }
-
-fn bonusAd(h: *const comp.Hero, st: data.Stats) f32 {
-    const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, st.ad - base_ad);
+fn bonusAd(h: *const c.comp.Hero, st: c.data.Stats) f32 {
+    return @max(0.0, st.ad - (def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1))));
 }
-
-fn resolveHammerSlam(g: *Game, e: Entity, h: *comp.Hero) void {
+fn resolveHammerSlam(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const rank = h.kit.dyn.u[1];
     h.kit.dyn.u[1] = 0;
     if (rank == 0) return;
-
-    const st = g.w.get(e, .stats).?.*;
     const pos = c.posOf(g, e);
     const a = &def.abilities[0];
-    const dmg = 60.0 + 50.0 * @as(f32, @floatFromInt(rank - 1)) + 1.35 * bonusAd(h, st);
+    const dmg = 60.0 + 50.0 * @as(f32, @floatFromInt(rank - 1)) + 1.35 * bonusAd(h, c.st(g, e).?.*);
     const slow_amt = 0.35 + 0.05 * @as(f32, @floatFromInt(rank - 1));
-
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_q_radius, .a = a, .src = e, .variant = 0 } });
-    const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos, hammer_q_radius, .{});
-    for (targets.slice()) |dst| {
-        const tu = g.w.get(dst, .unit) orelse continue;
-        const total = if (tu.kind.wild()) dmg + 10.0 else dmg;
-        g.hit(.{ .src = e, .dst = dst, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
-        _ = c.effect.applyCc(g, e, dst, .slow, hammer_q_slow_dur, slow_amt);
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 300, .a = a, .src = e, .variant = 0 } });
+    for (c.effect.queryCircle(g, e, c.teamOf(g, e), pos, 300, .{}).slice()) |dst| {
+        const tu = c.unit(g, dst) orelse continue;
+        g.hit(.{ .src = e, .dst = dst, .amount = if (tu.kind.wild()) dmg + 10.0 else dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
+        _ = c.applyCc(g, e, dst, .slow, 2.0, slow_amt);
     }
 }
-
-fn boostShockBlast(p: *comp.Projectile) void {
-    if (p.explode >= cannon_q_boost_explode) return;
-    const ratio = p.left / @max(1.0, p.max_range);
-    p.speed = cannon_q_boost_speed;
-    p.dmg *= cannon_q_boost_mult;
-    p.explode = cannon_q_boost_explode;
-    p.max_range = cannon_q_boost_range;
-    p.left = cannon_q_boost_range * ratio + (cannon_q_boost_range - cannon_q_range);
-    p.size = 64;
-    p.vfx_variant = 2;
-}
-
-fn rayCrossesGate(from: Vec2, to: Vec2, g0: Vec2, g1: Vec2) bool {
-    return c.field.segSegDist(from, to, g0, g1) <= cannon_q_width + 20.0;
-}
-
-pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
-    _ = slot;
+pub fn castVariant(h: *const c.comp.Hero, _: u8) u8 {
     return h.spell.form;
 }
-
-pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
+pub fn onAbilityCast(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8) void {
+    if (!((h.spell.form == 0 and slot == 2) or (h.spell.form == 1 and slot == 0))) return;
     const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
     const dir = c.dirTo(pos, h.cast.at);
-    if (h.spell.form == 0 and slot == 2) {
-        const a = &def.abilities[2];
-        g.fx(pos, .{
-            .kind = .telegraph_rect,
-            .dur = a.windup,
-            .radius = hammer_e_range,
-            .width = 95.0,
-            .dir = dir.angle(),
-            .to = pos.add(dir.mul(hammer_e_range)),
-            .team = team,
-            .color = a.color,
-        });
-    } else if (h.spell.form == 1 and slot == 0) {
-        const a = &def.alt_abilities.?[0];
-        const d = c.dynConst(h);
-        const end_normal = pos.add(dir.mul(cannon_q_range));
-        const boosted = d.f[4] > 0 and rayCrossesGate(pos, end_normal, d.pt[0], d.pt[1]);
-        const q_range = if (boosted) cannon_q_boost_range else cannon_q_range;
-        g.fx(pos, .{
-            .kind = .telegraph_rect,
-            .dur = a.windup,
-            .radius = q_range,
-            .width = cannon_q_width,
-            .dir = dir.angle(),
-            .to = pos.add(dir.mul(q_range)),
-            .team = team,
-            .color = a.color,
-        });
-    }
+    const d = c.dynConst(h);
+    const a = if (h.spell.form == 0) &def.abilities[2] else &def.alt_abilities.?[0];
+    const rng: f32 = if (h.spell.form == 0) 240 else if (d.f[4] > 0 and c.field.segSegDist(pos, pos.add(dir.mul(K.cq_r)), d.pt[0], d.pt[1]) <= 80.0) K.cq_boost else K.cq_r;
+    g.fx(pos, .{ .kind = .telegraph_rect, .dur = a.windup, .radius = rng, .width = if (h.spell.form == 0) 95.0 else 60.0, .dir = dir.angle(), .to = pos.add(dir.mul(rng)), .team = c.teamOf(g, e), .color = a.color });
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (h.rank[3] == 0) h.rank[3] = 1;
     const d = c.dyn(h);
+    const q_def: ?*const c.data.Ability = if (c.data.hero(h.kind).alt_abilities != null) &c.data.hero(h.kind).alt_abilities.?[0] else null;
     d.u[7] = h.spell.form;
-
-    if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
-    if (d.f[3] > 0) {
-        d.f[3] = @max(0.0, d.f[3] - c.dt);
-        if (d.f[3] <= 0) d.u[2] = 0;
-    }
-    if (d.f[5] > 0) {
-        d.f[5] = @max(0.0, d.f[5] - c.dt);
-        if (d.f[5] <= 0) d.u[4] = 0;
-    }
-
+    c.tickDown(&d.f[0], c.dt);
+    if (c.tickWindow(&d.f[3])) d.u[2] = 0;
+    if (c.tickWindow(&d.f[5])) d.u[4] = 0;
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .proj)) |pr| {
             d.pt[3] = c.posOf(g, d.ent[0]);
-            d.f[6] = pr.dmg;
-            d.f[7] = pr.explode;
-            d.f[8] = pr.dir.angle();
-            d.f[9] = @floatFromInt(pr.vfx_variant);
-            d.f[10] = pr.left;
-        } else {
-            const q_def = &def.alt_abilities.?[0];
+            d.f[6..11].* = .{ pr.dmg, pr.explode, pr.dir.angle(), @floatFromInt(pr.vfx_variant), pr.left };
+        } else if (q_def) |qd| {
             var exploded = false;
-            for (g.events.items) |ev| {
-                if (ev == .area and ev.area.src.eql(e) and ev.area.a == q_def) {
-                    exploded = true;
-                    break;
-                }
-            }
-            if (!exploded and d.f[10] <= cannon_q_boost_speed * c.dt * 1.5 and d.f[7] > 0) {
-                const variant: u8 = if (d.f[9] >= 1.5) 2 else 1;
-                g.emit(.{ .area = .{ .p = d.pt[3], .dir = d.f[8], .radius = d.f[7], .a = q_def, .src = e, .variant = variant } });
-                _ = c.circleHit(g, e, d.pt[3], d.f[7], q_def, d.f[6], .{}, .{});
-            }
+            for (g.events.items) |ev| exploded = exploded or (ev == .area and ev.area.src.eql(e) and ev.area.a == qd);
+            if (!exploded and d.f[10] <= 2350 * c.dt * 1.5 and d.f[7] > 0) _ = c.burstHit(g, e, d.pt[3], d.f[7], qd, d.f[6], .{ .dir = d.f[8], .variant = if (d.f[9] >= 1.5) 2 else 1 });
             d.ent[0] = .none;
-        }
+        } else d.ent[0] = .none;
     }
-
-    if (d.u[1] > 0) {
-        if (g.w.get(e, .mover)) |m| {
-            if (m.dash_t <= 0) resolveHammerSlam(g, e, h);
-        } else {
-            resolveHammerSlam(g, e, h);
-        }
-    }
-
+    if (d.u[1] > 0 and (if (c.mov(g, e)) |m| m.dash_t <= 0 else true)) resolveHammerSlam(g, e, h);
     if (d.f[1] > 0) {
-        d.f[1] = @max(0.0, d.f[1] - c.dt);
+        c.tickDown(&d.f[1], c.dt);
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) {
             d.f[2] += 1.0;
-            const rank = @max(@as(u8, 1), d.u[0]);
-            const st = g.w.get(e, .stats).?.*;
-            const dmg = 35.0 + 15.0 * @as(f32, @floatFromInt(rank - 1)) + 0.25 * st.ap;
-            const pos = c.posOf(g, e);
-            const a = &def.abilities[1];
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_w_radius, .a = a, .src = e, .variant = 0 } });
-            _ = c.circleHit(g, e, pos, hammer_w_radius, a, dmg, .{}, .{});
+            _ = c.burstHit(g, e, c.posOf(g, e), 350, &def.abilities[1], 35.0 + 15.0 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[0]) - 1)) + 0.25 * c.st(g, e).?.ap, .{});
         }
     }
-
     if (d.f[4] > 0) {
-        d.f[4] = @max(0.0, d.f[4] - c.dt);
-        const my_team = c.teamOf(g, e);
-        const ms_rank = @max(@as(u8, 1), d.u[6]);
-        const ms_bonus = 0.30 + 0.05 * @as(f32, @floatFromInt(ms_rank - 1));
-        for (g.heroes[my_team]) |ally| {
-            if (g.aliveUnit(ally) == null) continue;
-            const ap = c.posOf(g, ally);
-            if (Vec2.segDist(ap, d.pt[0], d.pt[1]) <= 95.0) {
-                if (g.w.get(ally, .buffs)) |b| {
-                    b.add(.{ .kind = .ms, .value = ms_bonus, .time = gate_ms_dur, .dur = gate_ms_dur });
-                }
-            }
-        }
+        c.tickDown(&d.f[4], c.dt);
+        const ms_bonus = 0.30 + 0.05 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[6]) - 1));
+        for (g.heroes[c.teamOf(g, e)]) |ally| if (g.aliveUnit(ally) != null and c.Vec2.segDist(c.posOf(g, ally), d.pt[0], d.pt[1]) <= 95.0) c.addMs(g, ally, ms_bonus, 3.0, true);
         var pq = g.w.query(&.{ .proj, .pos });
         while (pq.next()) |pr| {
             const p = pr.get(.proj);
-            const cannon_q_def: ?*const data.Ability = if (data.hero(h.kind).alt_abilities != null) &data.hero(h.kind).alt_abilities.?[0] else null;
-            if (!p.src.eql(e) or cannon_q_def == null or p.ability != cannon_q_def.?) continue;
+            if (!p.src.eql(e) or q_def == null or p.ability != q_def.?) continue;
             const pp = pr.get(.pos).p;
-            if (Vec2.segDist(pp, d.pt[0], d.pt[1]) <= p.width + 65.0) {
-                if (p.vfx_variant != 2) {
-                    boostShockBlast(p);
-                    g.fx(pp, .{ .kind = .ring, .dur = 0.22, .radius = 105, .color = style.vfx_pal.violet });
+            if (c.Vec2.segDist(pp, d.pt[0], d.pt[1]) <= p.width + 65.0 and p.vfx_variant != 2) {
+                if (p.explode < 250) {
+                    const ratio = p.left / @max(1.0, p.max_range);
+                    p.speed = 2350;
+                    p.dmg *= 1.4;
+                    p.explode = 250;
+                    p.max_range = K.cq_boost;
+                    p.left = K.cq_boost * ratio + (K.cq_boost - K.cq_r);
+                    p.size = 64;
+                    p.vfx_variant = 2;
                 }
+                g.fx(pp, .{ .kind = .ring, .dur = 0.22, .radius = 105, .color = c.style.vfx_pal.violet });
             }
         }
     }
 }
 
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     const d = c.dynConst(h);
-    if (d.u[4] > 0 and d.f[5] > 0) {
-        s.as_pct += 3.0;
-    }
+    if (d.u[4] > 0 and d.f[5] > 0) s.as_pct += 3.0;
 }
-
-pub fn ghost(h: *const comp.Hero) bool {
+pub fn ghost(h: *const c.comp.Hero) bool {
     return c.dynConst(h).f[0] > 0;
 }
-
-pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
+pub fn canCastDuringDash(h: *const c.comp.Hero, slot: u8) bool {
     return h.spell.form == 0 and slot == 1;
 }
-
-pub fn empoweredAttack(_: *const Game, _: Entity, h: *const comp.Hero) bool {
+pub fn empoweredAttack(_: *const c.Game, _: c.Entity, h: *const c.comp.Hero) bool {
     const d = c.dynConst(h);
     return (d.u[2] > 0 and d.f[3] > 0) or (d.u[4] > 0 and d.f[5] > 0);
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
     const d = c.dyn(h);
-    const st = g.w.get(e, .stats).?.*;
+    const st = c.st(g, e).?.*;
     var mod: c.kit_api.BasicAttackMod = .{};
-
     if (d.u[4] > 0 and d.f[5] > 0) {
         d.u[4] -= 1;
         if (d.u[4] == 0) d.f[5] = 0;
-        const w_rank = @max(@as(u8, 1), d.u[5]);
-        const mult = 0.70 + 0.08 * @as(f32, @floatFromInt(w_rank - 1));
-        mod.bonus += st.ad * (mult - 1.0);
+        mod.bonus += st.ad * (0.70 + 0.08 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[5]) - 1)) - 1.0);
         mod.hit_style = .bolt_phys;
         mod.vfx_slot = 1;
         mod.vfx_variant = 1;
     }
-
     if (d.u[2] > 0 and d.f[3] > 0) {
         d.u[2] = 0;
         d.f[3] = 0;
-        const tier = levelTier(h.level);
         if (h.spell.form == 0) {
-            if (g.w.get(target, .unit)) |tu| if (!tu.kind.structure()) {
-                mod.magic_bonus += 25.0 + 40.0 * tier + 0.25 * st.ap;
+            if (c.unit(g, target)) |tu| if (!tu.kind.structure()) {
+                mod.magic_bonus += 25.0 + 40.0 * levelTier(h.level) + 0.25 * st.ap;
                 mod.hit_style = .sunder;
             };
         } else {
@@ -448,339 +159,164 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
             }
         }
     }
-
     return mod;
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, _: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    if (h.spell.form == 0 and h.rank[1] > 0) {
-        const st = g.w.get(e, .stats).?.*;
-        const restore = 15.0 + 2.0 * @as(f32, @floatFromInt(h.rank[1] - 1));
-        h.mp = @min(st.mp, h.mp + restore);
-    }
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, _: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    if (h.spell.form == 0 and h.rank[1] > 0) h.mp = @min(c.st(g, e).?.mp, h.mp + 15.0 + 2.0 * @as(f32, @floatFromInt(h.rank[1] - 1)));
 }
-
-pub fn onDamageDealt(g: *Game, _: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, _: f32, flags: comp.DamageFlags) void {
+pub fn onDamageDealt(g: *c.Game, _: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     const d = c.dyn(h);
     if (flags.basic and d.u[3] > 0) {
         d.u[3] = 0;
-        if (!tu.kind.structure()) {
-            const tier = levelTier(h.level);
-            const shred_frac = 0.20 + 0.05 * tier;
-            if (g.w.get(dst, .stats)) |dst_st| {
-                if (g.w.get(dst, .buffs)) |b| {
-                    b.add(.{
-                        .kind = .stats,
-                        .stats = .{
-                            .armor = -(dst_st.armor * shred_frac),
-                            .mr = -(dst_st.mr * shred_frac),
-                        },
-                        .time = 5.0,
-                    });
-                }
-            }
-        }
+        if (!tu.kind.structure()) if (c.st(g, dst)) |dst_st| {
+            const shred_frac = 0.20 + 0.05 * levelTier(h.level);
+            c.addBuff(g, dst, .{ .kind = .stats, .stats = .{ .armor = -(dst_st.armor * shred_frac), .mr = -(dst_st.mr * shred_frac) }, .time = 5.0 });
+        };
     }
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, _: ?Vec2) bool {
-    if (h.spell.form == 0 and slot == 0) {
-        if (g.w.get(e, .buffs)) |b| if (c.effect.blocksDash(b)) return false;
-    }
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, _: ?c.Vec2) bool {
+    if (h.spell.form == 0 and slot == 0) if (c.buf(g, e)) |b| if (c.effect.blocksDash(b)) return false;
     return true;
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const d = c.dyn(h);
-    const pos = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-
-    if (ctx.slot == 3) {
-        c.spellbook.toggleForm(g, e);
-        const r_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
-        h.cd[3] = r_cd;
-        h.cd_max[3] = r_cd;
-        if (g.w.get(e, .buffs)) |b| {
-            b.add(.{ .kind = .stats, .stats = .{ .ms = capacitor_ms }, .time = capacitor_dur });
-        }
-        d.f[0] = capacitor_dur;
-        d.u[2] = if (h.spell.form == 0) 1 else 2;
-        d.u[7] = h.spell.form;
-        d.f[3] = transform_empower_dur;
-        return;
-    }
-
-    if (h.spell.form == 0) {
-        switch (ctx.slot) {
-            0 => {
-                const enemy = c.nearestEnemy(g, e, ctx.cursor, 180);
-                const dest = if (!enemy.isNone() and c.posOf(g, enemy).dist(pos) <= hammer_q_range)
-                    c.posOf(g, enemy)
-                else
-                    pos.add(c.dirTo(pos, ctx.cursor).mul(@min(pos.dist(ctx.cursor), hammer_q_range)));
-
-                d.u[1] = ctx.spell.rank;
-                if (!c.effect.dashUnit(g, e, .{
-                    .cursor = dest,
-                    .range = hammer_q_range,
-                    .speed = hammer_q_speed,
-                    .slot = 255,
-                    .wall_mode = .cross_if_landable,
-                    .arc_h = hammer_q_arc_h,
-                })) {
-                    resolveHammerSlam(g, e, h);
-                }
-            },
-            1 => {
-                d.u[0] = ctx.spell.rank;
-                d.f[1] = hammer_w_dur;
-                d.f[2] = 0;
-                g.fields.clearSlot(g, e, 1);
-                if (g.fields.spawnGroundZone(e, team, pos, hammer_w_radius, hammer_w_dur, 0, 0, .magic)) |fidx| {
-                    g.fields.list[fidx].follow_owner = true;
-                    g.fields.list[fidx].slot = 1;
-                }
-            },
-            2 => {
-                var tgt = c.nearestEnemy(g, e, ctx.cursor, 180);
-                if (tgt.isNone() or c.posOf(g, tgt).dist(pos) > hammer_e_range + 60.0) {
-                    tgt = c.nearestEnemy(g, e, pos, hammer_e_range + 40.0);
-                }
-                if (tgt.isNone()) return;
-                const tu = g.w.get(tgt, .unit) orelse return;
-                const thp = g.w.get(tgt, .health) orelse return;
-                const pct: f32 = switch (ctx.spell.rank) {
-                    1 => 0.08,
-                    2 => 0.10,
-                    3 => 0.13,
-                    4 => 0.16,
-                    else => 0.19,
-                };
-                var dmg = thp.max * pct + bonusAd(h, ctx.stats);
-                if (tu.kind.wild()) {
-                    const cap = 100.0 + 100.0 * @as(f32, @floatFromInt(ctx.spell.rank));
-                    dmg = @min(dmg, cap);
-                }
-                g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                _ = c.effect.applyCc(g, e, tgt, .knockup, 0.4, 0);
-                c.effect.displaceUnit(g, tgt, pos, hammer_e_knockback);
-                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = c.dirTo(pos, c.posOf(g, tgt)).angle(), .radius = 160, .a = ctx.spell.def, .src = e, .push = hammer_e_knockback, .variant = 0 } });
-            },
-            else => {},
-        }
-    } else {
-        switch (ctx.slot) {
-            0 => {
-                const dir = c.dirTo(pos, ctx.cursor);
-                const base_dmg = 55.0 + 55.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)) + 1.20 * bonusAd(h, ctx.stats);
-
-                const u_rad = if (g.w.get(e, .unit)) |u| u.radius else 0;
-                const start_p = pos.add(dir.mul(u_rad));
-                const q_e = c.projectile.spawnLinear(g, .{
-                    .src = e,
-                    .team = team,
-                    .start = start_p,
-                    .dir = dir,
-                    .speed = cannon_q_speed,
-                    .range = cannon_q_range,
-                    .width = cannon_q_width,
-                    .dmg = base_dmg,
-                    .dtype = .physical,
-                    .pierce = false,
-                    .explode = cannon_q_explode,
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .size = 42,
-                    .vfx_slot = 0,
-                    .vfx_variant = 1,
-                });
-                d.ent[0] = q_e;
-                d.pt[3] = start_p;
-                d.f[6] = base_dmg;
-                d.f[7] = cannon_q_explode;
-                d.f[8] = dir.angle();
-                d.f[9] = 1.0;
-                d.f[10] = cannon_q_range;
-            },
-            1 => {
-                d.u[4] = cannon_w_charges;
-                d.u[5] = ctx.spell.rank;
-                d.f[5] = cannon_w_dur;
-                if (g.w.get(e, .attack)) |at| at.cd = 0;
-            },
-            2 => {
-                const to = ctx.cursor.sub(pos);
-                const dir = to.norm();
-                const dist = @min(to.len(), gate_range);
-                const center = pos.add(dir.mul(dist));
-                const perp = Vec2.init(-dir.y, dir.x);
-                d.pt[0] = center.sub(perp.mul(gate_half_width));
-                d.pt[1] = center.add(perp.mul(gate_half_width));
-                d.pt[2] = center;
-                d.f[4] = gate_dur;
-                d.u[6] = ctx.spell.rank;
-                g.fields.clearSlot(g, e, 2);
-                if (g.fields.spawnGroundZone(e, team, d.pt[0], gate_half_width, gate_dur, 0, 0, .magic)) |fidx| {
-                    g.fields.list[fidx].shape = .segment;
-                    g.fields.list[fidx].p2 = d.pt[1];
-                    g.fields.list[fidx].half_width = 75.0;
-                    g.fields.list[fidx].slot = 2;
-                }
-            },
-            else => {},
-        }
+    const d = c.dyn(ctx.h);
+    const pos = c.posOf(ctx.g, ctx.e);
+    switch (if (ctx.slot == 3) @as(u8, 3) else ctx.slot + ctx.h.spell.form * 4) {
+        0 => {
+            const enemy = c.nearestEnemy(ctx.g, ctx.e, ctx.cursor, 180);
+            const dest = if (!enemy.isNone() and c.posOf(ctx.g, enemy).dist(pos) <= K.hq_r) c.posOf(ctx.g, enemy) else pos.add(c.dirTo(pos, ctx.cursor).mul(@min(pos.dist(ctx.cursor), K.hq_r)));
+            d.u[1] = ctx.spell.rank;
+            if (!c.dashUnit(ctx.g, ctx.e, .{ .cursor = dest, .range = K.hq_r, .speed = 1150, .wall_mode = .cross_if_landable, .arc_h = 2.5 })) resolveHammerSlam(ctx.g, ctx.e, ctx.h);
+        },
+        1 => {
+            d.u[0] = ctx.spell.rank;
+            d.f[1..3].* = .{ 4.0, 0 };
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
+            _ = c.spawnZone(ctx.g, ctx.e, pos, 350, 4.0, .{ .slot = 1, .follow_owner = true });
+        },
+        2 => {
+            var tgt = c.nearestEnemy(ctx.g, ctx.e, ctx.cursor, 180);
+            if (tgt.isNone() or c.posOf(ctx.g, tgt).dist(pos) > 300.0) tgt = c.nearestEnemy(ctx.g, ctx.e, pos, 280.0);
+            if (tgt.isNone()) return;
+            const tu = c.unit(ctx.g, tgt) orelse return;
+            const thp = c.hp(ctx.g, tgt) orelse return;
+            var dmg = thp.max * ([5]f32{ 0.08, 0.10, 0.13, 0.16, 0.19 })[c.rankIdx(ctx.spell.rank, 5)] + bonusAd(ctx.h, ctx.stats);
+            if (tu.kind.wild()) dmg = @min(dmg, 100.0 + 100.0 * @as(f32, @floatFromInt(ctx.spell.rank)));
+            ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
+            _ = c.applyCc(ctx.g, ctx.e, tgt, .knockup, 0.4, 0);
+            c.displaceUnit(ctx.g, tgt, pos, 600);
+            ctx.g.emit(.{ .area = .{ .p = c.posOf(ctx.g, tgt), .dir = c.dirTo(pos, c.posOf(ctx.g, tgt)).angle(), .radius = 160, .a = ctx.spell.def, .src = ctx.e, .push = 600, .variant = 0 } });
+        },
+        3 => {
+            c.spellbook.toggleForm(ctx.g, ctx.e);
+            const r_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
+            ctx.h.cd[3] = r_cd;
+            ctx.h.cd_max[3] = r_cd;
+            c.addBuff(ctx.g, ctx.e, .{ .kind = .stats, .stats = .{ .ms = 40 }, .time = 0.75 });
+            d.f[0] = 0.75;
+            d.u[2] = if (ctx.h.spell.form == 0) 1 else 2;
+            d.u[7] = ctx.h.spell.form;
+            d.f[3] = 5.0;
+        },
+        4 => {
+            const dir = c.dirTo(pos, ctx.cursor);
+            const base_dmg = 55.0 + 55.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)) + 1.20 * bonusAd(ctx.h, ctx.stats);
+            const start_p = pos.add(dir.mul(c.radiusOf(ctx.g, ctx.e)));
+            d.ent[0] = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, base_dmg, .{ .start = start_p, .dir = dir, .speed = 1450, .range = K.cq_r, .width = 60, .dtype = .physical, .pierce = false, .explode = 175, .color = ctx.spell.def.color, .size = 42, .vfx_slot = 0, .vfx_variant = 1 });
+            d.pt[3] = start_p;
+            d.f[6..11].* = .{ base_dmg, 175, dir.angle(), 1.0, K.cq_r };
+        },
+        5 => {
+            d.u[4..6].* = .{ 3, ctx.spell.rank };
+            d.f[5] = 4.0;
+            if (c.atk(ctx.g, ctx.e)) |at| at.cd = 0;
+        },
+        6 => {
+            const to = ctx.cursor.sub(pos);
+            const dir = to.norm();
+            const center = pos.add(dir.mul(@min(to.len(), 650)));
+            const perp = c.Vec2.init(-dir.y, dir.x);
+            d.pt[0..3].* = .{ center.sub(perp.mul(200)), center.add(perp.mul(200)), center };
+            d.f[4] = 4.0;
+            d.u[6] = ctx.spell.rank;
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 2);
+            if (c.spawnZone(ctx.g, ctx.e, d.pt[0], 200, 4.0, .{ .slot = 2 })) |f| {
+                f.shape = .segment;
+                f.p2 = d.pt[1];
+                f.half_width = 75.0;
+            }
+        },
+        else => {},
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const p = ctx.p;
-    const slot = ctx.slot;
-    const dist = ctx.dist;
     const aim_p = ctx.tp.add(ctx.vel.mul(0.2));
-    if (ctx.h.spell.form == 0) {
-        if (slot == 0 and dist <= hammer_q_range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
-            return true;
-        }
-        if (slot == 1 and dist <= hammer_w_radius * 0.95) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
-            return true;
-        }
-        if (slot == 2 and dist <= hammer_e_range + 40) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp } });
-            return true;
-        }
-        if (slot == 3 and dist > hammer_q_range and dist <= cannon_q_range) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
-            return true;
-        }
-    } else {
-        if (slot == 2 and dist <= cannon_q_boost_range * 0.85 and ctx.h.cd[0] <= 0.5) {
-            const gate_p = p.add(c.dirTo(p, aim_p).mul(160));
-            g.command(e, .{ .cast = .{ .slot = 2, .at = gate_p } });
-            return true;
-        }
-        if (slot == 0 and dist <= cannon_q_boost_range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
-            return true;
-        }
-        if (slot == 1 and dist <= ctx.st.range + 60) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
-            return true;
-        }
-        if (slot == 3 and dist <= 420) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
-            return true;
-        }
-    }
+    return switch (if (ctx.h.spell.form == 0) ctx.slot else ctx.slot + 4) {
+        0 => c.aiCast(ctx, K.hq_r * 0.92, aim_p),
+        1 => c.aiSelf(ctx, 350 * 0.95),
+        2 => c.aiTarget(ctx, 280),
+        3 => c.aiBand(ctx, K.hq_r, K.cq_r, ctx.p),
+        4 => c.aiCast(ctx, K.cq_boost * 0.9, aim_p),
+        5 => c.aiSelf(ctx, ctx.st.range + 60),
+        6 => if (ctx.h.cd[0] <= 0.5) c.aiCast(ctx, K.cq_boost * 0.85, ctx.p.add(c.dirTo(ctx.p, aim_p).mul(160))) else false,
+        7 => c.aiSelf(ctx, 420),
+        else => false,
+    };
+}
+const expect = c.std.testing.expect;
+fn hasProjVar(g: *c.Game, src: c.Entity, v: u8) bool {
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(src) and pr.get(.proj).vfx_slot == 0 and pr.get(.proj).vfx_variant == v) return true;
     return false;
 }
-
+fn hasField(g: *c.Game, owner: c.Entity, slot: u8, seg: bool, follow: bool) bool {
+    for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.owner.eql(owner) and f.slot == slot and (!seg or f.shape == .segment) and (!follow or f.follow_owner)) return true;
+    return false;
+}
+fn step(r: *c.Rig, s: u8, at: c.Vec2, sec: f32) void {
+    r.cast(s, at);
+    if (sec <= 0) r.tick() else r.run(sec);
+}
 test "jayce kit" {
-    if (!@hasField(data.HeroKind, "jayce")) {
-        try std.testing.expect(def.alt_abilities != null);
-        try std.testing.expect(def.alt_form != null);
-        try std.testing.expectEqual(@as(f32, 0), def.projectile_speed);
-        try std.testing.expectEqual(@as(f32, 375), def.alt_form.?.range_delta);
-        try std.testing.expectEqual(@as(f32, 1800), def.alt_form.?.proj_speed);
-        return;
-    }
-
-    const g = try c.testDuel(@field(data.HeroKind, "jayce"));
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-    const hp_foe = g.w.get(foe, .health).?;
-    const start_hp = hp_foe.hp;
-    const h = g.w.get(p, .hero).?;
-
-    try std.testing.expectEqual(@as(u8, 0), h.spell.form);
-    try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
-    try std.testing.expectEqual(@as(f32, 125), g.w.get(p, .stats).?.range);
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.2);
-    try std.testing.expectEqual(@as(u8, 1), h.spell.form);
-    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
-    try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[2]);
-    try std.testing.expect(ghost(h));
-    try std.testing.expectEqual(@as(f32, 500), g.w.get(p, .stats).?.range);
-    try std.testing.expectEqual(@as(f32, 1800), g.w.get(p, .attack).?.proj_speed);
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 7300, .y = 7000 });
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7300, .y = 7000 } } });
-    c.runSim(g, 0.25);
-    var saw_normal_q = false;
-    var pq0 = g.w.query(&.{.proj});
-    while (pq0.next()) |pr| {
-        const qp = pr.get(.proj);
-        if (qp.src.eql(p) and qp.vfx_slot == 0 and qp.vfx_variant == 1) saw_normal_q = true;
-    }
-    try std.testing.expect(saw_normal_q);
-    c.runSim(g, 0.7);
+    try expect(def.alt_abilities != null and def.alt_form != null and def.projectile_speed == 0 and def.alt_form.?.range_delta == 375 and def.alt_form.?.proj_speed == 1800);
+    var r = try c.Rig.init(.jayce);
+    defer r.deinit();
+    r.maxFoe();
+    const start_hp = r.foeHp(r.foe);
+    const h = c.hero(r.g, r.me).?;
+    try expect(h.spell.form == 0 and castVariant(h, 0) == 0 and c.st(r.g, r.me).?.range == 125);
+    step(&r, 3, r.myPos(), 0.2);
+    try expect(h.spell.form == 1 and castVariant(h, 0) == 1 and h.kit.dyn.u[2] == 2 and ghost(h) and c.st(r.g, r.me).?.range == 500 and c.atk(r.g, r.me).?.proj_speed == 1800);
+    r.meAt(6400, 7000);
+    r.foeAt(7300, 7000);
+    step(&r, 0, .{ .x = 7300, .y = 7000 }, 0.25);
+    try expect(hasProjVar(r.g, r.me, 1));
+    r.run(0.7);
     h.cd[0] = 0;
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 7700, .y = 7000 });
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.1);
-    var saw_gate = false;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2 and f.shape == .segment) saw_gate = true;
-    }
-    try std.testing.expect(saw_gate);
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7700, .y = 7000 } } });
-    c.runSim(g, 0.25);
-    var saw_boosted_q = false;
-    var pq = g.w.query(&.{.proj});
-    while (pq.next()) |pr| {
-        const qp = pr.get(.proj);
-        if (qp.src.eql(p) and qp.vfx_slot == 0 and qp.vfx_variant == 2) saw_boosted_q = true;
-    }
-    try std.testing.expect(saw_boosted_q);
-    c.runSim(g, 0.8);
-    try std.testing.expect(hp_foe.hp < start_hp);
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
-    g.tick();
-    try std.testing.expect(empoweredAttack(g, p, h));
-    try std.testing.expectEqual(@as(u8, 3), h.kit.dyn.u[4]);
-    const w_mod = modifyBasicAttack(g, p, h, foe);
-    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
-    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_variant);
-
-    c.runSim(g, 6.0);
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.2);
-    try std.testing.expectEqual(@as(u8, 0), h.spell.form);
-    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[2]);
-
-    g.teleport(p, .{ .x = 6950, .y = 6950 });
-    g.teleport(foe, .{ .x = 7100, .y = 7100 });
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7100 } } });
-    c.runSim(g, 0.1);
-    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.25);
-    var saw_w_field = false;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 1 and f.follow_owner) saw_w_field = true;
-    }
-    try std.testing.expect(saw_w_field);
-    c.runSim(g, 0.55);
-    const pre_e_dist = c.posOf(g, p).dist(c.posOf(g, foe));
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.65);
-    try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) > pre_e_dist + 200.0);
+    r.meAt(6400, 7000);
+    r.foeAt(7700, 7000);
+    step(&r, 2, .{ .x = 6650, .y = 7000 }, 0.1);
+    try expect(hasField(r.g, r.me, 2, true, false));
+    step(&r, 0, .{ .x = 7700, .y = 7000 }, 0.25);
+    try expect(hasProjVar(r.g, r.me, 2));
+    r.run(0.8);
+    try expect(r.foeHp(r.foe) < start_hp);
+    step(&r, 1, r.myPos(), 0);
+    try expect(empoweredAttack(r.g, r.me, h) and h.kit.dyn.u[4] == 3);
+    const w_mod = modifyBasicAttack(r.g, r.me, h, r.foe);
+    try expect(w_mod.vfx_slot == 1 and w_mod.vfx_variant == 1);
+    r.run(6.0);
+    step(&r, 3, r.myPos(), 0.2);
+    try expect(h.spell.form == 0 and h.kit.dyn.u[2] == 1);
+    r.meAt(6950, 6950);
+    r.foeAt(7100, 7100);
+    step(&r, 0, .{ .x = 7100, .y = 7100 }, 0.1);
+    try expect(c.mov(r.g, r.me).?.dash_arc_h > 1.0);
+    step(&r, 1, r.myPos(), 0.25);
+    try expect(hasField(r.g, r.me, 1, false, true));
+    r.run(0.55);
+    const pre_e_dist = r.myPos().dist(r.foePos());
+    step(&r, 2, r.foePos(), 0.65);
+    try expect(r.myPos().dist(r.foePos()) > pre_e_dist + 200.0);
 }

@@ -1,32 +1,6 @@
 const c = @import("common.zig");
-const style = @import("../../style.zig");
-const std = c.std;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
 
-const q_range: f32 = 900;
-const q_radius: f32 = 260;
-const q_speed: f32 = 1300;
-const w_radius: f32 = 800;
-const w_dur: f32 = 2.5;
-const e_range: f32 = 1300;
-const e_speed: f32 = 1200;
-const e_width: f32 = 70;
-const e_cc_dur: f32 = 1.25;
-const r_range: f32 = 1300;
-const r_speed: f32 = 1600;
-const r_width: f32 = 110;
-const echo_delay: f32 = 0.25;
-const note_dur: f32 = 6.0;
-const max_notes: u8 = 20;
-
-const tag_echo_q: u8 = 10;
-const tag_echo_w: u8 = 11;
-const tag_echo_e: u8 = 12;
-const tag_w_heal: u8 = 13;
-const tag_r_wave: u8 = 14;
-const tag_q_detonate: u8 = 15;
+const K = .{ .q_rng = @as(f32, 900), .q_rad = @as(f32, 260), .q_spd = @as(f32, 1300), .w_rad = @as(f32, 800), .w_dur = @as(f32, 2.5), .e_rng = @as(f32, 1300), .e_spd = @as(f32, 1200), .e_w = @as(f32, 70), .r_rng = @as(f32, 1300), .r_spd = @as(f32, 1600), .r_w = @as(f32, 110), .tag_eq = @as(u8, 10), .tag_ew = @as(u8, 11), .tag_ee = @as(u8, 12), .tag_wh = @as(u8, 13), .tag_rw = @as(u8, 14), .tag_qd = @as(u8, 15) };
 
 pub const def: c.data.HeroDef = .{
     .name = "萨勒芬妮",
@@ -34,196 +8,61 @@ pub const def: c.data.HeroDef = .{
     .role = "辅助 · 法师",
     .lore = "以共鸣歌声串联舞台与人群，用双重回响掌控消耗、保护与团战开团。",
     .passive = .{ "舞台存在感", "基础技能叠满 2 层回响后会再次释放；施法为自身与周围友军积攒音符，强化下次普攻射程并附带额外魔法伤害。" },
-    .base = .{
-        .hp = 570,
-        .mp = 450,
-        .hp_regen = 5.5,
-        .mp_regen = 8.0,
-        .ad = 50,
-        .armor = 26,
-        .mr = 30,
-        .attack_speed = 0.669,
-        .ms = 330,
-        .range = 525,
-    },
-    .per = .{
-        .hp = 104,
-        .mp = 25,
-        .hp_regen = 0.6,
-        .mp_regen = 0.95,
-        .ad = 3.0,
-        .armor = 4.2,
-        .mr = 1.3,
-        .as_pct = 0.02,
-    },
+    .base = .{ .hp = 570, .mp = 450, .hp_regen = 5.5, .mp_regen = 8.0, .ad = 50, .armor = 26, .mr = 30, .attack_speed = 0.669, .ms = 330, .range = 525 },
+    .per = .{ .hp = 104, .mp = 25, .hp_regen = 0.6, .mp_regen = 0.95, .ad = 3.0, .armor = 4.2, .mr = 1.3, .as_pct = 0.02 },
     .projectile_speed = 1600,
-    .abilities = .{
-        .{
-            .name = "高音",
-            .desc = "向目标区域发射音符造成 60/85/110/135/160 (+50% 法强) 魔法伤害，按目标已损生命至多提升 75% 伤害。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 8,
-            .cd_per = 0.5,
-            .mana = 60,
-            .dmg = 60,
-            .dmg_per = 25,
-            .ap = 0.50,
-            .dtype = .magic,
-            .range = q_range,
-            .radius = q_radius,
-            .speed = q_speed,
-            .windup = 0.25,
-            .recover = 0.15,
-        },
-        .{
-            .name = "环绕音效",
-            .desc = "为自身提供 20% (+2%/100 法强) 移速与护盾，为周围友军提供 8% (+0.8%/100 法强) 移速与护盾；护盾结束时治疗周围友军。",
-            .kind = .special,
-            .style = .buff_shield,
-            .cd = 22,
-            .mana = 70,
-            .range = w_radius,
-            .radius = w_radius,
-            .shield = 60,
-            .shield_per = 20,
-            .buff_dur = w_dur,
-            .windup = 0.20,
-            .recover = 0.10,
-        },
-        .{
-            .name = "节拍下降",
-            .desc = "发射穿透音波造成 70/100/130/160/190 (+50% 法强) 魔法伤害并减速 99%；对已减速敌人变为禁锢。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 11,
-            .cd_per = 0.5,
-            .mana = 60,
-            .dmg = 70,
-            .dmg_per = 30,
-            .ap = 0.50,
-            .dtype = .magic,
-            .range = e_range,
-            .radius = e_width,
-            .speed = e_speed,
-            .pierce = true,
-            .windup = 0.25,
-            .recover = 0.15,
-        },
-        .{
-            .name = "再来",
-            .desc = "发射魅惑冲击波造成 150/200/250 (+40% 法强) 魔法伤害、魅惑 1.25/1.5/1.75 秒并施加递增减速，命中友军获得 4 层音符。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 160,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 150,
-            .dmg_per = 50,
-            .ap = 0.40,
-            .dtype = .magic,
-            .range = r_range,
-            .radius = r_width,
-            .speed = r_speed,
-            .pierce = true,
-            .windup = 0.50,
-            .recover = 0.20,
-        },
-    },
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .ionian_boots, .rylais, .liandrys, .rabadons, .zhonyas, .void_staff },
+    .abilities = .{
+        .{ .name = "高音", .desc = "向目标区域发射音符造成 60/85/110/135/160 (+50% 法强) 魔法伤害，按目标已损生命至多提升 75% 伤害。", .kind = .special, .style = .zone_magic, .cd = 8, .cd_per = 0.5, .mana = 60, .dmg = 60, .dmg_per = 25, .ap = 0.50, .dtype = .magic, .range = K.q_rng, .radius = K.q_rad, .speed = K.q_spd, .windup = 0.25, .recover = 0.15 },
+        .{ .name = "环绕音效", .desc = "为自身提供 20% (+2%/100 法强) 移速与护盾，为周围友军提供 8% (+0.8%/100 法强) 移速与护盾；护盾结束时治疗周围友军。", .kind = .special, .style = .buff_shield, .cd = 22, .mana = 70, .range = K.w_rad, .radius = K.w_rad, .shield = 60, .shield_per = 20, .buff_dur = K.w_dur, .windup = 0.20, .recover = 0.10 },
+        .{ .name = "节拍下降", .desc = "发射穿透音波造成 70/100/130/160/190 (+50% 法强) 魔法伤害并减速 99%；对已减速敌人变为禁锢。", .kind = .special, .style = .bolt_magic, .cd = 11, .cd_per = 0.5, .mana = 60, .dmg = 70, .dmg_per = 30, .ap = 0.50, .dtype = .magic, .range = K.e_rng, .radius = K.e_w, .speed = K.e_spd, .pierce = true, .windup = 0.25, .recover = 0.15 },
+        .{ .name = "再来", .desc = "发射魅惑冲击波造成 150/200/250 (+40% 法强) 魔法伤害、魅惑 1.25/1.5/1.75 秒并施加递增减速，命中友军获得 4 层音符。", .kind = .special, .style = .ult_control, .cd = 160, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 50, .ap = 0.40, .dtype = .magic, .range = K.r_rng, .radius = K.r_w, .speed = K.r_spd, .pierce = true, .windup = 0.50, .recover = 0.20 },
+    },
 };
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
-    return switch (slot) {
-        0 => 60 + 10 * @as(f32, @floatFromInt(c.rankIdx(h.rank[0], 5))),
-        1 => 70 + 5 * @as(f32, @floatFromInt(c.rankIdx(h.rank[1], 5))),
-        2 => 60,
-        3 => 100,
-        else => 0,
-    };
+    if (slot >= 4) return 0;
+    const r: f32 = @floatFromInt(@max(@as(u8, 1), h.rank[slot]) - 1);
+    return ([4]f32{ 60.0 + 10.0 * r, 70.0 + 5.0 * r, 60.0, 100.0 })[slot];
 }
-
 pub fn extraRange(h: *const c.comp.Hero) f32 {
-    const notes = @as(f32, @floatFromInt(c.dynConst(h).u[1]));
-    return @min(300.0, notes * 25.0);
+    return @min(300.0, @as(f32, @floatFromInt(c.dynConst(h).u[1])) * 25.0);
 }
-
 pub fn empoweredAttack(h: *const c.comp.Hero) bool {
     return c.dynConst(h).u[1] > 0;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
     const notes = c.dynConst(h).u[1];
     if (notes == 0) return .{};
-    const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
-    const per_note = c.effect.levelLerp(h.level, 5.0, 20.0) + 0.04 * st.ap;
-    return .{ .magic_bonus = @as(f32, @floatFromInt(notes)) * per_note };
+    return .{ .magic_bonus = @as(f32, @floatFromInt(notes)) * (c.effect.levelLerp(h.level, 5.0, 20.0) + 0.04 * c.statsOf(g, e).ap) };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, _: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    const d = c.dyn(h);
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, _: c.Entity) void {
+    const d = c.dyn(c.hero(g, e) orelse return);
     if (d.u[1] == 0) return;
     d.u[1] = 0;
-    if (g.w.get(e, .buffs)) |b| b.remove(.empower);
+    if (c.buf(g, e)) |b| b.remove(.empower);
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const slot = ctx.slot;
     const rank = @max(@as(u8, 1), ctx.spell.rank);
-    const team = c.teamOf(ctx.g, ctx.e);
-
-    if (slot < 3) {
+    if (ctx.slot < 3) {
         const d = c.dyn(ctx.h);
-        const echo_ready = d.u[0] >= 2;
-        if (echo_ready) {
+        if (d.u[0] >= 2) {
             d.u[0] = 0;
-            const tag: u8 = switch (slot) {
-                0 => tag_echo_q,
-                1 => tag_echo_w,
-                else => tag_echo_e,
-            };
-            if (ctx.g.fields.spawnGroundZone(ctx.e, team, ctx.cursor, 10, echo_delay + 0.10, 0, 0, .magic)) |idx| {
-                ctx.g.fields.list[idx].tag = tag;
-                ctx.g.fields.list[idx].arm_t = @floatFromInt(rank);
-                ctx.g.fields.list[idx].no_vfx = true;
-                ctx.g.fields.list[idx].slot = slot;
-            }
-        } else {
-            d.u[0] += 1;
-        }
+            _ = c.spawnZone(ctx.g, ctx.e, ctx.cursor, 10, 0.35, .{ .slot = ctx.slot, .tag = K.tag_eq + ctx.slot, .no_vfx = true, .arm_t = @floatFromInt(rank) });
+        } else d.u[0] += 1;
         grantNearbyNotes(ctx.g, ctx.e, ctx.h);
     }
-
-    switch (slot) {
-        0 => fireQ(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
-        1 => fireW(ctx.g, ctx.e, rank, ctx.stats, false),
-        2 => fireE(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
-        3 => fireR(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
-        else => {},
-    }
+    castSlot(ctx.g, ctx.e, rank, ctx.slot, ctx.cursor, ctx.stats, false);
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, _: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
-    _ = h;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, _: *c.comp.Hero, _: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
     if (dealt <= 0 or !flags.ability or flags.proc) return;
-    const b = g.w.get(dst, .buffs) orelse return;
-    if (b.has(.slow)) {
-        _ = c.effect.applyCc(g, src, dst, .root, e_cc_dur, 1.0);
-    } else {
-        _ = c.effect.applyCc(g, src, dst, .slow, e_cc_dur, 0.99);
-    }
+    const b = c.buf(g, dst) orelse return;
+    _ = c.applyCc(g, src, dst, if (b.has(.slow)) .root else .slow, 1.25, if (b.has(.slow)) 1.0 else 0.99);
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    if (d.u[1] > 0) {
-        if (g.w.get(e, .buffs)) |b| {
-            if (!b.has(.empower)) d.u[1] = 0;
-        }
-    }
-
+    if (d.u[1] > 0 and (if (c.buf(g, e)) |b| !b.has(.empower) else false)) d.u[1] = 0;
     if (h.cast.slot == 2 or h.cast.slot == 3) {
         const want: u8 = h.cast.slot + 1;
         if (d.u[2] != want) {
@@ -231,249 +70,139 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const my_pos = c.posOf(g, e);
             const cast_dir = c.dirTo(my_pos, h.cast.at);
             const ab = &def.abilities[h.cast.slot];
-            const tel_col = if (h.cast.slot == 2) style.vfx_pal.ice else style.vfx_pal.aqua;
-            g.fx(my_pos, .{
-                .kind = .telegraph_rect,
-                .dur = h.cast.t + c.dt,
-                .radius = ab.range,
-                .width = ab.radius,
-                .dir = cast_dir.angle(),
-                .to = my_pos.add(cast_dir.mul(ab.range)),
-                .team = c.teamOf(g, e),
-                .color = tel_col,
-            });
+            const tel_col = if (h.cast.slot == 2) c.style.vfx_pal.ice else c.style.vfx_pal.aqua;
+            g.fx(my_pos, .{ .kind = .telegraph_rect, .dur = h.cast.t + c.dt, .radius = ab.range, .width = ab.radius, .dir = cast_dir.angle(), .to = my_pos.add(cast_dir.mul(ab.range)), .team = c.teamOf(g, e), .color = tel_col });
         }
-    } else {
-        d.u[2] = 0;
-    }
-
-    const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
-
+    } else d.u[2] = 0;
+    const st = c.statsOf(g, e);
     var eq = g.w.query(&.{ .unit, .buffs });
     while (eq.next()) |r| {
         if (!r.get(.unit).alive) continue;
         const b = r.get(.buffs);
         if (!b.has(.charm) or !b.has(.slow)) continue;
-        var charmed_by_me = false;
-        var charm_dur: f32 = 1.25;
-        for (b.list) |x| {
-            if (x.kind == .charm and x.src.eql(e) and x.time > 0) {
-                charmed_by_me = true;
-                charm_dur = @max(0.5, x.time);
-                break;
-            }
-        }
-        if (!charmed_by_me) continue;
-        for (&b.list) |*x| {
-            if (x.kind == .slow and x.src.eql(e) and x.time > 0) {
-                x.value = @min(0.99, x.value + (0.59 / charm_dur) * c.dt);
-            }
-        }
+        const cdur = for (b.list) |x| {
+            if (x.kind == .charm and x.src.eql(e) and x.time > 0) break @max(0.5, x.time);
+        } else continue;
+        for (&b.list) |*x| if (x.kind == .slow and x.src.eql(e) and x.time > 0) {
+            x.value = @min(0.99, x.value + (0.59 / cdur) * c.dt);
+        };
     }
-
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
-        switch (f.tag) {
-            tag_echo_q, tag_echo_w, tag_echo_e => {
-                if (f.left <= 0.10) {
-                    const rank: u8 = @max(@as(u8, 1), @as(u8, @intFromFloat(f.arm_t)));
-                    const target = f.p;
-                    const tag = f.tag;
-                    f.* = .{};
-                    if (g.aliveUnit(e) == null) continue;
-                    grantNearbyNotes(g, e, h);
-                    const my_p = c.posOf(g, e);
-                    const cast_ang = c.dirTo(my_p, target).angle();
-                    switch (tag) {
-                        tag_echo_q => {
-                            g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = my_p, .dir = cast_ang, .a = &def.abilities[0] } });
-                            fireQ(g, e, rank, target, st);
-                        },
-                        tag_echo_w => {
-                            g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = my_p, .dir = cast_ang, .a = &def.abilities[1] } });
-                            fireW(g, e, rank, st, true);
-                        },
-                        tag_echo_e => {
-                            g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = my_p, .dir = cast_ang, .a = &def.abilities[2] } });
-                            fireE(g, e, rank, target, st);
-                        },
-                        else => {},
-                    }
-                }
-            },
-            tag_q_detonate => {
-                if (f.left <= 0.10) {
-                    const rank: u8 = @max(@as(u8, 1), @as(u8, @intFromFloat(f.arm_t)));
-                    const center = f.p;
-                    const ang = f.p2.angle();
-                    f.* = .{};
-                    if (g.aliveUnit(e) == null) continue;
-                    detonateQ(g, e, rank, center, ang, st);
-                }
-            },
-            tag_w_heal => {
-                if (f.left <= 0.10) {
-                    const rank: u8 = @max(@as(u8, 1), @as(u8, @intFromFloat(f.arm_t)));
-                    f.* = .{};
-                    if (g.aliveUnit(e) == null) continue;
-                    resolveWHeal(g, e, rank, st);
-                }
-            },
-            tag_r_wave => {
-                stepRWave(g, e, h, f);
-            },
-            else => {},
+        if (f.tag == K.tag_rw) {
+            stepRWave(g, e, h, f);
+            continue;
+        }
+        if (f.left > 0.10) continue;
+        const rank: u8 = @max(@as(u8, 1), @as(u8, @intFromFloat(f.arm_t)));
+        const target = f.p;
+        const tag = f.tag;
+        const p2_ang = f.p2.angle();
+        f.* = .{};
+        if (g.aliveUnit(e) == null) continue;
+        const my_p = c.posOf(g, e);
+        const my_team = c.teamOf(g, e);
+        if (tag >= K.tag_eq and tag <= K.tag_ee) {
+            const slot = tag - K.tag_eq;
+            grantNearbyNotes(g, e, h);
+            g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = my_p, .dir = c.dirTo(my_p, target).angle(), .a = &def.abilities[slot] } });
+            castSlot(g, e, rank, slot, target, st, true);
+        } else if (tag == K.tag_qd) {
+            const base_dmg = 60.0 + 25.0 * @as(f32, @floatFromInt(rank - 1)) + 0.50 * st.ap;
+            for (c.effect.queryCircle(g, e, my_team, target, K.q_rad, .{}).slice()) |dst| {
+                var mult: f32 = 1.0;
+                if (c.hp(g, dst)) |hp| mult = 1.0 + 0.75 * c.std.math.clamp((@max(0.0, hp.max - hp.hp) / @max(1.0, hp.max)) / 0.75, 0.0, 1.0);
+                g.hit(.{ .src = e, .dst = dst, .amount = base_dmg * mult, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
+            }
+            g.emit(.{ .area = .{ .p = target, .dir = p2_ang, .radius = K.q_rad, .a = &def.abilities[0], .src = e } });
+        } else if (tag == K.tag_wh) {
+            const base_heal = 35.0 + 10.0 * @as(f32, @floatFromInt(rank - 1)) + 0.15 * st.ap;
+            for (g.heroes[my_team]) |ally| {
+                const ap = c.posOf(g, ally);
+                if (g.aliveUnit(ally) == null or ap.dist(my_p) > K.w_rad) continue;
+                const hp = c.hp(g, ally) orelse continue;
+                _ = c.healUnit(g, e, ally, base_heal + @max(0.0, hp.max - hp.hp) * 0.06);
+                g.emit(.{ .area = .{ .p = ap, .dir = 0, .radius = 120, .a = &def.abilities[1], .src = e, .variant = 2 } });
+                if (!ally.eql(e)) if (g.fields.spawnTether(e, ally, my_team, my_p, 0, 0.42, 0, .magic)) |tidx| {
+                    g.fields.list[tidx].slot = 1;
+                    g.fields.list[tidx].resolve_pull = false;
+                };
+            }
         }
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const tp = ctx.tp;
-    const vel = ctx.vel;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    const team = c.teamOf(g, e);
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
     return switch (ctx.slot) {
-        3 => blk: {
-            if (dist <= r_range * 0.85) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
-                break :blk true;
-            }
-            break :blk false;
-        },
-        2 => blk: {
-            if (dist <= e_range * 0.90) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.22)) } });
-                break :blk true;
-            }
-            break :blk false;
-        },
-        0 => blk: {
-            if (dist <= q_range * 0.92) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.18)) } });
-                break :blk true;
-            }
-            break :blk false;
-        },
-        1 => blk: {
-            var injured_ally = my_hp.hp < my_hp.max * 0.85;
-            if (!injured_ally) {
-                for (g.heroes[team]) |ally| {
-                    if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
-                    if (c.posOf(g, ally).dist(ctx.p) <= w_radius) {
-                        if (g.w.get(ally, .health)) |ahp| {
-                            if (ahp.hp < ahp.max * 0.85) {
-                                injured_ally = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            if (injured_ally and dist <= q_range + 200) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
-                break :blk true;
-            }
-            break :blk false;
-        },
+        3 => c.aiLead(ctx, K.r_rng * 0.85, 0.2),
+        2 => c.aiLead(ctx, K.e_rng * 0.90, 0.22),
+        0 => c.aiLead(ctx, K.q_rng * 0.92, 0.18),
+        1 => if (ctx.dist <= K.q_rng + 200 and (my_hp.hp < my_hp.max * 0.85 or for (ctx.g.heroes[c.teamOf(ctx.g, ctx.e)]) |ally| {
+            if (!ally.eql(ctx.e) and ctx.g.aliveUnit(ally) != null and c.posOf(ctx.g, ally).dist(ctx.p) <= K.w_rad) if (c.hp(ctx.g, ally)) |ahp| if (ahp.hp < ahp.max * 0.85) break true;
+        } else false)) ctx.cast(ctx.p) else false,
         else => false,
     };
 }
 
-fn clampTarget(origin: Vec2, cursor: Vec2, max_range: f32) Vec2 {
-    const d = cursor.sub(origin);
-    const l = d.len();
-    if (l <= max_range or l < 1e-4) return cursor;
-    return origin.add(d.mul(max_range / l));
-}
-
-fn grantNearbyNotes(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    const p = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-    var gained: u8 = 1;
-    for (g.heroes[team]) |ally| {
-        if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
-        if (c.posOf(g, ally).dist(p) <= w_radius) gained +|= 1;
-    }
+fn addNotes(g: *c.Game, e: c.Entity, h: *c.comp.Hero, gain: u8) void {
     const d = c.dyn(h);
-    d.u[1] = @min(max_notes, d.u[1] +| gained);
-    if (g.w.get(e, .buffs)) |b| {
-        b.add(.{ .kind = .empower, .value = 1, .time = note_dur, .src = e });
-    }
+    d.u[1] = @min(@as(u8, 20), d.u[1] +| gain);
+    c.addBuff(g, e, .{ .kind = .empower, .value = 1, .time = 6.0, .src = e });
 }
-
-fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, _: c.data.Stats) void {
+fn grantNearbyNotes(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    var gained: u8 = 1;
+    for (g.heroes[c.teamOf(g, e)]) |ally| if (!ally.eql(e) and g.aliveUnit(ally) != null and c.posOf(g, ally).dist(c.posOf(g, e)) <= K.w_rad) {
+        gained +|= 1;
+    };
+    addNotes(g, e, h, gained);
+}
+fn castSlot(g: *c.Game, e: c.Entity, rank: u8, slot: u8, cursor: c.Vec2, st: c.data.Stats, echo: bool) void {
     const p = c.posOf(g, e);
-    const center = clampTarget(p, cursor, q_range);
     const team = c.teamOf(g, e);
-    const dir = c.dirTo(p, center);
-    const dist = @max(10.0, p.dist(center));
-    const flight_t = @max(0.18, dist / q_speed);
-    _ = c.projectile.spawnLinear(g, .{
-        .src = e,
-        .team = team,
-        .start = p,
-        .dir = dir,
-        .speed = dist / flight_t,
-        .range = dist,
-        .width = 24,
-        .dmg = 0,
-        .no_collide = true,
-        .blockable = false,
-        .reflectable = false,
-        .arc_h = 1.35,
-        .ability = &def.abilities[0],
-        .vfx_slot = 0,
-        .color = style.vfx_pal.ice,
-    });
-    g.fx(center, .{
-        .kind = .telegraph_ring,
-        .dur = flight_t,
-        .radius = q_radius,
-        .inner = 0,
-        .team = team,
-        .color = style.vfx_pal.ice,
-    });
-    if (g.fields.spawnGroundZone(e, team, center, q_radius, flight_t + 0.10, 0, 0, .magic)) |idx| {
-        const f = &g.fields.list[idx];
-        f.tag = tag_q_detonate;
-        f.slot = 0;
-        f.no_vfx = true;
-        f.arm_t = @floatFromInt(rank);
-        f.p2 = dir;
+    const rf: f32 = @floatFromInt(rank - 1);
+    switch (slot) {
+        0 => {
+            const delta = cursor.sub(p);
+            const l = delta.len();
+            const center = if (l <= K.q_rng or l < 1e-4) cursor else p.add(delta.mul(K.q_rng / l));
+            const dir = c.dirTo(p, center);
+            const dist = @max(10.0, p.dist(center));
+            const flight_t = @max(0.18, dist / K.q_spd);
+            _ = c.spawnLinear(g, e, cursor, &def.abilities[0], 0, .{ .start = p, .dir = dir, .speed = dist / flight_t, .range = dist, .width = 24, .flags = .{ .ability = true }, .no_collide = true, .blockable = false, .reflectable = false, .arc_h = 1.35, .vfx_slot = 0, .color = c.style.vfx_pal.ice });
+            g.fx(center, .{ .kind = .telegraph_ring, .dur = flight_t, .radius = K.q_rad, .inner = 0, .team = team, .color = c.style.vfx_pal.ice });
+            if (c.spawnZone(g, e, center, K.q_rad, flight_t + 0.10, .{ .slot = 0, .tag = K.tag_qd, .no_vfx = true, .arm_t = @floatFromInt(rank) })) |f| f.p2 = dir;
+        },
+        1 => {
+            const shield_val = 60.0 + 20.0 * rf + 0.20 * st.ap;
+            shieldUnitWithSrc(g, e, e, shield_val, K.w_dur);
+            c.addBuff(g, e, .{ .kind = .ms, .value = 0.20 + 0.02 * (st.ap / 100.0), .time = K.w_dur, .src = e });
+            for (g.heroes[team]) |ally| {
+                if (ally.eql(e) or g.aliveUnit(ally) == null or c.posOf(g, ally).dist(p) > K.w_rad) continue;
+                shieldUnitWithSrc(g, e, ally, shield_val, K.w_dur);
+                c.addBuff(g, ally, .{ .kind = .ms, .value = 0.08 + 0.008 * (st.ap / 100.0), .time = K.w_dur, .src = e });
+            }
+            _ = c.spawnZone(g, e, p, K.w_rad, K.w_dur + 0.10, .{ .slot = 1, .tag = K.tag_wh, .no_vfx = true, .arm_t = @floatFromInt(rank) });
+            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = K.w_rad, .a = &def.abilities[1], .src = e, .variant = @intFromBool(echo) } });
+        },
+        2 => _ = c.spawnLinear(g, e, cursor, &def.abilities[2], 70.0 + 30.0 * rf + 0.50 * st.ap, .{ .speed = K.e_spd, .range = K.e_rng, .width = K.e_w, .pierce = true, .vfx_slot = 2, .color = c.style.vfx_pal.ice }),
+        3 => {
+            const dir = c.dirTo(p, cursor);
+            const proj_ent = c.spawnLinear(g, e, cursor, &def.abilities[3], 0, .{ .start = p, .dir = dir, .speed = K.r_spd, .range = K.r_rng, .width = K.r_w, .pierce = true, .no_collide = true, .blockable = false, .reflectable = false, .vfx_slot = 3, .color = c.style.vfx_pal.rose });
+            if (c.spawnZone(g, e, p, K.r_w, K.r_rng / K.r_spd + 0.25, .{ .dmg = 150.0 + 50.0 * rf + 0.40 * st.ap, .slot = 3, .tag = K.tag_rw, .no_vfx = true, .arm_t = -80.0, .cc_dur = 1.25 + 0.25 * rf })) |f| {
+                f.anchor_ent = proj_ent;
+                f.p2 = dir;
+                f.offset = .{ .x = K.r_rng, .y = K.r_rng * 3.0 };
+            }
+        },
+        else => {},
     }
 }
-
-fn detonateQ(g: *Game, e: Entity, rank: u8, center: Vec2, dir_angle: f32, st: c.data.Stats) void {
-    const team = c.teamOf(g, e);
-    const base_dmg = 60.0 + 25.0 * @as(f32, @floatFromInt(rank - 1)) + 0.50 * st.ap;
-    const targets = c.effect.queryCircle(g, e, team, center, q_radius, .{});
-    for (targets.slice()) |dst| {
-        var mult: f32 = 1.0;
-        if (g.w.get(dst, .health)) |hp| {
-            const missing_frac = @max(0.0, hp.max - hp.hp) / @max(1.0, hp.max);
-            mult = 1.0 + 0.75 * std.math.clamp(missing_frac / 0.75, 0.0, 1.0);
-        }
-        g.hit(.{
-            .src = e,
-            .dst = dst,
-            .amount = base_dmg * mult,
-            .dtype = .magic,
-            .flags = .{ .ability = true, .proc = true },
-            .style = .zone_magic,
-        });
-    }
-    g.emit(.{ .area = .{ .p = center, .dir = dir_angle, .radius = q_radius, .a = &def.abilities[0], .src = e } });
-}
-
-fn shieldUnitWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+fn shieldUnitWithSrc(g: *c.Game, src: c.Entity, dst: c.Entity, amount: f32, dur: f32) void {
     if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
-    const b = g.w.get(dst, .buffs) orelse return;
-    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    const b = c.buf(g, dst) orelse return;
+    const amp: f32 = if (c.hero(g, dst)) |dh| c.items.shieldAmp(dh) else 1.0;
     b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
-    if (g.w.get(dst, .health)) |hp| {
+    if (c.hp(g, dst)) |hp| {
         var total: f32 = 0;
         for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
             total += x.value;
@@ -481,285 +210,112 @@ fn shieldUnitWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) 
         hp.shield = total;
     }
 }
-
-fn fireW(g: *Game, e: Entity, rank: u8, st: c.data.Stats, echo_cast: bool) void {
-    const p = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-    const shield_val = 60.0 + 20.0 * @as(f32, @floatFromInt(rank - 1)) + 0.20 * st.ap;
-    const self_ms = 0.20 + 0.02 * (st.ap / 100.0);
-    const ally_ms = 0.08 + 0.008 * (st.ap / 100.0);
-
-    shieldUnitWithSrc(g, e, e, shield_val, w_dur);
-    if (g.w.get(e, .buffs)) |b| {
-        b.add(.{ .kind = .ms, .value = self_ms, .time = w_dur, .src = e });
-    }
-    for (g.heroes[team]) |ally| {
-        if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
-        if (c.posOf(g, ally).dist(p) <= w_radius) {
-            shieldUnitWithSrc(g, e, ally, shield_val, w_dur);
-            if (g.w.get(ally, .buffs)) |ab| {
-                ab.add(.{ .kind = .ms, .value = ally_ms, .time = w_dur, .src = e });
-            }
-        }
-    }
-
-    if (g.fields.spawnGroundZone(e, team, p, w_radius, w_dur + 0.10, 0, 0, .magic)) |idx| {
-        g.fields.list[idx].tag = tag_w_heal;
-        g.fields.list[idx].arm_t = @floatFromInt(rank);
-        g.fields.list[idx].slot = 1;
-        g.fields.list[idx].no_vfx = true;
-    }
-    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e, .variant = if (echo_cast) 1 else 0 } });
-}
-
-fn resolveWHeal(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
-    const p = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-    const base_heal = 35.0 + 10.0 * @as(f32, @floatFromInt(rank - 1)) + 0.15 * st.ap;
-    for (g.heroes[team]) |ally| {
-        if (g.aliveUnit(ally) == null) continue;
-        const ap = c.posOf(g, ally);
-        if (ap.dist(p) > w_radius) continue;
-        const hp = g.w.get(ally, .health) orelse continue;
-        const missing = @max(0.0, hp.max - hp.hp);
-        _ = c.effect.healUnit(g, e, ally, base_heal + missing * 0.06);
-        g.emit(.{ .area = .{ .p = ap, .dir = 0, .radius = 120, .a = &def.abilities[1], .src = e, .variant = 2 } });
-        if (!ally.eql(e)) {
-            if (g.fields.spawnTether(e, ally, team, p, 0, 0.42, 0, .magic)) |tidx| {
-                g.fields.list[tidx].slot = 1;
-                g.fields.list[tidx].resolve_pull = false;
-            }
-        }
-    }
-}
-
-fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
-    const p = c.posOf(g, e);
-    const u = g.w.get(e, .unit) orelse return;
-    const dir = c.dirTo(p, cursor);
-    const dmg = 70.0 + 30.0 * @as(f32, @floatFromInt(rank - 1)) + 0.50 * st.ap;
-    _ = c.projectile.spawnLinear(g, .{
-        .src = e,
-        .team = u.team,
-        .start = p.add(dir.mul(u.radius)),
-        .dir = dir,
-        .speed = e_speed,
-        .range = e_range,
-        .width = e_width,
-        .dmg = dmg,
-        .dtype = .magic,
-        .pierce = true,
-        .ability = &def.abilities[2],
-        .vfx_slot = 2,
-        .color = style.vfx_pal.ice,
-    });
-}
-
-fn fireR(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
-    const p = c.posOf(g, e);
-    const team = c.teamOf(g, e);
-    const dir = c.dirTo(p, cursor);
-    const dmg = 150.0 + 50.0 * @as(f32, @floatFromInt(rank - 1)) + 0.40 * st.ap;
-    const charm_dur = 1.25 + 0.25 * @as(f32, @floatFromInt(rank - 1));
-    const wave_dur = r_range / r_speed + 0.25;
-
-    const proj_ent = c.projectile.spawnLinear(g, .{
-        .src = e,
-        .team = team,
-        .start = p,
-        .dir = dir,
-        .speed = r_speed,
-        .range = r_range,
-        .width = r_width,
-        .dmg = 0,
-        .pierce = true,
-        .no_collide = true,
-        .blockable = false,
-        .reflectable = false,
-        .ability = &def.abilities[3],
-        .vfx_slot = 3,
-        .color = style.vfx_pal.rose,
-    });
-
-    if (g.fields.spawnGroundZone(e, team, p, r_width, wave_dur, 0, dmg, .magic)) |idx| {
-        const f = &g.fields.list[idx];
-        f.tag = tag_r_wave;
-        f.slot = 3;
-        f.no_vfx = true;
-        f.anchor_ent = proj_ent;
-        f.p2 = dir;
-        f.offset = .{ .x = r_range, .y = r_range * 3.0 };
-        f.arm_t = -80.0;
-        f.cc_dur = charm_dur;
-    }
-}
-
-fn stepRWave(g: *Game, e: Entity, h: *c.comp.Hero, f: *c.field.Field) void {
+fn stepRWave(g: *c.Game, e: c.Entity, h: *c.comp.Hero, f: *c.field.Field) void {
     if (g.aliveUnit(e) == null) {
         f.* = .{};
         return;
     }
-    const max_d = f.offset.x;
     const prev_d = f.arm_t;
-    const next_d = @min(max_d, @max(0.0, prev_d) + r_speed * c.dt);
-    const dir = f.p2;
-    const perp = Vec2.init(-dir.y, dir.x);
-    const team = f.team;
+    const next_d = @min(f.offset.x, @max(0.0, prev_d) + K.r_spd * c.dt);
     var extended = false;
-
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
         if (!u.alive or u.kind.structure() or c.kits.realmIsolated(g, e, r.e)) continue;
-        const up = r.get(.pos).p;
-        const rel = up.sub(f.p);
-        const along = rel.dot(dir);
-        if (along < prev_d or along >= next_d) continue;
-        if (@abs(rel.dot(perp)) > f.radius + u.radius) continue;
-
-        if (u.team == team) {
+        const rel = r.get(.pos).p.sub(f.p);
+        const along = rel.dot(f.p2);
+        if (along < prev_d or along >= next_d or @abs(rel.dot(c.Vec2.init(-f.p2.y, f.p2.x))) > f.radius + u.radius) continue;
+        if (u.team == f.team) {
             if (u.kind == .hero and !r.e.eql(e)) {
-                const d = c.dyn(h);
-                d.u[1] = @min(max_notes, d.u[1] +| 4);
-                if (g.w.get(e, .buffs)) |sb| sb.add(.{ .kind = .empower, .value = 1, .time = note_dur, .src = e });
-                g.emit(.{ .area = .{ .p = up, .dir = dir.angle(), .radius = 120, .a = &def.abilities[3], .src = e, .variant = 2 } });
+                addNotes(g, e, h, 4);
+                g.emit(.{ .area = .{ .p = r.get(.pos).p, .dir = f.p2.angle(), .radius = 120, .a = &def.abilities[3], .src = e, .variant = 2 } });
                 extended = true;
             }
             continue;
         }
-        if (!g.targetable(r.e, team)) continue;
-        if (g.w.get(r.e, .buffs)) |b| {
-            var already_charmed = false;
-            for (b.list) |x| {
-                if (x.kind == .charm and x.src.eql(e) and x.time > 0) {
-                    already_charmed = true;
-                    break;
-                }
-            }
-            if (already_charmed) continue;
-        }
-        g.hit(.{
-            .src = e,
-            .dst = r.e,
-            .amount = f.dmg,
-            .dtype = .magic,
-            .flags = .{ .ability = true, .proc = true },
-            .style = .ult_control,
-        });
-        _ = c.effect.applyCc(g, e, r.e, .charm, f.cc_dur, 1.0);
-        _ = c.effect.applyCc(g, e, r.e, .slow, f.cc_dur, 0.40);
-        g.emit(.{ .area = .{ .p = up, .dir = dir.angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 1 } });
+        if (!g.targetable(r.e, f.team)) continue;
+        if (c.buf(g, r.e)) |b| if (for (b.list) |x| {
+            if (x.kind == .charm and x.src.eql(e) and x.time > 0) break true;
+        } else false) continue;
+        g.hit(.{ .src = e, .dst = r.e, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .ult_control });
+        _ = c.applyCc(g, e, r.e, .charm, f.cc_dur, 1.0);
+        _ = c.applyCc(g, e, r.e, .slow, f.cc_dur, 0.40);
+        g.emit(.{ .area = .{ .p = r.get(.pos).p, .dir = f.p2.angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 1 } });
         if (u.kind == .hero) extended = true;
     }
-
-    if (extended) {
-        const new_max = @min(f.offset.y, @max(f.offset.x, next_d + r_range));
-        if (new_max > f.offset.x) {
-            f.offset.x = new_max;
-            const rem = new_max - next_d;
-            f.left = @max(f.left, rem / r_speed + 0.25);
-            if (!f.anchor_ent.isNone()) {
-                if (g.w.get(f.anchor_ent, .proj)) |pr| {
-                    pr.left = @max(pr.left, rem);
-                }
-            }
-        }
+    if (extended and next_d + K.r_rng > f.offset.x and f.offset.x < f.offset.y) {
+        f.offset.x = @min(f.offset.y, next_d + K.r_rng);
+        const rem = f.offset.x - next_d;
+        f.left = @max(f.left, rem / K.r_spd + 0.25);
+        if (!f.anchor_ent.isNone()) if (g.w.get(f.anchor_ent, .proj)) |pr| {
+            pr.left = @max(pr.left, rem);
+        };
     }
-
     f.arm_t = next_d;
     if (next_d >= f.offset.x) f.* = .{};
 }
 
-test "seraphine Q missing-hp amp and Echo double cast" {
-    const g = try c.testDuel(.seraphine);
-    defer g.destroy();
-    const h = g.w.get(g.player, .hero).?;
-    h.mp = 9999;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6900, .y = 7000 });
-    g.tick();
-
-    const fhp = g.w.get(foe, .health).?;
-    const full_before = fhp.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.35);
-    var saw_q_ring = false;
-    var fq = g.w.query(&.{.fx});
-    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == q_radius) {
-        saw_q_ring = true;
-    };
-    try std.testing.expect(saw_q_ring);
-    c.runSim(g, 0.50);
-    const dmg_full = full_before - fhp.hp;
-    try std.testing.expect(dmg_full > 50);
-
-    fhp.hp = fhp.max * 0.20;
-    h.cd[0] = 0;
-    const low_before = fhp.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.85);
-    const dmg_low = low_before - fhp.hp;
-    try std.testing.expect(dmg_low > dmg_full * 1.4);
-    try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
-
-    fhp.hp = fhp.max;
-    h.cd[0] = 0;
-    const echo_before = fhp.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 1.15);
-    try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[0]);
-    try std.testing.expect(echo_before - fhp.hp > dmg_full * 1.8);
+fn go(r: *c.Rig, slot: u8, x: f32, sec: f32) void {
+    r.cast(slot, .{ .x = x, .y = 7000 });
+    r.run(sec);
+}
+fn hasFxDim(r: *const c.Rig, kind: c.comp.FxKind, radius: f32) bool {
+    var q = r.g.w.query(&.{.fx});
+    while (q.next()) |fr| if (fr.get(.fx).kind == kind and fr.get(.fx).radius == radius) return true;
+    return false;
 }
 
-test "seraphine E slows then Echo E roots, W shields and heals, R charms and grants notes" {
-    const g = try c.testDuel(.seraphine);
-    defer g.destroy();
-    const h = g.w.get(g.player, .hero).?;
+test "seraphine Q missing-hp amp and Echo double cast" {
+    var r = try c.Rig.init(.seraphine);
+    defer r.deinit();
+    const expect = c.std.testing.expect;
+    const h = c.hero(r.g, r.me).?;
     h.mp = 9999;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6900, .y = 7000 });
-    const ally = g.heroes[0][1];
-    g.teleport(ally, .{ .x = 6550, .y = 7000 });
-    g.tick();
-
-    const my_hp = g.w.get(g.player, .health).?;
+    r.maxFoe();
+    r.foeAt(6900, 7000);
+    const fhp = c.hp(r.g, r.foe).?;
+    const full0 = fhp.hp;
+    go(&r, 0, 6900, 0.35);
+    try expect(hasFxDim(&r, .telegraph_ring, K.q_rad));
+    r.run(0.50);
+    const dmg_full = full0 - fhp.hp;
+    try expect(dmg_full > 50);
+    fhp.hp = fhp.max * 0.20;
+    h.cd[0] = 0;
+    const low0 = fhp.hp;
+    go(&r, 0, 6900, 0.85);
+    try expect(low0 - fhp.hp > dmg_full * 1.4 and c.dynConst(h).u[0] == 2);
+    fhp.hp = fhp.max;
+    h.cd[0] = 0;
+    const echo0 = fhp.hp;
+    go(&r, 0, 6900, 1.15);
+    try expect(c.dynConst(h).u[0] == 0 and echo0 - fhp.hp > dmg_full * 1.8);
+}
+test "seraphine E slows then Echo E roots, W shields and heals, R charms and grants notes" {
+    var r = try c.Rig.init(.seraphine);
+    defer r.deinit();
+    const expect = c.std.testing.expect;
+    const h = c.hero(r.g, r.me).?;
+    h.mp = 9999;
+    r.maxFoe();
+    r.foeAt(6900, 7000);
+    r.g.teleport(r.ally, .{ .x = 6550, .y = 7000 });
+    r.tick();
+    const my_hp = c.hp(r.g, r.me).?;
     my_hp.hp = my_hp.max * 0.6;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.8);
-    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.4);
-    try std.testing.expect(my_hp.shield > 0);
-    try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
-
-    g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.12);
-    var saw_e_rect = false;
-    var fq_e = g.w.query(&.{.fx});
-    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == e_range) {
-        saw_e_rect = true;
-    };
-    try std.testing.expect(saw_e_rect);
-    c.runSim(g, 1.1);
-    const fb = g.w.get(foe, .buffs).?;
-    try std.testing.expect(fb.has(.root));
-
-    const hp_before_heal = my_hp.hp;
-    c.runSim(g, 2.0);
-    try std.testing.expect(my_hp.hp > hp_before_heal);
-    try std.testing.expect(h.healing_done > 40);
-
+    go(&r, 0, 6900, 0.8);
+    go(&r, 1, 6400, 0.4);
+    try expect(my_hp.shield > 0 and c.dynConst(h).u[0] == 2);
+    go(&r, 2, 6900, 0.12);
+    try expect(hasFxDim(&r, .telegraph_rect, K.e_rng));
+    r.run(1.1);
+    try expect(r.hasBuff(r.foe, .root));
+    const hp_pre_heal = my_hp.hp;
+    r.run(2.0);
+    try expect(my_hp.hp > hp_pre_heal and h.healing_done > 40);
     c.dyn(h).u[1] = 0;
-    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    var saw_r_rect = false;
-    var fq_r = g.w.query(&.{.fx});
-    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == r_range) {
-        saw_r_rect = true;
-    };
-    try std.testing.expect(saw_r_rect);
-    c.runSim(g, 1.15);
-    try std.testing.expect(c.dynConst(h).u[1] >= 4);
-    try std.testing.expect(fb.has(.charm));
+    go(&r, 3, 6900, 0.15);
+    try expect(hasFxDim(&r, .telegraph_rect, K.r_rng));
+    r.run(1.15);
+    try expect(c.dynConst(h).u[1] >= 4 and r.hasBuff(r.foe, .charm));
 }

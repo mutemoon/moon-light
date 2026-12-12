@@ -35,21 +35,12 @@ pub fn make(gpa: std.mem.Allocator, meter: *Meter) ![]u8 {
     defer idx.deinit(gpa);
     for (&grid.chunks, &heads) |*cm, *h| {
         const base: u32 = @intCast(verts.items.len);
-        h.* = .{
-            .first_index = @intCast(idx.items.len),
-            .index_count = @intCast(cm.idx.items.len),
-            .first_vertex = base,
-            .vertex_count = @intCast(cm.verts.items.len),
-        };
+        h.* = .{ .first_index = @intCast(idx.items.len), .index_count = @intCast(cm.idx.items.len), .first_vertex = base, .vertex_count = @intCast(cm.verts.items.len) };
         try verts.appendSlice(gpa, cm.verts.items);
         for (cm.idx.items) |i| try idx.append(gpa, i + base);
         _ = meter.done.fetchAdd(1, .monotonic);
     }
-    return std.mem.concat(gpa, u8, &.{
-        std.mem.sliceAsBytes(heads[0..]),
-        std.mem.sliceAsBytes(verts.items),
-        std.mem.sliceAsBytes(idx.items),
-    });
+    return std.mem.concat(gpa, u8, &.{ std.mem.sliceAsBytes(heads[0..]), std.mem.sliceAsBytes(verts.items), std.mem.sliceAsBytes(idx.items) });
 }
 
 pub fn topAt(p: Vec2) f32 {

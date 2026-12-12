@@ -1,157 +1,67 @@
-.{
-    .primary = .emerald,
-    .accent = .sunlight,
-    .dash_afterimage = false,
+.{ .primary = .emerald, .accent = .sunlight, .dash_afterimage = false,
     .textures = .{
-        .{ .name = "kunai_dagger", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.18, .tail = 1.1, .fibres = 6, .ragged = 0.08 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.18, .w = 0.045, .breaks = 0.0, .brush = 0.1 } }, .op = .add, .ox = -0.68, .weight = 0.92 },
-        } },
-        .{ .name = "e_kunai_mark", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.18, .tail = 1.05, .fibres = 6, .ragged = 0.06 } }, .rot = -1.5708, .oy = 0.02 },
-            .{ .prim = .{ .ring = .{ .r = 0.24, .w = 0.065, .breaks = 0.0, .brush = 0.12 } }, .op = .add, .oy = 0.58, .weight = 0.96 },
-            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 3 } }, .op = .add, .weight = 0.30 },
-        } },
-        .{ .name = "kama_arc", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.38, .radius = 0.88, .thick = 0.28, .lead = 0.74, .teeth = 0.16, .fibres = 16, .hollow = 0.32 } } },
-            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .ragged = 0.26 } }, .op = .add, .rot = 0.20, .weight = 0.54 },
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.32, .wisps = 4 } }, .op = .add, .weight = 0.22 },
-        } },
-        .{ .name = "r2_crescents", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 0.96, .radius = 0.88, .thick = 0.24, .lead = 0.58, .fibres = 12, .hollow = 0.20, .trail = 0.18 } }, .oy = 0.36 },
-            .{ .prim = .{ .crescent = .{ .span = 0.96, .radius = 0.88, .thick = 0.24, .lead = 0.58, .fibres = 12, .hollow = 0.20, .trail = 0.18 } }, .op = .add, .rot = 3.14159, .oy = -0.36 },
-        } },
-        .{ .name = "exec_cross", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.46, .radius = 0.90, .thick = 0.26, .lead = 0.78, .teeth = 0.18, .fibres = 18 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.86, .thick = 0.24, .lead = 0.74, .fibres = 14 } }, .op = .add, .rot = 1.57, .weight = 0.76 },
-        } },
-        .{ .name = "kunai_star", .toon = true, .layers = .{
-            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.26, .bore = 0.16, .span = 0.90 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.94, .short = 0.42, .width = 0.06, .jag = 0.20 } }, .op = .max, .rot = 0.392 },
-        } },
-        .{ .name = "assassin_ring", .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.95, .w = 0.016, .breaks = 0.08, .ticks = 4, .tick_len = 0.035, .inner = 0.08 } } },
-        } },
-        .{ .name = "shroud_ring", .tile_u = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.28, .breaks = 0.04, .brush = 0.65 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.78, .lumps = 5, .thin = 0.48, .rise = 0.18 } }, .op = .mul, .weight = 0.88 },
-            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.72, .lumps = 4, .thin = 0.58, .rise = 0.15 } }, .op = .add, .scale = 0.85, .weight = 0.28 },
-        } },
-        .{ .name = "twilight_shroud", .tile_u = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 5, .thin = 0.64, .rise = 0.25 } } },
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 10, .base = 0.76, .film = 0.34 } }, .op = .add, .weight = 0.52 },
-        } },
-        .{ .name = "shroud_smoke", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.68, .warp = 0.75, .lumps = 5, .thin = 0.55, .rise = 0.20 } } },
-        } },
-        .{ .name = "kunai_spark", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.96, .short = 0.45, .width = 0.065, .core = 0.26, .jag = 0.18 } } },
-        } },
-        .{ .name = "shroud_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 3, .sharp = 2.0, .width = 0.06 } } },
-        } },
-        .{ .name = "dash_wake", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.46, .head = 0.18, .tail = 1.6, .fibres = 10, .ragged = 0.34 } } },
-            .{ .prim = .{ .veil = .{ .cells = 3, .crack_w = 0.035, .streaks = 8, .base = 0.55, .film = 0.25 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "akali_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.14, .bore = 0.20, .span = 0.78 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.08, .thick = 0.26, .fibres = 12 } }, .op = .add, .rot = 0.65, .weight = 0.62 },
-        } },
-    },
-    .signature = .{},
+        .{ .name = "kunai_dagger", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.18, .tail = 1.1, .fibres = 6, .ragged = 0.08 } } }, .{ .prim = .{ .ring = .{ .r = 0.18, .w = 0.045, .breaks = 0.0, .brush = 0.1 } }, .ox = -0.68, .weight = 0.92 } } },
+        .{ .name = "e_kunai_mark", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.18, .tail = 1.05, .fibres = 6, .ragged = 0.06 } }, .rot = -1.5708, .oy = 0.02 }, .{ .prim = .{ .ring = .{ .r = 0.24, .w = 0.065, .breaks = 0.0, .brush = 0.12 } }, .oy = 0.58, .weight = 0.96 }, .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 3 } }, .weight = 0.30 } } },
+        .{ .name = "kama_arc", .toon = true, .layers = .{ .{ .prim = .{ .crescent = .{ .span = 1.38, .radius = 0.88, .thick = 0.28, .lead = 0.74, .teeth = 0.16, .fibres = 16, .hollow = 0.32 } } }, .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .ragged = 0.26 } }, .rot = 0.20, .weight = 0.54 }, .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.32, .wisps = 4 } }, .weight = 0.22 } } },
+        .{ .name = "r2_crescents", .toon = true, .layers = .{ .{ .prim = .{ .crescent = .{ .span = 0.96, .radius = 0.88, .thick = 0.24, .lead = 0.58, .fibres = 12, .hollow = 0.20, .trail = 0.18 } }, .oy = 0.36 }, .{ .prim = .{ .crescent = .{ .span = 0.96, .radius = 0.88, .thick = 0.24, .lead = 0.58, .fibres = 12, .hollow = 0.20, .trail = 0.18 } }, .rot = 3.14159, .oy = -0.36 } } },
+        .{ .name = "exec_cross", .toon = true, .layers = .{ .{ .prim = .{ .crescent = .{ .span = 1.46, .radius = 0.90, .thick = 0.26, .lead = 0.78, .teeth = 0.18, .fibres = 18 } } }, .{ .prim = .{ .crescent = .{ .span = 1.42, .thick = 0.24, .lead = 0.74 } }, .rot = 1.57, .weight = 0.76 } } },
+        .{ .name = "kunai_star", .toon = true, .layers = .{ .{ .prim = .{ .shuriken = .{ .spin_blur = 0.26, .span = 0.90 } } }, .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.94, .short = 0.42, .width = 0.06, .jag = 0.20 } }, .op = .max, .rot = 0.392 } } },
+        .{ .name = "assassin_ring", .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.95, .w = 0.016, .breaks = 0.08, .ticks = 4, .tick_len = 0.035, .inner = 0.08 } } } } },
+        .{ .name = "shroud_ring", .tile_u = true, .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.28, .breaks = 0.04, .brush = 0.65 } } }, .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.78, .lumps = 5, .thin = 0.48, .rise = 0.18 } }, .op = .mul, .weight = 0.88 }, .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.72, .lumps = 4, .thin = 0.58, .rise = 0.15 } }, .scale = 0.85, .weight = 0.28 } } },
+        .{ .name = "twilight_shroud", .tile_u = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 5, .thin = 0.64, .rise = 0.25 } } }, .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 10, .base = 0.76, .film = 0.34 } }, .weight = 0.52 } } },
+        .{ .name = "shroud_smoke", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.68, .warp = 0.75, .lumps = 5, .thin = 0.55 } } } } },
+        .{ .name = "kunai_spark", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.96, .width = 0.065, .core = 0.26, .jag = 0.18 } } } } },
+        .{ .name = "shroud_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .sharp = 2.0, .width = 0.06 } } } } },
+        .{ .name = "dash_wake", .tile_u = true, .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.46, .head = 0.18, .fibres = 10, .ragged = 0.34 } } }, .{ .prim = .{ .veil = .{ .cells = 3, .streaks = 8, .base = 0.55, .film = 0.25 } }, .weight = 0.48 } } },
+        .{ .name = "akali_hit", .toon = true, .layers = .{ .{ .prim = .{ .shuriken = .{ .spin_blur = 0.14, .bore = 0.20, .span = 0.78 } } }, .{ .prim = .{ .crescent = .{ .span = 1.08, .thick = 0.26, .fibres = 12 } }, .rot = 0.65, .weight = 0.62 } } } },
     .live_vfx = .{
-        // Passive Swinging Kama empowered weapon glow
         .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .grip, .r = 0.44, .tex = "kama_arc", .pal = .venom, .pal2 = .moon, .k = 1.35, .a = 0.88, .spin = 3.2, .toon = true, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.10, .emit_speed = 1.2 },
-        // E1 active hand glow while mark is held
         .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .off_grip, .r = 0.40, .tex = "kama_arc", .pal = .venom, .pal2 = .moon, .k = 1.35, .a = 0.86, .spin = 2.8, .toon = true },
-        // E1 overhead glowing green kunai mark on marked enemy
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.82, .tex = "e_kunai_mark", .pal = .venom, .pal2 = .moon, .k = 1.48, .a = 0.96, .fixed_rot = 0.0, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.65, .r = 0.24, .tex = "kunai_spark", .pal = .venom, .pal2 = .moon, .k = 1.32, .a = 0.72, .emit_pk = .glow, .emit_rate = 8, .emit_size = 0.14, .emit_speed = 0.8, .emit_up = 0.6 },
-        // R2 recast ready twin emerald ground crescent brackets around Akali
-        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .r = 1.12, .tex = "r2_crescents", .pal = .venom, .pal2 = .spectral, .k = 1.55, .a = 0.96, .spin = 1.4, .toon = true },
-    },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.65, .r = 0.24, .tex = "kunai_spark", .pal = .venom, .pal2 = .moon, .k = 1.32, .a = 0.72, .emit_pk = .glow, .emit_rate = 8, .emit_size = 0.14, .emit_speed = 0.8 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .r = 1.12, .tex = "r2_crescents", .pal = .venom, .pal2 = .spectral, .k = 1.55, .a = 0.96, .spin = 1.4, .toon = true } },
     .skills = .{
-        // Q: 我流奥义！寒影 (Five Point Strike) — 5 golden-white kunai fan streaks + 5 physical kunai stuck at tip arc
-        .{
-            .shape = .cone,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "kunai_spark", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.90, .toon = true },
-            },
-            .release = .{},
-            .area = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.12, .pal = .moon },
+        .{ .shape = .cone,
+            .cast = .{ .{ .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "kunai_spark", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .toon = true } },
+            .area = .{ .{ .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.12, .pal = .moon },
                 .{ .what = .stamp, .at = 0.13, .fwd = 4.27, .right = 1.56, .rot_rel = -0.35, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .at = 0.13, .fwd = 4.48, .right = 0.79, .rot_rel = -0.175, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
-                .{ .what = .stamp, .at = 0.13, .fwd = 4.55, .right = 0.0, .rot_rel = 0.0, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .at = 0.13, .fwd = 4.55, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .at = 0.13, .fwd = 4.48, .right = -0.79, .rot_rel = 0.175, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .at = 0.13, .fwd = 4.27, .right = -1.56, .rot_rel = 0.35, .r = 0.42, .h = 0.16, .dur = 0.68, .tex = "kunai_dagger", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.94, .add = 0.20, .height = 0.08, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .at = 0.72, .fwd = 4.4, .jitter = 1.4, .pk = .spark, .count = 10, .up_vel = 1.2, .speed = .{ 0.6, 1.8 }, .s0 = 0.14, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon, .a = 0.84 },
-            },
-            .proj = .{ .tex = "kunai_dagger", .shell_kind = .flat_quad, .r = 0.30, .h = 0.10, .spin = 0.0, .ink = false, .toon = false, .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .trail_strip = true, .trail_w = 0.075, .trail_l = 3.0 },
-            .field = .{ .tex = "assassin_ring", .shell_kind = null, .ground_tex = "assassin_ring", .ground_a = 0.14, .ground_add = 0.55, .ground_pal = .spectral, .perimeter_ring = true, .ring_w = 0.032, .ring_a = 0.26, .ring_pal = .spectral, .spin = 0.12, .toon = false, .respect_radius = true },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .toon = true },
-                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 5, .speed = .{ 2.0, 4.5 }, .s0 = 0.14, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon, .a = 0.88 },
-            },
-        },
-        // W: 我流奥义！霞阵 (Twilight Shroud) — expanding dark charcoal smoke cloud clearing into hollow smoke donut ring
-        .{
-            .shape = .circle,
-            .cast = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.15, .r = 0.48, .dur = 0.14, .pal = .moon },
-            },
-            .release = .{},
-            .area = .{
-                .{ .what = .stamp, .r = 3.45, .dur = 1.05, .grow = 0.10, .tex = "twilight_shroud", .pal = .steel, .col2 = .d, .k = 0.35, .a = 0.92, .add = 0, .height = 0.06, .ramp = .smoke },
-                .{ .what = .emit, .pk = .smoke, .radial = true, .ring_r = 0.55, .count = 18, .jitter = 0.35, .speed = .{ 3.4, 5.4 }, .s0 = 0.55, .s1 = 0.95, .add = 0, .a = 0.92, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.36, .life = .{ 0.38, 0.62 }, .ramp = .smoke },
-            },
-            .field = .{ .tex = "twilight_shroud", .shell_kind = null, .ground_tex = "shroud_ring", .ground_a = 0.95, .ground_add = 0.0, .ground_pal = .steel, .pal = .steel, .col2 = .d, .k = 0.36, .spin = 0.45, .ink_ground = false, .respect_radius = true, .emit_tex = "shroud_smoke", .emit_add = 0.0, .emit_pal = .steel, .orbit_emit = true, .orbit_count = 24, .orbit_speed = 0.45, .emit_size = 1.15 },
-        },
-        // E: 我流奥义！隼舞 (Shuriken Flip) — E1 backflip smoke + shuriken -> E2 mark pop + golden dash thrust + emerald slash
-        .{
-            .shape = .line,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "kunai_spark", .pal = .venom, .pal2 = .moon, .k = 1.25, .a = 0.85, .toon = true },
-            },
-            .release = .{},
-            .area = .{
-                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .count = 10, .jitter = 0.45, .speed = .{ 0.8, 2.2 }, .s0 = 0.42, .s1 = 0.82, .add = 0, .a = 0.80, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.46, .life = .{ 0.32, 0.55 }, .ramp = .smoke },
-                .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 1.5, .r = 0.58, .dur = 0.18, .tex = "kunai_spark", .pal = .venom, .pal2 = .sunlight, .k = 1.40, .a = 0.92, .spin = 6.0, .toon = true, .ramp = .bloom },
+                .{ .what = .emit, .at = 0.72, .fwd = 4.4, .jitter = 1.4, .pk = .spark, .count = 10, .up_vel = 1.2, .speed = .{ 0.6, 1.8 }, .s0 = 0.14, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon, .a = 0.84 } },
+            .proj = .{ .tex = "kunai_dagger", .shell_kind = .flat_quad, .r = 0.30, .h = 0.10, .spin = 0.0, .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .trail_w = 0.075, .trail_l = 3.0 },
+            .field = .{ .tex = "assassin_ring", .shell_kind = null, .ground_tex = "assassin_ring", .ground_a = 0.14, .ground_add = 0.55, .ground_pal = .spectral, .perimeter_ring = true, .ring_w = 0.032, .ring_a = 0.26, .ring_pal = .spectral, .spin = 0.12, .respect_radius = true },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.78, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 5, .speed = .{ 2.0, 4.5 }, .s0 = 0.14, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon, .a = 0.88 } } },
+        .{ .shape = .circle,
+            .cast = .{ .{ .what = .flash, .up = 0.15, .r = 0.48, .dur = 0.14, .pal = .moon } },
+            .area = .{ .{ .what = .stamp, .r = 3.45, .dur = 1.05, .grow = 0.10, .tex = "twilight_shroud", .pal = .steel, .col2 = .d, .k = 0.35, .a = 0.92, .add = 0, .height = 0.06, .ramp = .smoke },
+                .{ .what = .emit, .pk = .smoke, .radial = true, .ring_r = 0.55, .count = 18, .jitter = 0.35, .speed = .{ 3.4, 5.4 }, .s0 = 0.55, .s1 = 0.95, .add = 0, .a = 0.92, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.36, .life = .{ 0.38, 0.62 }, .ramp = .smoke } },
+            .field = .{ .tex = "twilight_shroud", .shell_kind = null, .ground_tex = "shroud_ring", .ground_a = 0.95, .ground_add = 0.0, .ground_pal = .steel, .pal = .steel, .col2 = .d, .k = 0.36, .spin = 0.45, .respect_radius = true, .emit_tex = "shroud_smoke", .emit_add = 0.0, .emit_pal = .steel, .orbit_emit = true, .orbit_count = 24, .orbit_speed = 0.45, .emit_size = 1.15 } },
+        .{ .shape = .line,
+            .cast = .{ .{ .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "kunai_spark", .pal = .venom, .pal2 = .moon, .k = 1.25, .a = 0.85, .toon = true } },
+            .area = .{ .{ .what = .emit, .when_variant = 1, .pk = .smoke, .count = 10, .jitter = 0.45, .speed = .{ 0.8, 2.2 }, .s0 = 0.42, .s1 = 0.82, .add = 0, .a = 0.80, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.46, .life = .{ 0.32, 0.55 }, .ramp = .smoke },
+                .{ .when_variant = 2, .up = 1.5, .r = 0.58, .dur = 0.18, .tex = "kunai_spark", .pal = .venom, .pal2 = .sunlight, .k = 1.40, .a = 0.92, .spin = 6.0, .toon = true, .ramp = .bloom },
                 .{ .what = .splinter, .when_variant = 3, .pt = .chest, .r = 2.4, .h = 0.75, .dur = 0.22, .pal = .sunlight, .pk = .spark },
                 .{ .what = .emit, .when_variant = 3, .pt = .chest, .pk = .spark, .count = 14, .jitter = 0.35, .rot_rel = 3.14159, .speed = .{ 4.5, 9.0 }, .spread = 0.42, .stretch = 0.06, .s0 = 0.22, .s1 = 0.06, .pal = .sunlight, .pal2 = .venom, .k = 1.40, .a = 0.94, .life = .{ 0.16, 0.28 } },
-                .{ .what = .shell, .when_variant = 4, .pt = .ground, .up = 1.05, .shell_kind = .blade, .r = 2.0, .h = 0.48, .half = 1.25, .tilt = 0.55, .dur = 0.26, .tex = "kama_arc", .ink = true, .toon = true, .pal = .venom, .pal2 = .spectral, .k = 1.50, .a = 0.96, .ramp = .strike },
-                .{ .what = .emit, .when_variant = 4, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .r = 0.2, .speed = .{ 3.2, 6.8 }, .stretch = 0.05, .s0 = 0.20, .s1 = 0.05, .pal = .sunlight, .pal2 = .venom, .k = 1.40, .a = 0.94, .life = .{ 0.14, 0.26 } },
-            },
-            .proj = .{ .tex = "kunai_star", .shell_kind = null, .r = 0.32, .spin = 11.0, .ink = true, .toon = true, .pal = .sunlight, .pal2 = .venom, .k = 1.40, .a = 0.96, .trail_w = 0.14, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "kunai_spark" },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.38, .a = 0.94, .toon = true },
-                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 7, .speed = .{ 2.5, 5.2 }, .s0 = 0.16, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon, .a = 0.90 },
-            },
-        },
-        // R: 我流奥义！秘奥义！表里杀缭乱 (Perfect Execution) — R1 target leap-over flash -> R2 ink wake + blazing gold cross + emerald finish
-        .{
-            .shape = .rect,
-            .cast = .{
-                .{ .what = .emit, .pk = .smoke, .count = 6, .jitter = 0.3, .s0 = 0.35, .s1 = 0.72, .add = 0, .a = 0.75, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.38, .life = .{ 0.24, 0.42 }, .ramp = .smoke },
-            },
-            .release = .{},
-            .area = .{
-                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 1.35, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .toon = true },
-                .{ .what = .shell, .when_variant = 1, .pt = .ground, .up = 1.05, .shell_kind = .ring_band, .r = 1.15, .h = 0.48, .tilt = 0.35, .dur = 0.34, .tex = "kama_arc", .pal = .magenta, .pal2 = .violet, .k = 1.35, .a = 0.92, .spin = 6.0, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .when_variant = 1, .pt = .ground, .up = 1.05, .pk = .smoke, .radial = true, .ring_r = 0.50, .count = 8, .speed = .{ 1.2, 2.6 }, .s0 = 0.34, .s1 = 0.58, .pal = .magenta, .pal2 = .violet, .k = 1.20, .a = 0.78, .tex = "shroud_smoke", .life = .{ 0.26, 0.42 }, .ramp = .smoke },
-                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 1.6, .dur = 0.16, .pal = .sunlight },
-                .{ .what = .beam_fx, .when_variant = 2, .pt = .ground, .up = 0.75, .r = 0.78, .h = 0, .h_mul = 1.0, .dur = 0.36, .tex = "dash_wake", .pal = .steel, .col2 = .d, .k = 0.32, .ink = true, .dark_core = true, .no_white_core = true, .ground_strip = false },
-                .{ .what = .beam_fx, .when_variant = 2, .pt = .ground, .up = 0.85, .r = 0.42, .h = 0, .h_mul = 1.0, .dur = 0.24, .tex = "dash_wake", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .ink = false, .dark_core = false, .ground_strip = true, .count = 0 },
-                .{ .what = .emit, .when_variant = 2, .pt = .ground, .up = 0.95, .fwd = 3.5, .jitter = 1.6, .pk = .spark, .count = 18, .speed = .{ 3.5, 8.0 }, .stretch = 0.06, .s0 = 0.22, .s1 = 0.06, .pal = .sunlight, .pal2 = .moon, .k = 1.4, .a = 0.94, .life = .{ 0.18, 0.34 } },
-                .{ .what = .shell, .when_variant = 3, .at = 0.20, .pt = .ground, .up = 1.0, .fwd = -1.4, .shell_kind = .blade, .r = 2.0, .h = 0.54, .half = 1.28, .tilt = -0.32, .dur = 0.28, .tex = "kama_arc", .ink = true, .toon = true, .pal = .venom, .pal2 = .spectral, .k = 1.55, .a = 0.96, .ramp = .strike, .shake = 0.32 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .when_variant = 0, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .toon = true },
-                .{ .what = .sprite, .when_variant = 2, .pt = .chest, .r = 1.45, .dur = 0.24, .tex = "exec_cross", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .toon = true },
-                .{ .what = .emit, .when_variant = 2, .pt = .chest, .pk = .spark, .count = 10, .speed = .{ 3.5, 7.5 }, .stretch = 0.05, .s0 = 0.20, .s1 = 0.05, .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .life = .{ 0.16, 0.28 } },
-            },
-        },
-    },
+                .{ .what = .shell, .when_variant = 4, .up = 1.05, .shell_kind = .blade, .r = 2.0, .h = 0.48, .half = 1.25, .tilt = 0.55, .dur = 0.26, .tex = "kama_arc", .ink = true, .toon = true, .pal = .venom, .pal2 = .spectral, .k = 1.50, .a = 0.96, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 4, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .r = 0.2, .speed = .{ 3.2, 6.8 }, .stretch = 0.05, .s0 = 0.20, .s1 = 0.05, .pal = .sunlight, .pal2 = .venom, .k = 1.40, .a = 0.94, .life = .{ 0.14, 0.26 } } },
+            .proj = .{ .tex = "kunai_star", .r = 0.32, .spin = 11.0, .ink = true, .toon = true, .pal = .sunlight, .pal2 = .venom, .k = 1.40, .a = 0.96, .trail_w = 0.14, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "kunai_spark" },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.38, .a = 0.94, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 7, .speed = .{ 2.5, 5.2 }, .s0 = 0.16, .s1 = 0.04, .pal = .sunlight, .pal2 = .moon } } },
+        .{ .shape = .rect,
+            .cast = .{ .{ .what = .emit, .pk = .smoke, .count = 6, .s0 = 0.35, .s1 = 0.72, .add = 0, .a = 0.75, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.38, .life = .{ 0.24, 0.42 }, .ramp = .smoke } },
+            .area = .{ .{ .when_variant = 1, .up = 1.05, .r = 1.35, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .toon = true },
+                .{ .what = .shell, .when_variant = 1, .up = 1.05, .shell_kind = .ring_band, .r = 1.15, .h = 0.48, .tilt = 0.35, .dur = 0.34, .tex = "kama_arc", .pal = .magenta, .pal2 = .violet, .k = 1.35, .a = 0.92, .spin = 6.0, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 1, .up = 1.05, .pk = .smoke, .radial = true, .ring_r = 0.50, .speed = .{ 1.2, 2.6 }, .s0 = 0.34, .s1 = 0.58, .pal = .magenta, .pal2 = .violet, .k = 1.20, .a = 0.78, .tex = "shroud_smoke", .life = .{ 0.26, 0.42 }, .ramp = .smoke },
+                .{ .what = .flash, .when_variant = 1, .up = 1.05, .r = 1.6, .dur = 0.16, .pal = .sunlight },
+                .{ .what = .beam_fx, .when_variant = 2, .up = 0.75, .r = 0.78, .h = 0, .h_mul = 1.0, .dur = 0.36, .tex = "dash_wake", .pal = .steel, .col2 = .d, .k = 0.32, .ink = true, .dark_core = true, .no_white_core = true, .ground_strip = false },
+                .{ .what = .beam_fx, .when_variant = 2, .up = 0.85, .r = 0.42, .h = 0, .h_mul = 1.0, .dur = 0.24, .tex = "dash_wake", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .count = 0 },
+                .{ .what = .emit, .when_variant = 2, .up = 0.95, .fwd = 3.5, .jitter = 1.6, .pk = .spark, .count = 18, .speed = .{ 3.5, 8.0 }, .stretch = 0.06, .s0 = 0.22, .s1 = 0.06, .pal = .sunlight, .pal2 = .moon, .k = 1.4, .a = 0.94, .life = .{ 0.18, 0.34 } },
+                .{ .what = .shell, .when_variant = 3, .at = 0.20, .up = 1.0, .fwd = -1.4, .shell_kind = .blade, .r = 2.0, .h = 0.54, .half = 1.28, .tilt = -0.32, .dur = 0.28, .tex = "kama_arc", .ink = true, .toon = true, .pal = .venom, .pal2 = .spectral, .k = 1.55, .a = 0.96, .ramp = .strike, .shake = 0.32 } },
+            .on_hit = .{ .{ .when_variant = 0, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "kunai_spark", .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .toon = true },
+                .{ .when_variant = 2, .pt = .chest, .r = 1.45, .dur = 0.24, .tex = "exec_cross", .pal = .sunlight, .pal2 = .moon, .k = 1.45, .a = 0.96, .toon = true },
+                .{ .what = .emit, .when_variant = 2, .pt = .chest, .pk = .spark, .count = 10, .speed = .{ 3.5, 7.5 }, .stretch = 0.05, .s0 = 0.20, .s1 = 0.05, .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .life = .{ 0.16, 0.28 } } } } },
     .hit = .{ .tex = "akali_hit", .slash_tex = "kama_arc", .scale = 1.08, .toon = true, .col = .b },
 }

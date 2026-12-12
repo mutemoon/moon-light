@@ -1,148 +1,63 @@
-.{
-    .primary = .azure,
-    .accent = .sunlight,
+.{ .primary = .azure, .accent = .sunlight,
     .textures = .{
-        .{ .name = "etwahl_chord", .toon = false, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.85, .short = 0.36, .width = 0.055, .core = 0.30, .jag = 0.12 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.18, .wisps = 5, .squash = 1.0 } }, .op = .add, .weight = 0.65 },
-        } },
-        .{ .name = "valor_bolt", .toon = false, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.75, .fibres = 12, .ragged = 0.12 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.10, .wisps = 4, .squash = 1.35 } }, .op = .add, .ox = 0.45, .scale = 0.55, .weight = 0.70 },
-        } },
-        .{ .name = "q_aura_disc", .toon = false, .layers = .{
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 1.6, .thick = 0.034 } } },
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 1.6, .thick = 0.034 } }, .op = .max, .rot = 3.14159 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1, .squash = 1.0 } }, .op = .sub, .scale = 0.34, .weight = 1.2 },
-        } },
-        .{ .name = "aria_dome", .tile_u = true, .toon = false, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 6, .base = 0.20, .film = 0.10 } } },
-            .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.06, .wisps = 3, .squash = 1.0 } }, .op = .add, .scale = 0.86, .weight = 0.18 },
-        } },
-        .{ .name = "aria_heal_bolt", .toon = false, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.65, .fibres = 12, .ragged = 0.12 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.10, .wisps = 4, .squash = 1.30 } }, .op = .add, .ox = 0.45, .scale = 0.58, .weight = 0.70 },
-        } },
-        .{ .name = "w_aura_disc", .toon = false, .layers = .{
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.70, .freq = 1.8, .thick = 0.034 } } },
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.70, .freq = 1.8, .thick = 0.034 } }, .op = .max, .rot = 3.14159 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1, .squash = 1.0 } }, .op = .sub, .scale = 0.34, .weight = 1.2 },
-        } },
-        .{ .name = "celerity_trail", .toon = false, .layers = .{
-            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 1.9, .blades = 3, .gap = 0.30 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.15, .wisps = 4, .squash = 1.0 } }, .op = .add, .scale = 0.70, .weight = 0.40 },
-        } },
-        .{ .name = "e_aura_disc", .toon = false, .layers = .{
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 2.0, .thick = 0.034 } } },
-            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 2.0, .thick = 0.034 } }, .op = .max, .rot = 3.14159 },
-            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 1.4, .blades = 2, .gap = 0.36 } }, .op = .add, .weight = 0.16 },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1, .squash = 1.0 } }, .op = .sub, .scale = 0.34, .weight = 1.2 },
-        } },
-        .{ .name = "crescendo_curtain", .tile_u = true, .toon = false, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 16, .base = 0.74, .film = 0.44 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.12, .wisps = 4, .squash = 1.4 } }, .op = .add, .weight = 0.38 },
-        } },
-        .{ .name = "stun_chord_seal", .toon = false, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.022, .breaks = 0.08, .ticks = 6, .tick_len = 0.06, .inner = 0.62, .brush = 0.25 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.38, .w = 0.016, .breaks = 0.10, .brush = 0.25 } }, .op = .max, .weight = 0.85 },
-        } },
-        .{ .name = "harmonic_notes", .grid = 2, .variants = true, .toon = false, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.86, .halo = 0.0 } } },
-        } },
-        .{ .name = "chord_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 1.4 } } },
-        } },
-        .{ .name = "chord_hit", .toon = false, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.38, .width = 0.055, .core = 0.28, .jag = 0.14 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.16, .wisps = 5, .squash = 1.0 } }, .op = .add, .weight = 0.55 },
-        } },
-    },
+        .{ .name = "etwahl_chord", .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.85, .short = 0.36, .width = 0.055, .core = 0.30, .jag = 0.12 } } }, .{ .prim = .{ .glow = .{ .breakup = 0.18 } }, .weight = 0.65 } } },
+        .{ .name = "valor_bolt", .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.75, .fibres = 12, .ragged = 0.12 } } }, .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.10, .wisps = 4, .squash = 1.35 } }, .ox = 0.45, .scale = 0.55, .weight = 0.70 } } },
+        .{ .name = "q_aura_disc", .layers = .{ .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 1.6, .thick = 0.034 } } }, .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 1.6, .thick = 0.034 } }, .op = .max, .rot = 3.14159 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1 } }, .op = .sub, .scale = 0.34, .weight = 1.2 } } },
+        .{ .name = "aria_dome", .tile_u = true, .layers = .{ .{ .prim = .{ .veil = .{ .crack_w = 0.0, .streaks = 6, .base = 0.20 } } }, .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.06, .wisps = 3 } }, .scale = 0.86, .weight = 0.18 } } },
+        .{ .name = "aria_heal_bolt", .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.65, .fibres = 12, .ragged = 0.12 } } }, .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.10, .wisps = 4, .squash = 1.30 } }, .ox = 0.45, .scale = 0.58, .weight = 0.70 } } },
+        .{ .name = "w_aura_disc", .layers = .{ .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.70, .freq = 1.8, .thick = 0.034 } } }, .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.70, .freq = 1.8, .thick = 0.034 } }, .op = .max, .rot = 3.14159 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1 } }, .op = .sub, .scale = 0.34, .weight = 1.2 } } },
+        .{ .name = "celerity_trail", .layers = .{ .{ .prim = .{ .wind_spiral = .{ .tight = 1.9, .gap = 0.30 } } }, .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.15, .wisps = 4 } }, .scale = 0.70, .weight = 0.40 } } },
+        .{ .name = "e_aura_disc", .layers = .{ .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 2.0, .thick = 0.034 } } }, .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 0.74, .freq = 2.0, .thick = 0.034 } }, .op = .max, .rot = 3.14159 }, .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 1.4, .blades = 2, .gap = 0.36 } }, .weight = 0.16 }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.0, .wisps = 1 } }, .op = .sub, .scale = 0.34, .weight = 1.2 } } },
+        .{ .name = "crescendo_curtain", .tile_u = true, .layers = .{ .{ .prim = .{ .veil = .{ .crack_w = 0.0, .streaks = 16, .base = 0.74, .film = 0.44 } } }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.12, .wisps = 4, .squash = 1.4 } }, .weight = 0.38 } } },
+        .{ .name = "stun_chord_seal", .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.022, .breaks = 0.08, .ticks = 6, .tick_len = 0.06, .inner = 0.62, .brush = 0.25 } } }, .{ .prim = .{ .ring = .{ .r = 0.38, .w = 0.016, .breaks = 0.10, .brush = 0.25 } }, .op = .max, .weight = 0.85 } } },
+        .{ .name = "harmonic_notes", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .star_glyph = .{ .inner = 0.14, .outer = 0.86, .halo = 0.0 } } } } },
+        .{ .name = "chord_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .nx = 6, .ny = 2, .sharp = 1.4 } } } } },
+        .{ .name = "chord_hit", .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.38, .width = 0.055, .core = 0.28, .jag = 0.14 } } }, .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.16 } }, .weight = 0.55 } } } },
     .live_vfx = .{
-        // Q Melody empowered allies: subtle electric-blue musical sparkles
-        .{ .on_buffed_allies = true, .when_buff = .empower, .pt = .chest, .tex = "harmonic_notes", .r = 0.75, .col = .a, .col2 = .c, .pal = .azure, .pal2 = .ice, .k = 1.08, .a = 0.68, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.11, .emit_speed = 0.9, .emit_up = 0.8, .emit_life = .{ 0.20, 0.36 } },
-        // W Aria emerald shield sphere on Sona & shielded allies + soft ground rim
-        .{ .on_shielded_allies = true, .pt = .chest, .up = -0.10, .tex = "aria_dome", .shell_kind = .sphere, .r = 1.18, .h = 1.18, .spin = 0.55, .col = .c, .col2 = .c, .pal = .venom, .pal2 = .spectral, .k = 1.05, .a = 0.30, .ink = false, .toon = false, .distort = false },
+        .{ .on_buffed_allies = true, .when_buff = .empower, .tex = "harmonic_notes", .r = 0.75, .col2 = .c, .pal = .azure, .pal2 = .ice, .k = 1.08, .a = 0.68, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.11, .emit_speed = 0.9, .emit_up = 0.8, .emit_life = .{ 0.20, 0.36 } },
+        .{ .on_shielded_allies = true, .up = -0.10, .tex = "aria_dome", .shell_kind = .sphere, .r = 1.18, .h = 1.18, .spin = 0.55, .col = .c, .col2 = .c, .pal = .venom, .pal2 = .spectral, .k = 1.05, .a = 0.30 },
         .{ .on_shielded_allies = true, .pt = .ground, .decal_kind = .ring, .r = 1.14, .h = 0.035, .col = .c, .pal = .venom, .k = 1.02, .a = 0.40 },
-        // E Song of Celerity self speed trail wisps & sparkles (gated by dyn.u[3] == 1)
-        .{ .when_buff = .ms, .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .chest, .tex = "celerity_trail", .r = 0.75, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.06, .a = 0.58, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.65, .emit_up = 0.45, .emit_life = .{ 0.20, 0.38 } },
-        .{ .when_buff = .ms, .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .chest, .tex = "harmonic_notes", .r = 0.85, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.12, .a = 0.78, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_spread = 0.70, .emit_up = 0.70, .emit_life = .{ 0.20, 0.40 } },
-        // E Song of Celerity ally speed trail wisps & sparkles
-        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .tex = "celerity_trail", .r = 0.75, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.06, .a = 0.58, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.65, .emit_up = 0.45, .emit_life = .{ 0.20, 0.38 } },
-        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .tex = "harmonic_notes", .r = 0.85, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.12, .a = 0.78, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_spread = 0.70, .emit_up = 0.70, .emit_life = .{ 0.20, 0.40 } },
-        // R Crescendo delicate spinning concentric golden stun rings & sparkles under stunned enemies
-        .{ .on_marked_enemies = true, .when_buff = .stun, .pt = .ground, .decal_kind = .disc, .tex = "stun_chord_seal", .r = 1.08, .spin = 1.8, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.05, .a = 0.68, .toon = false },
-        .{ .on_marked_enemies = true, .when_buff = .stun, .pt = .ground, .up = 0.25, .tex = "harmonic_notes", .r = 0.85, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.16, .a = 0.84, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.11, .emit_speed = 1.0, .emit_up = 1.3, .emit_life = .{ 0.24, 0.42 } },
-    },
-    .signature = .{},
+        .{ .when_buff = .ms, .dyn_u_idx = 3, .dyn_u_val = 1, .tex = "celerity_trail", .r = 0.75, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.06, .a = 0.58, .emit_pk = .glow, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.65, .emit_up = 0.45, .emit_life = .{ 0.20, 0.38 } },
+        .{ .when_buff = .ms, .dyn_u_idx = 3, .dyn_u_val = 1, .tex = "harmonic_notes", .r = 0.85, .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.12, .a = 0.78, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_spread = 0.70, .emit_up = 0.70, .emit_life = .{ 0.20, 0.40 } },
+        .{ .on_buffed_allies = true, .when_buff = .ms, .tex = "celerity_trail", .r = 0.75, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.06, .a = 0.58, .emit_pk = .glow, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.65, .emit_up = 0.45, .emit_life = .{ 0.20, 0.38 } },
+        .{ .on_buffed_allies = true, .when_buff = .ms, .tex = "harmonic_notes", .r = 0.85, .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.12, .a = 0.78, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_spread = 0.70, .emit_up = 0.70, .emit_life = .{ 0.20, 0.40 } },
+        .{ .on_marked_enemies = true, .when_buff = .stun, .pt = .ground, .decal_kind = .disc, .tex = "stun_chord_seal", .r = 1.08, .spin = 1.8, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.05, .a = 0.68 },
+        .{ .on_marked_enemies = true, .when_buff = .stun, .pt = .ground, .up = 0.25, .tex = "harmonic_notes", .r = 0.85, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.16, .a = 0.84, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.11, .emit_speed = 1.0, .emit_up = 1.3, .emit_life = .{ 0.24, 0.42 } } },
     .skills = .{
-        // Q: 英勇赞美诗 (Hymn of Valor) — electric blue 3s aura ring + twin homing valor bolts
-        .{
-            .shape = .line,
-            .cast = .{},
-            .proj = .{ .tex = "valor_bolt", .mask = "chord_mask", .shell_kind = .flat_quad, .r = 0.62, .h = 0.24, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .azure, .k = 1.24, .a = 0.94, .trail_w = 0.22, .trail_l = 2.6, .trail_col = .a, .trail_pal = .azure, .emit_pk = .spark, .emit_tex = "harmonic_notes" },
-            .field = .{ .tex = "", .shell_kind = null, .ground_tex = "q_aura_disc", .ground_a = 0.42, .ground_add = 0.75, .spin = 3.2, .col = .a, .col2 = .c, .pal = .azure, .pal2 = .ice, .ground_col = .a, .ground_pal = .azure, .ring_col = .a, .ring_pal = .ice, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .ice, .emit_size = 0.11, .toon = false, .ink = false },
-            .release = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.16, .col = .a, .pal = .ice, .k = 1.18, .a = 0.85 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.18, .tex = "etwahl_chord", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84, .toon = false },
-                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.30, .speed = .{ 1.8, 3.8 }, .up_vel = 1.0, .s0 = 0.13, .s1 = 0.04, .tex = "harmonic_notes", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.66, .dur = 0.18, .tex = "chord_hit", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.22, .a = 0.90, .toon = false },
-                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.22, .speed = .{ 1.6, 3.4 }, .s0 = 0.12, .s1 = 0.04, .tex = "harmonic_notes", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.85 },
-            },
-        },
-        // W: 坚毅咏叹调 (Aria of Perseverance) — emerald green 3s aura ring + healing bolt + translucent green shield dome
-        .{
-            .shape = .circle,
-            .cast = .{},
-            .proj = .{ .tex = "aria_heal_bolt", .mask = "", .shell_kind = .flat_quad, .r = 0.58, .h = 0.22, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .c, .pal = .moon, .pal2 = .venom, .k = 1.26, .a = 0.95, .trail_w = 0.20, .trail_l = 2.4, .trail_col = .c, .trail_pal = .venom, .emit_pk = .glow, .emit_tex = "harmonic_notes" },
-            .field = .{ .tex = "", .shell_kind = null, .ground_tex = "w_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.0, .col = .c, .col2 = .c, .pal = .venom, .pal2 = .spectral, .ground_col = .c, .ground_pal = .venom, .ring_col = .c, .ring_pal = .venom, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .c, .emit_pal = .sprout, .emit_size = 0.11, .toon = false, .ink = false },
-            .release = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.76, .dur = 0.16, .col = .c, .pal = .venom, .k = 1.16, .a = 0.82 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.66, .dur = 0.18, .tex = "etwahl_chord", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.14, .a = 0.80, .toon = false },
-                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .glow, .radial = true, .count = 8, .jitter = 0.32, .speed = .{ 1.2, 3.0 }, .up_vel = 1.4, .s0 = 0.15, .s1 = 0.05, .tex = "harmonic_notes", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .sprout, .k = 1.16, .a = 0.84 },
-            },
-            .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.82, .dur = 0.18, .col = .c, .pal = .venom, .k = 1.24, .a = 0.88 },
-                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.74, .dur = 0.24, .tex = "chord_hit", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.24, .a = 0.92, .toon = false },
-                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .glow, .radial = true, .count = 8, .jitter = 0.28, .speed = .{ 1.0, 2.4 }, .up_vel = 1.8, .s0 = 0.14, .s1 = 0.05, .tex = "harmonic_notes", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .sprout, .k = 1.20, .a = 0.88 },
-            },
-        },
-        // E: 迅捷奏鸣曲 (Song of Celerity) — magenta-purple 3s aura ring & speed-wisp trails
-        .{
-            .shape = .circle,
-            .cast = .{},
-            .field = .{ .tex = "", .shell_kind = null, .ground_tex = "e_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.6, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .ground_col = .a, .ground_pal = .magenta, .ring_col = .a, .ring_pal = .magenta, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .magenta, .emit_size = 0.11, .toon = false, .ink = false },
-            .release = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.16, .col = .a, .pal = .magenta, .k = 1.16, .a = 0.84 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.20, .tex = "celerity_trail", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.16, .a = 0.82, .toon = false },
-                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.34, .speed = .{ 1.6, 3.6 }, .up_vel = 1.1, .s0 = 0.14, .s1 = 0.04, .tex = "harmonic_notes", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.16, .a = 0.84 },
-            },
-            .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.76, .dur = 0.16, .col = .a, .pal = .magenta, .k = 1.20, .a = 0.86 },
-                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.68, .dur = 0.22, .tex = "chord_hit", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.20, .a = 0.88, .toon = false },
-                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 6, .jitter = 0.26, .speed = .{ 1.2, 2.8 }, .up_vel = 1.2, .s0 = 0.13, .s1 = 0.04, .tex = "harmonic_notes", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.18, .a = 0.84 },
-            },
-        },
-        // R: 狂舞终乐章 (Crescendo) — wide golden sound-wave curtain + unrolling straight golden carpet runway & stun rings
-        .{
-            .shape = .rect,
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.24, .tex = "etwahl_chord", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.18, .a = 0.86, .toon = false },
-                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.25, .col = .b, .pal = .sunlight, .k = 1.12 },
-            },
-            .proj = .{ .tex = "crescendo_curtain", .mask = "", .shell_kind = .curtain, .r = 1.40, .h = 1.35, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.32, .a = 0.94, .trail_strip = false, .emit_pk = .star, .emit_tex = "harmonic_notes" },
-            .field = .{ .tex = "", .shell_kind = null, .ground_tex = "", .ground_a = 0.72, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .ground_col = .b, .ground_pal = .sunlight, .ring_col = .c, .ring_pal = .moon, .perimeter_rect = true, .ring_w = 0.065, .ring_a = 0.88, .emit_tex = "harmonic_notes", .emit_col = .b, .emit_pal = .sunlight, .emit_size = 0.15, .k = 1.15, .toon = false, .ink = false },
-            .release = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.55, .r = 1.25, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.20, .a = 0.88, .shake = 0.22 },
-                .{ .what = .light, .pt = .ground, .fwd = 2.6, .up = 1.2, .r = 7.5, .dur = 0.44, .col = .b, .pal = .sunlight, .k = 1.22 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "chord_hit", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.28, .a = 0.94, .toon = false },
+        .{ .shape = .line,
+            .proj = .{ .tex = "valor_bolt", .mask = "chord_mask", .shell_kind = .flat_quad, .r = 0.62, .h = 0.24, .spin = 0.0, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .azure, .k = 1.24, .a = 0.94, .trail_w = 0.22, .trail_l = 2.6, .trail_col = .a, .trail_pal = .azure, .emit_pk = .spark, .emit_tex = "harmonic_notes" },
+            .field = .{ .shell_kind = null, .ground_tex = "q_aura_disc", .ground_a = 0.42, .ground_add = 0.75, .spin = 3.2, .col2 = .c, .pal = .azure, .pal2 = .ice, .ground_col = .a, .ground_pal = .azure, .ring_col = .a, .ring_pal = .ice, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .ice, .emit_size = 0.11 },
+            .release = .{ .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.16, .pal = .ice, .k = 1.18, .a = 0.85 },
+                .{ .pt = .chest, .r = 0.68, .dur = 0.18, .tex = "etwahl_chord", .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .speed = .{ 1.8, 3.8 }, .up_vel = 1.0, .s0 = 0.13, .s1 = 0.04, .tex = "harmonic_notes", .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.66, .dur = 0.18, .tex = "chord_hit", .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.22 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.22, .speed = .{ 1.6, 3.4 }, .s0 = 0.12, .s1 = 0.04, .tex = "harmonic_notes", .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.85 } } },
+        .{ .shape = .circle,
+            .proj = .{ .tex = "aria_heal_bolt", .shell_kind = .flat_quad, .r = 0.58, .h = 0.22, .spin = 0.0, .col = .c, .col2 = .c, .pal = .moon, .pal2 = .venom, .k = 1.26, .a = 0.95, .trail_w = 0.20, .trail_l = 2.4, .trail_col = .c, .trail_pal = .venom, .emit_pk = .glow, .emit_tex = "harmonic_notes" },
+            .field = .{ .shell_kind = null, .ground_tex = "w_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.0, .col = .c, .col2 = .c, .pal = .venom, .pal2 = .spectral, .ground_col = .c, .ground_pal = .venom, .ring_col = .c, .ring_pal = .venom, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .c, .emit_pal = .sprout, .emit_size = 0.11 },
+            .release = .{ .{ .what = .flash, .pt = .chest, .r = 0.76, .dur = 0.16, .col = .c, .pal = .venom, .k = 1.16, .a = 0.82 },
+                .{ .pt = .chest, .r = 0.66, .dur = 0.18, .tex = "etwahl_chord", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.14, .a = 0.80 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .radial = true, .jitter = 0.32, .speed = .{ 1.2, 3.0 }, .up_vel = 1.4, .s0 = 0.15, .s1 = 0.05, .tex = "harmonic_notes", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .sprout, .k = 1.16, .a = 0.84 } },
+            .area = .{ .{ .what = .flash, .up = 1.05, .r = 0.82, .dur = 0.18, .col = .c, .pal = .venom, .k = 1.24, .a = 0.88 },
+                .{ .up = 1.05, .r = 0.74, .dur = 0.24, .tex = "chord_hit", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.24, .a = 0.92 },
+                .{ .what = .emit, .at = 0.02, .up = 1.05, .radial = true, .jitter = 0.28, .speed = .{ 1.0, 2.4 }, .up_vel = 1.8, .s0 = 0.14, .s1 = 0.05, .tex = "harmonic_notes", .col = .c, .col2 = .c, .pal = .venom, .pal2 = .sprout, .k = 1.20, .a = 0.88 } } },
+        .{ .shape = .circle,
+            .field = .{ .shell_kind = null, .ground_tex = "e_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.6, .col2 = .c, .pal = .magenta, .pal2 = .violet, .ground_col = .a, .ground_pal = .magenta, .ring_col = .a, .ring_pal = .magenta, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .magenta, .emit_size = 0.11 },
+            .release = .{ .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.16, .pal = .magenta, .k = 1.16, .a = 0.84 },
+                .{ .pt = .chest, .r = 0.72, .dur = 0.20, .tex = "celerity_trail", .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.16, .a = 0.82 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .jitter = 0.34, .speed = .{ 1.6, 3.6 }, .up_vel = 1.1, .s0 = 0.14, .s1 = 0.04, .tex = "harmonic_notes", .col2 = .c, .pal = .magenta, .pal2 = .ice, .k = 1.16, .a = 0.84 } },
+            .area = .{ .{ .what = .flash, .up = 1.05, .r = 0.76, .dur = 0.16, .pal = .magenta, .k = 1.20, .a = 0.86 },
+                .{ .up = 1.05, .r = 0.68, .dur = 0.22, .tex = "chord_hit", .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.20, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .up = 1.05, .pk = .spark, .radial = true, .count = 6, .jitter = 0.26, .speed = .{ 1.2, 2.8 }, .up_vel = 1.2, .s0 = 0.13, .s1 = 0.04, .tex = "harmonic_notes", .col2 = .c, .pal = .magenta, .pal2 = .violet, .k = 1.18, .a = 0.84 } } },
+        .{ .shape = .rect,
+            .cast = .{ .{ .pt = .grip, .r = 0.52, .dur = 0.24, .tex = "etwahl_chord", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.18, .a = 0.86 },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.25, .col = .b, .pal = .sunlight, .k = 1.12 } },
+            .proj = .{ .tex = "crescendo_curtain", .shell_kind = .curtain, .r = 1.40, .h = 1.35, .spin = 0.0, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.32, .a = 0.94, .trail_strip = false, .emit_pk = .star, .emit_tex = "harmonic_notes" },
+            .field = .{ .shell_kind = null, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .ground_col = .b, .ground_pal = .sunlight, .ring_col = .c, .ring_pal = .moon, .perimeter_rect = true, .ring_w = 0.065, .ring_a = 0.88, .emit_tex = "harmonic_notes", .emit_col = .b, .emit_pal = .sunlight, .emit_size = 0.15, .k = 1.15 },
+            .release = .{ .{ .what = .flash, .pt = .chest, .fwd = 0.55, .r = 1.25, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.20, .a = 0.88, .shake = 0.22 },
+                .{ .what = .light, .fwd = 2.6, .up = 1.2, .r = 7.5, .dur = 0.44, .col = .b, .pal = .sunlight, .k = 1.22 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "chord_hit", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.28, .a = 0.94 },
                 .{ .what = .flash, .pt = .chest, .r = 1.30, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.28, .a = 0.92 },
-                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .star, .radial = true, .count = 10, .jitter = 0.35, .speed = .{ 2.0, 4.4 }, .up_vel = 1.2, .s0 = 0.16, .s1 = 0.06, .tex = "harmonic_notes", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.25, .a = 0.90 },
-            },
-        },
-    },
-    .hit = .{ .tex = "harmonic_notes", .slash_tex = "valor_bolt", .scale = 0.65, .toon = false, .col = .c },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .star, .radial = true, .count = 10, .jitter = 0.35, .speed = .{ 2.0, 4.4 }, .up_vel = 1.2, .s0 = 0.16, .s1 = 0.06, .tex = "harmonic_notes", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.25 } } } },
+    .hit = .{ .tex = "harmonic_notes", .slash_tex = "valor_bolt", .scale = 0.65, .col = .c },
 }

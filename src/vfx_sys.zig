@@ -1,15 +1,11 @@
-const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
 const anim = @import("anim.zig");
 const vfx = @import("vfx.zig");
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
-const Vfx = vfx.Vfx;
-
 pub const Pt = enum { ground, chest, head, grip, off_head, foot_r, foot_l, shield };
 pub const Col = enum { a, b, c, d };
-
 pub const What = union(enum) {
     sprite: struct { tex: vfx.Tex, s0: f32, s1: f32, dur: f32, a: f32 = 1, spin: f32 = 0 },
     stamp: struct { tex: vfx.Tex, r: f32, ry: f32 = 0, dur: f32, a: f32 = 1, spin: f32 = 0, rot: f32 = 0, ramp: *const vfx.Ramp = &vfx.ramp.mark },
@@ -20,75 +16,28 @@ pub const What = union(enum) {
     ripple: struct { r: f32, dur: f32, sign: f32 = 1 },
     shock: struct { r: f32, dur: f32 },
 };
-
 pub const Off = struct { fwd: f32 = 0, up: f32 = 0, right: f32 = 0 };
-pub const Beat = struct {
-    at: f32 = 0,
-    every: f32 = 0,
-    until: f32 = 0,
-    pt: Pt = .ground,
-    off: Off = .{},
-    col: Col = .a,
-    k: f32 = 1,
-    col2: ?Col = null,
-    what: What,
-};
-
-pub const System = struct {
-    beats: []const Beat,
-    dur: f32,
-    loop: bool = false,
-};
-
-pub const Anchor = struct {
-    p: Vec2,
-    face: f32 = 0,
-    e: game.Entity = .none,
-    scale: f32 = 1,
-    pal: [4][3]f32,
-};
-
-pub const Inst = struct {
-    sys: *const System,
-    an: Anchor,
-    t: f32 = 0,
-    held: bool = false,
-    ping: bool = true,
-    fresh: bool = true,
-};
+pub const Beat = struct { at: f32 = 0, every: f32 = 0, until: f32 = 0, pt: Pt = .ground, off: Off = .{}, col: Col = .a, k: f32 = 1, col2: ?Col = null, what: What };
+pub const System = struct { beats: []const Beat, dur: f32, loop: bool = false };
+pub const Anchor = struct { p: Vec2, face: f32 = 0, e: game.Entity = .none, scale: f32 = 1, pal: [4][3]f32 };
+pub const Inst = struct { sys: *const System, an: Anchor, t: f32 = 0, held: bool = false, ping: bool = true, fresh: bool = true };
 
 pub fn of(g: *game.Game, e: game.Entity, p: Vec2, face: f32, pal: [4][3]f32) Anchor {
-    const s = if (g.w.get(e, .hero)) |h| anim.heroScale(h.kind) / anim.heroScale(.warden) else 1;
-    return .{ .p = p, .face = face, .e = e, .scale = s, .pal = pal };
+    return .{ .p = p, .face = face, .e = e, .scale = if (g.w.get(e, .hero)) |h| anim.heroScale(h.kind) / anim.heroScale(.warden) else 1, .pal = pal };
 }
-
-fn point(v: *Vfx, an: *const Anchor, b: *const Beat) Vec3 {
+fn point(v: *vfx.Vfx, an: *const Anchor, b: *const Beat) Vec3 {
     const s = an.scale;
     const fwd = Vec2.fromAngle(an.face);
-    const right = Vec2.init(fwd.y, -fwd.x);
-    const flat = fwd.mul(b.off.fwd * s).add(right.mul(b.off.right * s));
-    var base = vfx.at(an.p, 0);
-    if (b.pt != .ground and !an.e.isNone()) {
-        if (v.anims.get(an.e).out) |o| base = switch (b.pt) {
-            .ground => unreachable,
-            .chest => o.chest,
-            .head => o.head,
-            .grip => o.grip,
-            .off_head => o.off_head,
-            .foot_r => o.foot_r,
-            .foot_l => o.foot_l,
-            .shield => o.shield,
-        };
-    }
+    const flat = fwd.mul(b.off.fwd * s).add(Vec2.init(fwd.y, -fwd.x).mul(b.off.right * s));
+    const base = if (b.pt != .ground and !an.e.isNone()) (if (v.anims.get(an.e).out) |o| ([7]Vec3{ o.chest, o.head, o.grip, o.off_head, o.foot_r, o.foot_l, o.shield })[@backingInt(b.pt) - 1] else vfx.at(an.p, 0)) else vfx.at(an.p, 0);
     return base.add(.init(flat.x, b.off.up * s, -flat.y));
 }
-
-fn fire(v: *Vfx, an: *const Anchor, b: *const Beat) void {
+fn fire(v: *vfx.Vfx, an: *const Anchor, b: *const Beat) void {
     const s = an.scale;
     const w = point(v, an, b);
     const g2: Vec2 = .{ .x = w.x, .y = -w.z };
-    const col = vfx.k3(an.pal[@intFromEnum(b.col)], b.k);
-    const col2 = if (b.col2) |c| an.pal[@intFromEnum(c)] else vfx.cool(col);
+    const col = vfx.k3(an.pal[@backingInt(b.col)], b.k);
+    const col2 = if (b.col2) |c| an.pal[@backingInt(c)] else vfx.cool(col);
     switch (b.what) {
         .sprite => |x| v.sprite(w, x.tex, x.s0 * s, x.s1 * s, x.dur, col, x.a, x.spin),
         .stamp => |x| v.stampR(g2, x.r * s, (if (x.ry > 0) x.ry else x.r) * s, an.face + x.rot, x.tex, x.dur, col, col2, x.a, x.spin, x.ramp),
@@ -123,60 +72,42 @@ fn fire(v: *Vfx, an: *const Anchor, b: *const Beat) void {
         .shock => |x| v.shock(g2, x.r * s, x.dur, col),
     }
 }
-
-fn advance(v: *Vfx, it: *Inst, dt: f32) bool {
-    const sys = it.sys;
+fn advance(v: *vfx.Vfx, it: *Inst, dt: f32) bool {
     const t0 = if (it.fresh) -1e-4 else it.t;
     it.fresh = false;
     var t1 = it.t + dt;
-    for (sys.beats) |*b| {
+    for (it.sys.beats) |*b| {
         if (b.every <= 0) {
             if (b.at > t0 and b.at <= t1) fire(v, &it.an, b);
             continue;
         }
-        const end = if (b.until > 0) b.until else sys.dur;
+        const end = if (b.until > 0) b.until else it.sys.dur;
         if (t1 < b.at or t0 >= end) continue;
-        const k0 = @floor((@max(t0, b.at - 1e-4) - b.at) / b.every) + 1;
-        const k1 = @floor((@min(t1, end) - b.at) / b.every);
-        var k = @max(k0, 0);
-        while (k <= k1) : (k += 1) fire(v, &it.an, b);
+        var k = @max(@floor((@max(t0, b.at - 1e-4) - b.at) / b.every) + 1, 0);
+        while (k <= @floor((@min(t1, end) - b.at) / b.every)) : (k += 1) fire(v, &it.an, b);
     }
-    if (t1 >= sys.dur) {
-        if (!sys.loop) return false;
-        t1 -= sys.dur;
+    if (t1 >= it.sys.dur) {
+        if (!it.sys.loop) return false;
+        t1 -= it.sys.dur;
         it.fresh = true;
     }
     it.t = t1;
     return true;
 }
-
-pub fn step(v: *Vfx, list: []Inst, n: usize, dt: f32) usize {
-    var m = n;
-    var i: usize = 0;
-    while (i < m) {
-        const it = &list[i];
-        const alive = !it.held or it.ping;
-        it.ping = false;
-        if (!alive or !advance(v, it, dt)) {
-            m -= 1;
-            list[i] = list[m];
-            continue;
+pub fn step(v: *vfx.Vfx, pool: anytype, dt: f32) void {
+    pool.step(.{ .v = v, .dt = dt }, struct {
+        fn f(cx: anytype, it: *Inst) bool {
+            const alive = !it.held or it.ping;
+            it.ping = false;
+            return alive and advance(cx.v, it, cx.dt);
         }
-        i += 1;
-    }
-    return m;
+    }.f);
 }
-
-pub fn start(list: []Inst, n: *usize, sys: *const System, an: Anchor, held: bool) void {
-    if (n.* == list.len) return;
-    list[n.*] = .{ .sys = sys, .an = an, .held = held };
-    n.* += 1;
-}
-pub fn hold(list: []Inst, n: *usize, sys: *const System, an: Anchor) void {
-    for (list[0..n.*]) |*it| if (it.held and it.sys == sys and it.an.e.eql(an.e) and (!an.e.isNone() or it.an.p.dist(an.p) < 0.5)) {
+pub fn hold(pool: anytype, sys: *const System, an: Anchor) void {
+    for (pool.live()) |*it| if (it.held and it.sys == sys and it.an.e.eql(an.e) and (!an.e.isNone() or it.an.p.dist(an.p) < 0.5)) {
         it.an = an;
         it.ping = true;
         return;
     };
-    start(list, n, sys, an, true);
+    pool.push(.{ .sys = sys, .an = an, .held = true });
 }

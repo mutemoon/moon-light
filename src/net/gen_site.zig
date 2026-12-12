@@ -17,12 +17,69 @@ pub fn palette(w: *Writer) Writer.Error!void {
 }
 
 pub fn game(w: *Writer) Writer.Error!void {
-    try w.writeAll("import type { HeroKind } from \"@moon/proto/gen\";\n\nexport interface Hero {\n  name: string;\n  title: string;\n  role: string;\n  lore: string;\n  passive: { name: string; text: string };\n  abilities: { name: string; text: string }[];\n}\n\nexport const heroes: Record<HeroKind, Hero> = {\n");
+    try w.writeAll(
+        \\import type { HeroKind } from "@moon/proto/gen";
+        \\
+        \\export interface Hero {
+        \\  name: string;
+        \\  title: string;
+        \\  role: string;
+        \\  lore: string;
+        \\  passive: { name: string; text: string };
+        \\  abilities: { name: string; text: string }[];
+        \\}
+        \\
+        \\type Pair = readonly [string, string];
+        \\const pair = ([name, text]: Pair) => ({ name, text });
+        \\const hero = (name: string, title: string, role: string, lore: string, passive: Pair, ...abilities: Pair[]): Hero => ({
+        \\  name,
+        \\  title,
+        \\  role,
+        \\  lore,
+        \\  passive: pair(passive),
+        \\  abilities: abilities.map(pair),
+        \\});
+        \\
+        \\export const heroes: Record<HeroKind, Hero> = {
+        \\
+    );
     for (std.enums.values(data.HeroKind)) |kind| {
         const d = data.hero(kind);
-        try w.print("  {s}: {{\n    name: \"{s}\",\n    title: \"{s}\",\n    role: \"{s}\",\n    lore: \"{s}\",\n    passive: {{ name: \"{s}\", text: \"{s}\" }},\n    abilities: [\n", .{ @tagName(kind), d.name, d.title, d.role, d.lore, d.passive[0], d.passive[1] });
-        for (d.abilities) |a| try w.print("      {{ name: \"{s}\", text: \"{s}\" }},\n", .{ a.name, a.desc });
-        try w.writeAll("    ],\n  },\n");
+        try w.print("  {s}: hero(", .{@tagName(kind)});
+        for ([_][]const u8{ d.name, d.title, d.role, d.lore }, 0..) |field, i| {
+            if (i > 0) try w.writeAll(", ");
+            try writeStr(w, field);
+        }
+        try w.writeAll(",\n    ");
+        try writePair(w, d.passive[0], d.passive[1]);
+        try w.writeByte(',');
+        for (d.abilities, 0..) |a, i| {
+            try w.writeAll(if (i % 2 == 0) "\n    " else " ");
+            try writePair(w, a.name, a.desc);
+            if (i + 1 < d.abilities.len) try w.writeByte(',');
+        }
+        try w.writeAll("),\n");
     }
     try w.writeAll("};\n");
+}
+
+fn writeStr(w: *Writer, s: []const u8) Writer.Error!void {
+    try w.writeByte('"');
+    for (s) |ch| switch (ch) {
+        '"' => try w.writeAll("\\\""),
+        '\\' => try w.writeAll("\\\\"),
+        '\n' => try w.writeAll("\\n"),
+        '\r' => try w.writeAll("\\r"),
+        '\t' => try w.writeAll("\\t"),
+        else => try w.writeByte(ch),
+    };
+    try w.writeByte('"');
+}
+
+fn writePair(w: *Writer, name: []const u8, text: []const u8) Writer.Error!void {
+    try w.writeByte('[');
+    try writeStr(w, name);
+    try w.writeAll(", ");
+    try writeStr(w, text);
+    try w.writeByte(']');
 }

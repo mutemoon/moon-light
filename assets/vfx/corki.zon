@@ -1,172 +1,76 @@
-.{
-    .primary = .orange_fire,
-    .accent = .amber,
-    .dash_afterimage = false,
+.{ .primary = .orange_fire, .accent = .amber, .dash_afterimage = false,
     .textures = .{
-        .{ .name = "phosphorus_flare", .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.34, .wisps = 7, .squash = 1.0 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 8, .inner = 0.24, .outer = 0.92, .halo = 0.50 } }, .op = .add, .weight = 0.62 },
-        } },
-        .{ .name = "phosphorus_scorch", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.44, .width = 0.085, .core = 0.32, .jag = 0.34 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.7, .breakup = 0.38, .wisps = 7, .squash = 1.0 } }, .op = .add, .scale = 0.88, .weight = 0.46 },
-        } },
-        .{ .name = "phosphorus_eye_bg", .toon = false, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 0.38, .breakup = 0.0, .wisps = 0, .squash = 1.0 } }, .scale = 0.40, .ox = -0.48 },
-            .{ .prim = .{ .glow = .{ .power = 0.38, .breakup = 0.0, .wisps = 0, .squash = 1.0 } }, .op = .max, .scale = 0.40, .ox = 0.48 },
-        } },
-        .{ .name = "phosphorus_eye", .toon = false, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.95, .pupil_w = 0.16, .lashes = 0, .iris = 0.44 } }, .scale = 0.38, .ox = -0.48 },
-            .{ .prim = .{ .void_eye = .{ .size = 0.95, .pupil_w = 0.16, .lashes = 0, .iris = 0.44 } }, .op = .max, .scale = 0.38, .ox = 0.48 },
-        } },
-        .{ .name = "napalm_pool", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 7, .web = 0.68, .width = 0.032, .reach = 0.86 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.45, .wisps = 6, .squash = 1.0 } }, .op = .add, .scale = 0.86, .weight = 0.38 },
-        } },
-        .{ .name = "napalm_flame", .toon = true, .layers = .{
-            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.46, .spread = 0.78, .core = 0.34 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.32, .wisps = 5, .squash = 1.0 } }, .op = .add, .weight = 0.45 },
-        } },
-        .{ .name = "gatling_cone", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.88, .head = 0.14, .tail = 0.88, .fibres = 16, .ragged = 0.18 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.52, .head = 0.18, .tail = 0.95, .fibres = 10, .ragged = 0.14 } }, .op = .add, .weight = 0.45 },
-        } },
-        .{ .name = "gatling_muzzle", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.38, .width = 0.09, .core = 0.36, .jag = 0.32 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.28, .wisps = 5, .squash = 1.0 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "gatling_tracer", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.16, .tail = 1.40, .fibres = 8, .ragged = 0.14 } } },
-        } },
-        .{ .name = "barrage_rocket", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.22, .tail = 1.65, .fibres = 10, .ragged = 0.18 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.24, .wisps = 4, .squash = 1.0 } }, .op = .add, .ox = 0.48, .scale = 0.48, .weight = 0.50 },
-        } },
-        .{ .name = "big_one_blast", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.98, .short = 0.48, .width = 0.095, .core = 0.36, .jag = 0.42 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.36, .wisps = 8, .squash = 1.0 } }, .op = .add, .weight = 0.52 },
-        } },
-        .{ .name = "ordnance_smoke", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.72, .lumps = 4, .thin = 0.65, .rise = 0.26 } } },
-        } },
-        .{ .name = "shrapnel_debris", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.80, .chip = 0.36, .long = 1.24 } } },
-        } },
-        .{ .name = "fuel_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.062 } } },
-        } },
-        .{ .name = "missile_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.42, .width = 0.095, .core = 0.34, .jag = 0.38 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.30, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.42 },
-        } },
-    },
-    .signature = .{},
+        .{ .name = "phosphorus_flare", .toon = true, .layers = .{ .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.34, .wisps = 7 } } }, .{ .prim = .{ .star_glyph = .{ .points = 8, .inner = 0.24, .outer = 0.92, .halo = 0.50 } }, .weight = 0.62 } } },
+        .{ .name = "phosphorus_scorch", .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.44, .width = 0.085, .jag = 0.34 } } }, .{ .prim = .{ .glow = .{ .power = 1.7, .breakup = 0.38, .wisps = 7 } }, .scale = 0.88, .weight = 0.46 } } },
+        .{ .name = "phosphorus_eye_bg", .layers = .{ .{ .prim = .{ .glow = .{ .power = 0.38, .breakup = 0.0, .wisps = 0 } }, .scale = 0.40, .ox = -0.48 }, .{ .prim = .{ .glow = .{ .power = 0.38, .breakup = 0.0, .wisps = 0 } }, .op = .max, .scale = 0.40, .ox = 0.48 } } },
+        .{ .name = "phosphorus_eye", .layers = .{ .{ .prim = .{ .void_eye = .{ .size = 0.95, .pupil_w = 0.16, .lashes = 0, .iris = 0.44 } }, .scale = 0.38, .ox = -0.48 }, .{ .prim = .{ .void_eye = .{ .size = 0.95, .pupil_w = 0.16, .lashes = 0, .iris = 0.44 } }, .op = .max, .scale = 0.38, .ox = 0.48 } } },
+        .{ .name = "napalm_pool", .toon = true, .layers = .{ .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 7, .web = 0.68, .width = 0.032, .reach = 0.86 } } }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.45, .wisps = 6 } }, .scale = 0.86, .weight = 0.38 } } },
+        .{ .name = "napalm_flame", .toon = true, .layers = .{ .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.46, .spread = 0.78 } } }, .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.32 } }, .weight = 0.45 } } },
+        .{ .name = "gatling_cone", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.88, .head = 0.14, .tail = 0.88, .fibres = 16, .ragged = 0.18 } } }, .{ .prim = .{ .streak = .{ .width = 0.52, .head = 0.18, .tail = 0.95, .fibres = 10, .ragged = 0.14 } }, .weight = 0.45 } } },
+        .{ .name = "gatling_muzzle", .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .long = 0.92, .short = 0.38, .core = 0.36, .jag = 0.32 } } }, .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.28 } }, .weight = 0.48 } } },
+        .{ .name = "gatling_tracer", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.16, .tail = 1.40, .fibres = 8, .ragged = 0.14 } } } } },
+        .{ .name = "barrage_rocket", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.22, .tail = 1.65, .fibres = 10, .ragged = 0.18 } } }, .{ .prim = .{ .glow = .{ .breakup = 0.24, .wisps = 4 } }, .ox = 0.48, .scale = 0.48, .weight = 0.50 } } },
+        .{ .name = "big_one_blast", .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.98, .short = 0.48, .width = 0.095, .core = 0.36, .jag = 0.42 } } }, .{ .prim = .{ .glow = .{ .power = 1.6, .breakup = 0.36, .wisps = 8 } }, .weight = 0.52 } } },
+        .{ .name = "ordnance_smoke", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.72, .lumps = 4, .thin = 0.65, .rise = 0.26 } } } } },
+        .{ .name = "shrapnel_debris", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .shard = .{ .sharp = 0.80, .chip = 0.36, .long = 1.24 } } } } },
+        .{ .name = "fuel_mask", .tile = true, .layers = .{ .{ .prim = .{ .pan = .{ .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.062 } } } } },
+        .{ .name = "missile_hit", .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.42, .width = 0.095, .core = 0.34, .jag = 0.38 } } }, .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.30, .wisps = 6 } }, .weight = 0.42 } } } },
     .live_vfx = .{
-        // Q Phosphorus Bomb reveal: overhead twin golden ringed eyes on dark ink backing above revealed enemies
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.60, .add = 0.0, .toon = false },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .amber, .pal2 = .orange_fire, .k = 1.18, .a = 1.0, .add = 1.0, .toon = false },
-        // W Valkyrie active dash exhaust plume
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.60, .add = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .amber, .pal2 = .orange_fire, .k = 1.18, .a = 1.0 },
         .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.45, .fwd = -0.45, .r = 0.50, .tex = "napalm_flame", .emit_pk = .flame, .emit_rate = 52, .emit_size = 0.30, .emit_speed = 3.2, .emit_spread = 0.65, .emit_up = 1.1, .emit_life = .{ 0.16, 0.30 }, .col = .b, .col2 = .a, .k = 1.25, .a = 0.90 },
-        // E Gatling Gun continuous 4s V-cone spray, compact muzzle burst, and high-speed bullet tracer streaks
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = 3.7, .up = -0.35, .shell_kind = .flat_quad, .r = 3.3, .h = 3.05, .spin = 0.0, .tex = "gatling_cone", .mask = "fuel_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .k = 0.96, .a = 0.36 },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = 0.58, .up = -0.02, .r = 0.30, .spin = 24.0, .tex = "gatling_muzzle", .toon = true, .col = .a, .col2 = .b, .k = 1.26, .a = 0.88 },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = 0.65, .up = -0.02, .r = 0.20, .tex = "gatling_tracer", .emit_pk = .spark, .emit_rate = 52, .emit_speed = 19.0, .emit_spread = 0.42, .emit_stretch = 0.075, .emit_up = 0.0, .emit_life = .{ 0.18, 0.32 }, .emit_size = 0.13, .col = .c, .col2 = .b, .k = 1.28, .a = 0.90 },
-    },
+        .{ .when_dyn_f_pos = 2, .fwd = 3.7, .up = -0.35, .shell_kind = .flat_quad, .r = 3.3, .h = 3.05, .spin = 0.0, .tex = "gatling_cone", .mask = "fuel_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .k = 0.96, .a = 0.36 },
+        .{ .when_dyn_f_pos = 2, .fwd = 0.58, .up = -0.02, .r = 0.30, .spin = 24.0, .tex = "gatling_muzzle", .toon = true, .col2 = .b, .k = 1.26, .a = 0.88 },
+        .{ .when_dyn_f_pos = 2, .fwd = 0.65, .up = -0.02, .r = 0.20, .tex = "gatling_tracer", .emit_pk = .spark, .emit_rate = 52, .emit_speed = 19.0, .emit_spread = 0.42, .emit_stretch = 0.075, .emit_up = 0.0, .emit_life = .{ 0.18, 0.32 }, .emit_size = 0.13, .col = .c, .col2 = .b, .k = 1.28, .a = 0.90 } },
     .skills = .{
-        // Q: 磷光炸弹 (Phosphorus Bomb) — 0.45s arcing dark-core fiery bomb + telegraph ring -> orange blast, soot cloud, drifting golden sparkles & reveal eyes
-        .{
-            .shape = .circle,
-            .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.16, .col = .b, .k = 1.15, .a = 0.80 },
-                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "phosphorus_flare", .col = .b, .col2 = .a, .k = 1.16, .a = 0.82, .toon = true },
-            },
-            .release = .{
-                .{ .what = .flash, .pt = .grip, .fwd = 0.4, .r = 0.48, .dur = 0.12, .col = .b, .k = 1.22, .a = 0.86 },
-                .{ .what = .emit, .pk = .flame, .count = 4, .pt = .grip, .fwd = 0.65, .jitter = 0.18, .spread = 0.32, .speed = .{ 2.2, 4.2 }, .s0 = 0.12, .s1 = 0.03, .a = 0.80, .tex = "napalm_flame", .col = .b, .col2 = .a },
-            },
+        .{ .shape = .circle,
+            .cast = .{ .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.16, .col = .b, .k = 1.15, .a = 0.80 },
+                .{ .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "phosphorus_flare", .col = .b, .col2 = .a, .k = 1.16, .a = 0.82, .toon = true } },
+            .release = .{ .{ .what = .flash, .pt = .grip, .fwd = 0.4, .r = 0.48, .dur = 0.12, .col = .b, .k = 1.22, .a = 0.86 },
+                .{ .what = .emit, .pk = .flame, .count = 4, .pt = .grip, .fwd = 0.65, .jitter = 0.18, .spread = 0.32, .speed = .{ 2.2, 4.2 }, .s0 = 0.12, .s1 = 0.03, .a = 0.80, .tex = "napalm_flame", .col = .b, .col2 = .a } },
             .proj = .{ .tex = "phosphorus_flare", .mask = "fuel_mask", .shell_kind = .sphere, .r = 0.34, .spin = 5.0, .dark_core = true, .toon = true, .distort = true, .col = .b, .col2 = .a, .k = 1.38, .a = 0.96, .trail_w = 0.42, .trail_l = 1.8, .emit_pk = .flame, .emit_tex = "napalm_flame" },
-            .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 0.0, .r_mul = 0.82, .dur = 0.16, .col = .c, .k = 1.24, .a = 0.90 },
+            .area = .{ .{ .what = .flash, .up = 0.45, .r = 0.0, .r_mul = 0.82, .dur = 0.16, .col = .c, .k = 1.24 },
                 .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.88, .dur = 0.56, .tex = "phosphorus_scorch", .col = .b, .col2 = .d, .k = 1.18, .a = 0.80, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 0.0, .r_mul = 0.78, .h = 1.45, .dur = 0.30, .tex = "phosphorus_flare", .mask = "fuel_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.20, .a = 0.78 },
-                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.02, .dur = 0.26, .col = .a, .k = 1.14, .a = 0.78 },
+                .{ .what = .shell, .at = 0.01, .r = 0.0, .r_mul = 0.78, .h = 1.45, .dur = 0.30, .tex = "phosphorus_flare", .mask = "fuel_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.20, .a = 0.78 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.02, .dur = 0.26, .k = 1.14, .a = 0.78 },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .jitter = 0.55, .speed = .{ 1.2, 3.0 }, .up_vel = 2.0, .s0 = 0.36, .s1 = 0.70, .add = 0, .tex = "ordnance_smoke", .col = .d, .col2 = .a, .a = 0.82, .k = 0.78, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.05, .pk = .star, .count = 14, .jitter = 1.4, .up_vel = 1.3, .speed = .{ 0.4, 1.4 }, .life = .{ 0.65, 1.25 }, .s0 = 0.18, .s1 = 0.05, .tex = "phosphorus_flare", .col = .b, .col2 = .c, .k = 1.28, .a = 0.88, .ramp = .bloom },
-                .{ .what = .light, .r = 5.0, .dur = 0.42, .col = .b, .k = 1.16 },
-            },
-            .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.14, .col = .b, .k = 1.16, .a = 0.80 },
-                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .chest, .radial = true, .count = 6, .speed = .{ 2.0, 4.2 }, .s0 = 0.13, .s1 = 0.04, .tex = "phosphorus_flare", .col = .b, .col2 = .c, .k = 1.14, .a = 0.82 },
-            },
-        },
-        // W: 瓦尔基里俯冲 (Valkyrie, windup = 0) — fiery jet dash leaving 3 overlapping charred magma-crack napalm pools
-        .{
-            .shape = .line,
-            .cast = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.45, .fwd = -0.35, .r = 0.88, .dur = 0.18, .col = .b, .k = 1.20, .a = 0.84 },
-                .{ .what = .emit, .pk = .flame, .count = 10, .pt = .ground, .up = 0.35, .jitter = 0.35, .speed = .{ 1.8, 4.2 }, .up_vel = 1.4, .s0 = 0.26, .s1 = 0.08, .tex = "napalm_flame", .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .ramp = .ember },
-            },
-            .release = .{},
-            .field = .{ .tex = "napalm_pool", .mask = "fuel_mask", .shell_kind = null, .ground_tex = "napalm_pool", .ground_a = 0.72, .ground_add = 0.45, .h = 0.35, .spin = 0.20, .scroll = .{ 1.0, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 0.96, .ink_ground = true, .perimeter_ring = false, .emit_tex = "ordnance_smoke", .emit_add = 0, .emit_size = 0.28 },
-            .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 0.0, .r_mul = 0.78, .dur = 0.16, .col = .b, .k = 1.16, .a = 0.78 },
-                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.90, .dur = 0.42, .tex = "napalm_pool", .col = .a, .col2 = .d, .k = 1.02, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.6, 3.6 }, .up_vel = 1.4, .s0 = 0.22, .s1 = 0.07, .tex = "napalm_flame", .col = .a, .col2 = .b, .k = 1.16, .a = 0.82, .ramp = .ember },
-                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 6, .jitter = 0.35, .speed = .{ 1.0, 2.4 }, .up_vel = 1.4, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "ordnance_smoke", .col = .d, .a = 0.74, .ramp = .smoke },
-            },
-        },
-        // E: 格林机枪 (Gatling Gun) — continuous 4s brass spray cone, compact muzzle burst, tracer streaks & chest impacts
-        .{
-            .shape = .cone,
-            .cast = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.58, .r = 0.36, .dur = 0.12, .col = .b, .k = 1.15, .a = 0.76 },
-            },
-            .release = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.60, .r = 0.42, .dur = 0.12, .col = .b, .k = 1.20, .a = 0.80 },
-            },
-            .area = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.60, .r = 0.36, .dur = 0.10, .col = .b, .k = 1.18, .a = 0.74 },
+                .{ .what = .light, .r = 5.0, .dur = 0.42, .col = .b, .k = 1.16 } },
+            .on_hit = .{ .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.14, .col = .b, .k = 1.16, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .chest, .radial = true, .count = 6, .speed = .{ 2.0, 4.2 }, .s0 = 0.13, .s1 = 0.04, .tex = "phosphorus_flare", .col = .b, .col2 = .c, .k = 1.14, .a = 0.82 } } },
+        .{ .shape = .line,
+            .cast = .{ .{ .what = .flash, .up = 0.45, .fwd = -0.35, .r = 0.88, .dur = 0.18, .col = .b, .k = 1.20, .a = 0.84 },
+                .{ .what = .emit, .pk = .flame, .count = 10, .up = 0.35, .jitter = 0.35, .speed = .{ 1.8, 4.2 }, .up_vel = 1.4, .s0 = 0.26, .s1 = 0.08, .tex = "napalm_flame", .col2 = .b, .k = 1.18, .a = 0.84, .ramp = .ember } },
+            .field = .{ .tex = "napalm_pool", .mask = "fuel_mask", .shell_kind = null, .ground_tex = "napalm_pool", .ground_add = 0.45, .h = 0.35, .spin = 0.20, .scroll = .{ 1.0, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .k = 0.96, .ink_ground = true, .emit_tex = "ordnance_smoke", .emit_add = 0, .emit_size = 0.28 },
+            .area = .{ .{ .what = .flash, .up = 0.35, .r = 0.0, .r_mul = 0.78, .dur = 0.16, .col = .b, .k = 1.16, .a = 0.78 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.90, .dur = 0.42, .tex = "napalm_pool", .col2 = .d, .k = 1.02, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .jitter = 0.35, .speed = .{ 1.6, 3.6 }, .up_vel = 1.4, .s0 = 0.22, .s1 = 0.07, .tex = "napalm_flame", .col2 = .b, .k = 1.16, .a = 0.82, .ramp = .ember },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 6, .jitter = 0.35, .speed = .{ 1.0, 2.4 }, .up_vel = 1.4, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "ordnance_smoke", .col = .d, .a = 0.74, .ramp = .smoke } } },
+        .{ .shape = .cone,
+            .cast = .{ .{ .what = .flash, .pt = .chest, .fwd = 0.58, .r = 0.36, .dur = 0.12, .col = .b, .k = 1.15, .a = 0.76 } },
+            .release = .{ .{ .what = .flash, .pt = .chest, .fwd = 0.60, .r = 0.42, .dur = 0.12, .col = .b, .k = 1.20, .a = 0.80 } },
+            .area = .{ .{ .what = .flash, .pt = .chest, .fwd = 0.60, .r = 0.36, .dur = 0.10, .col = .b, .k = 1.18, .a = 0.74 },
                 .{ .what = .flecks, .pt = .chest, .fwd = 0.62, .count = 6, .speed = .{ 4.0, 8.0 }, .col = .b, .k = 1.18 },
-                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.65, .count = 5, .spread = 0.42, .speed = .{ 14.0, 21.0 }, .stretch = 0.065, .s0 = 0.13, .s1 = 0.05, .life = .{ 0.16, 0.28 }, .tex = "gatling_tracer", .col = .c, .col2 = .b, .k = 1.24, .a = 0.88 },
-            },
-            .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.10, .col = .b, .k = 1.18, .a = 0.80 },
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .radial = true, .count = 6, .speed = .{ 2.4, 5.2 }, .s0 = 0.13, .s1 = 0.04, .tex = "gatling_muzzle", .col = .a, .col2 = .b, .k = 1.20, .a = 0.84 },
-            },
-        },
-        // R: 火箭轰击 (Missile Barrage) — sleek normal rocket (variant 0) & heavy Big One (variant 1) with starburst fireball
-        .{
-            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle } },
-            .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .a, .k = 1.16, .a = 0.80 },
-            },
-            .release = .{
-                .{ .what = .flash, .pt = .grip, .fwd = 0.4, .r = 0.55, .dur = 0.12, .col = .b, .k = 1.22, .a = 0.86 },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 6, .pt = .grip, .jitter = 0.28, .speed = .{ 1.2, 3.0 }, .s0 = 0.22, .s1 = 0.44, .add = 0, .a = 0.66, .tex = "ordnance_smoke", .col = .d, .ramp = .smoke },
-            },
-            .proj = .{ .tex = "barrage_rocket", .mask = "fuel_mask", .shell_kind = .beam, .r = 0.22, .h = 1.05, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.20, .a = 0.94, .trail_w = 0.28, .trail_l = 1.8, .emit_pk = .smoke, .emit_tex = "ordnance_smoke" },
-            .proj_variants = .{
-                .{ .tex = "barrage_rocket", .mask = "fuel_mask", .shell_kind = .beam, .r = 0.34, .h = 1.45, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a, .k = 1.36, .a = 0.96, .trail_w = 0.44, .trail_l = 2.6, .emit_pk = .flame, .emit_tex = "ordnance_smoke" },
-            },
-            .area = .{
-                // Core explosion (runs once at impact for both normal R [1.5m] and Big One [3.0m] via projectile.explode)
-                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.45, .r = 0.0, .r_mul = 0.82, .dur = 0.15, .col = .c, .k = 1.22, .a = 0.90 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.65, .count = 5, .spread = 0.42, .speed = .{ 14.0, 21.0 }, .stretch = 0.065, .s0 = 0.13, .s1 = 0.05, .life = .{ 0.16, 0.28 }, .tex = "gatling_tracer", .col = .c, .col2 = .b, .k = 1.24, .a = 0.88 } },
+            .on_hit = .{ .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.10, .col = .b, .k = 1.18, .a = 0.80 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .radial = true, .count = 6, .speed = .{ 2.4, 5.2 }, .s0 = 0.13, .s1 = 0.04, .tex = "gatling_muzzle", .col2 = .b, .k = 1.20, .a = 0.84 } } },
+        .{ .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle } },
+            .cast = .{ .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .k = 1.16, .a = 0.80 } },
+            .release = .{ .{ .what = .flash, .pt = .grip, .fwd = 0.4, .r = 0.55, .dur = 0.12, .col = .b, .k = 1.22, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 6, .pt = .grip, .jitter = 0.28, .speed = .{ 1.2, 3.0 }, .s0 = 0.22, .s1 = 0.44, .add = 0, .a = 0.66, .tex = "ordnance_smoke", .col = .d, .ramp = .smoke } },
+            .proj = .{ .tex = "barrage_rocket", .mask = "fuel_mask", .shell_kind = .beam, .r = 0.22, .h = 1.05, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col2 = .b, .k = 1.20, .a = 0.94, .trail_w = 0.28, .trail_l = 1.8, .emit_pk = .smoke, .emit_tex = "ordnance_smoke" },
+            .proj_variants = .{ .{ .tex = "barrage_rocket", .mask = "fuel_mask", .shell_kind = .beam, .r = 0.34, .h = 1.45, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a, .k = 1.36, .a = 0.96, .trail_w = 0.44, .trail_l = 2.6, .emit_pk = .flame, .emit_tex = "ordnance_smoke" } },
+            .area = .{ .{ .when_variant = 0, .what = .flash, .up = 0.45, .r = 0.0, .r_mul = 0.82, .dur = 0.15, .col = .c, .k = 1.22 },
                 .{ .when_variant = 0, .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.85, .dur = 0.46, .tex = "phosphorus_scorch", .col = .b, .col2 = .d, .k = 1.16, .a = 0.80, .toon = true, .ramp = .mark },
-                .{ .when_variant = 0, .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 0.0, .r_mul = 0.74, .h = 1.25, .dur = 0.26, .tex = "phosphorus_flare", .mask = "fuel_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.82 },
+                .{ .when_variant = 0, .what = .shell, .at = 0.01, .r = 0.0, .r_mul = 0.74, .h = 1.25, .dur = 0.26, .tex = "phosphorus_flare", .mask = "fuel_mask", .distort = true, .ink = true, .toon = true, .col2 = .b, .k = 1.18, .a = 0.82 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.45, .speed = .{ 1.5, 3.4 }, .up_vel = 1.4, .s0 = 0.30, .s1 = 0.62, .add = 0, .tex = "ordnance_smoke", .col = .d, .col2 = .a, .a = 0.80, .k = 0.78, .ramp = .smoke },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 10, .jitter = 0.35, .speed = .{ 2.4, 5.2 }, .up_vel = 1.6, .s0 = 0.22, .s1 = 0.07, .tex = "napalm_flame", .col = .b, .col2 = .a, .k = 1.22, .a = 0.86, .ramp = .ember },
-                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.7, .r = 5.2, .dur = 0.32, .col = .b, .k = 1.20 },
-                // Big One extra starburst shockwave + shrapnel & heavy smoke (variant = 1)
+                .{ .when_variant = 0, .what = .light, .up = 0.7, .r = 5.2, .dur = 0.32, .col = .b, .k = 1.20 },
                 .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 0.38, .tex = "big_one_blast", .col = .b, .col2 = .a, .k = 1.28, .a = 0.88, .toon = true, .ramp = .strike, .height = 0.065 },
                 .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.05, .dur = 0.34, .col = .b, .k = 1.22, .a = 0.86, .shake = 0.42 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .jitter = 0.95, .speed = .{ 4.5, 8.8 }, .up_vel = 2.2, .grav = 4.5, .s0 = 0.22, .s1 = 0.07, .tex = "shrapnel_debris", .col = .b, .col2 = .a, .k = 1.20, .a = 0.86 },
-                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .jitter = 1.2, .speed = .{ 2.0, 4.6 }, .up_vel = 1.8, .s0 = 0.42, .s1 = 0.82, .add = 0, .tex = "ordnance_smoke", .col = .d, .col2 = .a, .a = 0.84, .k = 0.72, .ramp = .smoke },
-            },
-            .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.14, .col = .b, .k = 1.16, .a = 0.80 },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 7, .speed = .{ 2.5, 5.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "missile_hit", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
-            },
-        },
-    },
+                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .jitter = 1.2, .speed = .{ 2.0, 4.6 }, .up_vel = 1.8, .s0 = 0.42, .s1 = 0.82, .add = 0, .tex = "ordnance_smoke", .col = .d, .col2 = .a, .a = 0.84, .k = 0.72, .ramp = .smoke } },
+            .on_hit = .{ .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.14, .col = .b, .k = 1.16, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 7, .speed = .{ 2.5, 5.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "missile_hit", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 } } } },
     .hit = .{ .tex = "missile_hit", .slash_tex = "gatling_tracer", .scale = 0.95, .toon = true, .col = .b },
 }

@@ -23,15 +23,12 @@ fn evalWallField(p: Vec2) f32 {
 
 pub fn compile(gpa: std.mem.Allocator, grid: *ChunkGrid, cfg: params.MapArch) !void {
     T.ensure();
-
     const step = @max(cfg.contour_step_m, 0.35);
-    const span_m: f32 = T.size + 4.0;
-    const n_cells: usize = @intFromFloat(@ceil(span_m / step));
+    const n_cells: usize = @intFromFloat(@ceil((T.size + 4.0) / step));
     var cs = try contour.extract(gpa, .{ .x = -2.0, .y = -2.0 }, n_cells, n_cells, step, cfg.smooth_iters, cfg.simplify_eps_m, evalWallField);
     defer cs.deinit(gpa);
 
     try bases.buildAll(gpa, grid, cfg);
-
     var tmp = CadMesh.init(gpa);
     defer tmp.deinit();
 
@@ -39,17 +36,15 @@ pub fn compile(gpa: std.mem.Allocator, grid: *ChunkGrid, cfg: params.MapArch) !v
         if (loop.area < -1000.0) {
             try perimeter.buildPerimeterRing(gpa, &tmp, loop, cfg);
         } else if (loop.area > 0.85) {
-            const is_base = T.built(loop.centroid) > 0.38;
-            const is_pit = loop.centroid.dist(dragon_pit) < 12.5 or loop.centroid.dist(baron_pit) < 12.5;
-            if (is_base) {
+            if (T.built(loop.centroid) > 0.38) {
                 try bases.buildBaseGateWall(gpa, &tmp, loop, cfg);
             } else {
+                const is_pit = loop.centroid.dist(dragon_pit) < 12.5 or loop.centroid.dist(baron_pit) < 12.5;
                 try ruins.buildRuinIsland(gpa, &tmp, loop, is_pit, cfg);
             }
         }
     }
 
     try landmarks.buildAll(&tmp, cfg);
-
     try grid.scatterMesh(&tmp);
 }

@@ -16,28 +16,35 @@ pub fn smooth(a: f32, b: f32, x: f32) f32 {
     const t = clamp((x - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
 }
+pub fn sat(x: f32) f32 {
+    return clamp(x, 0, 1);
+}
+pub fn rxz(p: V) f32 {
+    return @sqrt(p.x * p.x + p.z * p.z);
+}
 pub fn mirrorZ(p: V) V {
     return v(p.x, p.y, @abs(p.z));
 }
-pub fn rz(p: V, c: V, a: f32) V {
-    const q = p.sub(c);
+fn rot2(x: f32, y: f32, a: f32) [2]f32 {
     const s = @sin(-a);
     const k = @cos(-a);
-    return v(q.x * k - q.y * s, q.x * s + q.y * k, q.z);
+    return .{ x * k - y * s, x * s + y * k };
+}
+pub fn rz(p: V, c: V, a: f32) V {
+    const q = p.sub(c);
+    const t = rot2(q.x, q.y, a);
+    return v(t[0], t[1], q.z);
 }
 pub fn rx(p: V, c: V, a: f32) V {
     const q = p.sub(c);
-    const s = @sin(-a);
-    const k = @cos(-a);
-    return v(q.x, q.y * k - q.z * s, q.y * s + q.z * k);
+    const t = rot2(q.y, q.z, a);
+    return v(q.x, t[0], t[1]);
 }
 pub fn ry(p: V, c: V, a: f32) V {
     const q = p.sub(c);
-    const s = @sin(-a);
-    const k = @cos(-a);
-    return v(q.x * k + q.z * s, q.y, -q.x * s + q.z * k);
+    const t = rot2(q.z, q.x, a);
+    return v(t[1], q.y, t[0]);
 }
-const O = v(0, 0, 0);
 
 pub fn sph(p: V, c: V, r: f32) f32 {
     return len(p.sub(c)) - r;
@@ -190,4 +197,24 @@ pub fn chisel(p: V, f: f32) f32 {
         } else second = @min(second, d);
     }
     return second - best;
+}
+pub fn minCaps(p: V, list: []const [8]f32) f32 {
+    var d: f32 = 1e9;
+    for (list) |q| d = @min(d, cap(p, v(q[0], q[1], q[2]), v(q[3], q[4], q[5]), q[6], q[7]));
+    return d;
+}
+pub fn sminCaps(p: V, list: []const [8]f32, k: f32) f32 {
+    var d = cap(p, v(list[0][0], list[0][1], list[0][2]), v(list[0][3], list[0][4], list[0][5]), list[0][6], list[0][7]);
+    for (list[1..]) |q| d = smin(d, cap(p, v(q[0], q[1], q[2]), v(q[3], q[4], q[5]), q[6], q[7]), k);
+    return d;
+}
+pub fn minBoxes(p: V, list: []const [7]f32) f32 {
+    var d: f32 = 1e9;
+    for (list) |q| d = @min(d, box(p, v(q[0], q[1], q[2]), v(q[3], q[4], q[5]), q[6]));
+    return d;
+}
+pub fn minSphs(p: V, list: []const [4]f32) f32 {
+    var d: f32 = 1e9;
+    for (list) |q| d = @min(d, sph(p, v(q[0], q[1], q[2]), q[3]));
+    return d;
 }

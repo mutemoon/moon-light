@@ -7,34 +7,14 @@ const vt = ui_kit.vfxtex;
 const style = ui_kit.style;
 const StudioUi = widgets.StudioUi;
 const Rect = widgets.Rect;
-const Color = widgets.Color;
 const rgba = widgets.rgba;
 
 const view_names = [_][]const u8{ "成品", "形状 R", "热芯 G", "溶解 B", "流动 A", "动态" };
-const view_hints = [_][]const u8{
-    "按英雄色着色：边缘饱和压暗，热芯沿同一色相提亮（不发白）",
-    "R 形状：覆盖度与轮廓",
-    "G 热芯：0 用边缘色，1 用提亮色",
-    "B 溶解序：数值小的先消失；负值溶解时按它描入",
-    "A 流动细节：整层可平铺，沿 u 滚动打散形状",
-    "动态：序列帧逐帧播放；单帧贴图演示流动、描入与溶解",
-};
+const view_hints = [_][]const u8{ "按英雄色着色：边缘饱和压暗，热芯沿同一色相提亮（不发白）", "R 形状：覆盖度与轮廓", "G 热芯：0 用边缘色，1 用提亮色", "B 溶解序：数值小的先消失；负值溶解时按它描入", "A 流动细节：整层可平铺，沿 u 滚动打散形状", "动态：序列帧逐帧播放；单帧贴图演示流动、描入与溶解" };
+const slot_names = [_][]const u8{ "通用", "普攻", "被动", "Q", "W", "E", "R", "受击" };
 
 fn tintOf(set: usize) [3]f32 {
     return if (set == 0) style.moon else style.hue[set - 1];
-}
-
-fn slotName(s: vt.Slot) []const u8 {
-    return switch (s) {
-        .shared => "通用",
-        .A => "普攻",
-        .P => "被动",
-        .Q => "Q",
-        .W => "W",
-        .E => "E",
-        .R => "R",
-        .hit => "受击",
-    };
 }
 
 pub fn texQuad(u: *ui_kit.ui.Ui, r: Rect, layer: u32, view: u8, tint: [3]f32, time: f32) void {
@@ -74,11 +54,10 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
         for (s.entries) |e| if (e.grid > 1) {
             total_flip += 1;
         };
-        const r: Rect = .{ .x = full.x + 10, .y = y, .w = lw - 12, .h = 26 };
         const t = tintOf(si);
         var buf: [64]u8 = undefined;
         const lbl = std.fmt.bufPrint(&buf, "{s}  {d}", .{ s.title, s.entries.len }) catch s.title;
-        if (su.pillButton(r, lbl, b.set == si, .{ t[0], t[1], t[2], 1 }, 11.5)) {
+        if (su.pillButton(.{ .x = full.x + 10, .y = y, .w = lw - 12, .h = 26 }, lbl, b.set == si, .{ t[0], t[1], t[2], 1 }, 11.5)) {
             b.set = si;
             b.sel = 0;
             b.scroll = 0;
@@ -87,9 +66,7 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     }
     y += 8;
     u.print(full.x + 12, y, 10.5, .left, widgets.col_dim, "共 {d} 张 · 序列帧/变体 {d}", .{ vt.count, total_flip });
-    u.label(full.x + 12, y + 16, 10.5, .left, widgets.col_dim, "全部由代码绘制，无图片");
-    u.label(full.x + 12, y + 32, 10.5, .left, widgets.col_dim, "← → 选贴图  ↑ ↓ 选英雄");
-    u.label(full.x + 12, y + 48, 10.5, .left, widgets.col_dim, "1–6 切视图  V 返回解剖");
+    for ([3][]const u8{ "全部由代码绘制，无图片", "← → 选贴图  ↑ ↓ 选英雄", "1–6 切视图  V 返回解剖" }, 1..) |txt, li| u.label(full.x + 12, y + @as(f32, @floatFromInt(li)) * 16.0, 10.5, .left, widgets.col_dim, txt);
 
     const rw: f32 = @min(380, u.w * 0.32);
     const rx = full.x + full.w - rw - 10;
@@ -104,27 +81,21 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
     texQuad(u, pv, layer, b.view, tint, time);
     var vy = pv.y + pv.h + 8;
     const bw = (rw - 20 - 5 * 4) / 6;
-    for (view_names, 0..) |vn, vi| {
-        const r: Rect = .{ .x = rx + 10 + @as(f32, @floatFromInt(vi)) * (bw + 4), .y = vy, .w = bw, .h = 24 };
-        if (su.pillButton(r, vn, b.view == vi, widgets.col_sprout, 10.5)) b.view = @intCast(vi);
-    }
+    for (view_names, 0..) |vn, vi| if (su.pillButton(.{ .x = rx + 10 + @as(f32, @floatFromInt(vi)) * (bw + 4), .y = vy, .w = bw, .h = 24 }, vn, b.view == vi, widgets.col_sprout, 10.5)) {
+        b.view = @intCast(vi);
+    };
     vy += 32;
     u.label(rx + 12, vy, 14, .left, widgets.col_text, e.name);
-    vy += 20;
-    u.print(rx + 12, vy, 11, .left, widgets.col_dim, "{s} · {s} · 第 {d} 层 · 256²×4 通道 · 9 级 mip", .{ set.title, slotName(e.slot), layer });
-    vy += 16;
+    u.print(rx + 12, vy + 20, 11, .left, widgets.col_dim, "{s} · {s} · 第 {d} 层 · 256²×4 通道 · 9 级 mip", .{ set.title, slot_names[@backingInt(e.slot)], layer });
+    vy += 36;
     if (e.grid > 1) {
         u.print(rx + 12, vy, 11, .left, widgets.col_dim, "{s}：{d}×{d} = {d} 格", .{ if (e.variants) "随机变体" else "序列帧", e.grid, e.grid, @as(u32, e.grid) * e.grid });
         vy += 16;
     }
-    if (e.tile_u) {
-        u.label(rx + 12, vy, 11, .left, widgets.col_dim, "沿 u 平铺（长索、链、丝）");
+    for ([2]struct { on: bool, txt: []const u8 }{ .{ .on = e.tile_u, .txt = "沿 u 平铺（长索、链、丝）" }, .{ .on = e.tile, .txt = "双向平铺遮罩：二维滚动着乘在另一张贴图上" } }) |ft| if (ft.on) {
+        u.label(rx + 12, vy, 11, .left, widgets.col_dim, ft.txt);
         vy += 16;
-    }
-    if (e.tile) {
-        u.label(rx + 12, vy, 11, .left, widgets.col_dim, "双向平铺遮罩：二维滚动着乘在另一张贴图上");
-        vy += 16;
-    }
+    };
     _ = u.labelWrap(rx + 12, vy + 4, 11, rw - 24, 15, widgets.col_dim, view_hints[b.view], true);
 
     const gx = full.x + lw + 8;
@@ -145,13 +116,10 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
         if (cy + row_h < area.y or cy > area.y + area.h) continue;
         const r: Rect = .{ .x = cx, .y = cy, .w = cell, .h = cell };
         const sel = i == b.sel;
-        u.round(.{ .x = r.x - 3, .y = r.y - 3, .w = r.w + 6, .h = r.h + 6 + 16 + 26 }, 4, rgba(style.ink, 0.95), if (sel) .{ tint[0], tint[1], tint[2], 1 } else widgets.col_bark, if (sel) 2 else 1);
+        u.round(.{ .x = r.x - 3, .y = r.y - 3, .w = r.w + 6, .h = r.h + 48 }, 4, rgba(style.ink, 0.95), if (sel) .{ tint[0], tint[1], tint[2], 1 } else widgets.col_bark, if (sel) 2 else 1);
         const l: u32 = set.base + @as(u32, @intCast(i));
         texQuad(u, r, l, if (b.view == 5) 5 else 0, tint, time);
-        for (0..4) |ch| {
-            const q: Rect = .{ .x = cx + @as(f32, @floatFromInt(ch)) * (cell / 4), .y = cy + cell + 16, .w = cell / 4 - 2, .h = cell / 4 - 2 };
-            texQuad(u, q, l, @intCast(ch + 1), tint, time);
-        }
+        for (0..4) |ch| texQuad(u, .{ .x = cx + @as(f32, @floatFromInt(ch)) * (cell / 4), .y = cy + cell + 16, .w = cell / 4 - 2, .h = cell / 4 - 2 }, l, @intCast(ch + 1), tint, time);
         u.label(cx + 2, cy + cell + 8, 10, .left, if (sel) widgets.col_text else widgets.col_dim, en.name);
         if (u.button(.{ .x = r.x, .y = r.y, .w = r.w, .h = r.h + 44 })) b.sel = i;
     }
@@ -163,12 +131,8 @@ pub fn key(st: *state_mod.StudioState, k: enum { left, right, up, down }) void {
     switch (k) {
         .left => b.sel = if (b.sel == 0) n - 1 else b.sel - 1,
         .right => b.sel = (b.sel + 1) % n,
-        .up => {
-            b.set = if (b.set == 0) vt.sets.len - 1 else b.set - 1;
-            b.sel = 0;
-        },
-        .down => {
-            b.set = (b.set + 1) % vt.sets.len;
+        .up, .down => {
+            b.set = if (k == .up) (if (b.set == 0) vt.sets.len - 1 else b.set - 1) else (b.set + 1) % vt.sets.len;
             b.sel = 0;
         },
     }

@@ -4,105 +4,86 @@ const mu = @import("mesh_util.zig");
 const Vec3 = math.Vec3;
 const BakeMesh = mu.BakeMesh;
 
-pub fn buildExtraWeapon(
-    out: *BakeMesh,
-    prof: hs.HeroProfile,
-    origin: Vec3,
-    offhand: Vec3,
-    st_metal: mu.PartStyle,
-    st_trim: mu.PartStyle,
-    st_shaft: mu.PartStyle,
-    st_glow: mu.PartStyle,
-) !void {
-    const st_comp: mu.PartStyle = .{
-        .col = prof.pal.cloth_sec,
-        .metal = 0.25,
-        .rough = 0.26,
-        .ao = 0.96,
-        .edge = 0.72,
-        .mat_id = hs.MatId.anime_cloth,
-        .fam_id = hs.Fam.anime_metal,
-    };
+const o = mu.sOct;
+const b = mu.sBox;
+const wb = mu.withBone;
 
-    switch (prof.weapon) {
-        .broken_runeblade => {
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.26, 0)), origin.add(Vec3.init(0, 0.05, 0)), .{ 0.018, 0.014 }, .{ 0.022, 0.017 }, 6, st_shaft, .weapon);
-            try mu.addBox(out, origin.add(Vec3.init(0, 0.07, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.11, 0.022, 0.030 }, st_trim, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.09, 0)), origin.add(Vec3.init(0, 0.48, 0)), .{ 0.078, 0.014 }, .{ 0.068, 0.012 }, 6, st_metal, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.45, 0)), origin.add(Vec3.init(0, 0.65, 0)), .{ 0.018, 0.018 }, .{ 0.018, 0.018 }, 6, st_glow, .weapon);
-            try mu.addBox(out, origin.add(Vec3.init(0, 0.55, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.042, 0.042, 0.022 }, st_glow, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.62, 0)), origin.add(Vec3.init(0, 0.96, 0)), .{ 0.066, 0.012 }, .{ 0.050, 0.010 }, 6, st_metal, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.96, 0)), origin.add(Vec3.init(0.012, 1.18, 0)), .{ 0.050, 0.010 }, .{ 0.004, 0.003 }, 4, st_metal, .weapon);
-        },
-        .gilded_rapier => {
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.22, 0)), origin.add(Vec3.init(0, 0.06, 0)), .{ 0.014, 0.014 }, .{ 0.016, 0.016 }, 6, st_shaft, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.04, 0)), origin.add(Vec3.init(0, 0.14, 0)), .{ 0.062, 0.056 }, .{ 0.024, 0.024 }, 8, st_trim, .weapon);
-            try mu.addBox(out, origin.add(Vec3.init(0, 0.06, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.11, 0.014, 0.022 }, st_trim, .weapon);
-            const steel = mu.PartStyle{ .col = .{ 0.66, 0.70, 0.78 }, .metal = 0.90, .rough = 0.20, .ao = 0.98, .edge = 0.85, .mat_id = hs.MatId.anime_metal, .fam_id = hs.Fam.anime_metal };
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.10, 0)), origin.add(Vec3.init(0, 1.06, 0)), .{ 0.022, 0.012 }, .{ 0.003, 0.002 }, 4, steel, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.12, 0)), origin.add(Vec3.init(0, 0.65, 0)), .{ 0.006, 0.014 }, .{ 0.003, 0.005 }, 4, st_glow, .weapon);
-        },
-        .crystal_fan_blades => {
-            for ([_]struct { pt: Vec3, b: hs.GameBone, k: f32 }{
-                .{ .pt = origin, .b = .weapon, .k = 1.0 },
-                .{ .pt = offhand, .b = .offhand, .k = 0.88 },
-            }) |w| {
-                try mu.addOctPrism(out, w.pt.add(Vec3.init(0, -0.14, 0)), w.pt.add(Vec3.init(0, 0.04, 0)), .{ 0.013, 0.011 }, .{ 0.015, 0.013 }, 6, st_shaft, w.b);
-                try mu.addBox(out, w.pt.add(Vec3.init(0, 0.05, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.042, 0.012, 0.022 }, st_trim, w.b);
-                try mu.addOctPrism(out, w.pt.add(Vec3.init(0, 0.06, 0)), w.pt.add(Vec3.init(0, 0.56 * w.k, 0)), .{ 0.038 * w.k, 0.010 }, .{ 0.004, 0.003 }, 4, st_comp, w.b);
-                try mu.addOctPrism(out, w.pt.add(Vec3.init(0, 0.10, 0)), w.pt.add(Vec3.init(0, 0.44 * w.k, 0)), .{ 0.012 * w.k, 0.012 }, .{ 0.004, 0.004 }, 4, st_glow, w.b);
-            }
-        },
+const runeblade_ops = [_]mu.ShapeOp{
+    o(.{ 0, -0.26, 0 }, .{ 0, 0.05, 0 }, .{ 0.018, 0.014 }, .{ 0.022, 0.017 }, 6, 0),
+    b(.{ 0, 0.07, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.11, 0.022, 0.030 }, 2),
+    o(.{ 0, 0.09, 0 }, .{ 0, 0.48, 0 }, .{ 0.078, 0.014 }, .{ 0.068, 0.012 }, 6, 1),
+    o(.{ 0, 0.45, 0 }, .{ 0, 0.65, 0 }, .{ 0.018, 0.018 }, .{ 0.018, 0.018 }, 6, 3),
+    b(.{ 0, 0.55, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.042, 0.042, 0.022 }, 3),
+    o(.{ 0, 0.62, 0 }, .{ 0, 0.96, 0 }, .{ 0.066, 0.012 }, .{ 0.050, 0.010 }, 6, 1),
+    o(.{ 0, 0.96, 0 }, .{ 0.012, 1.18, 0 }, .{ 0.050, 0.010 }, .{ 0.004, 0.003 }, 4, 1),
+};
+
+const rapier_ops = [_]mu.ShapeOp{
+    o(.{ 0, -0.22, 0 }, .{ 0, 0.06, 0 }, .{ 0.014, 0.014 }, .{ 0.016, 0.016 }, 6, 0),
+    o(.{ 0, 0.04, 0 }, .{ 0, 0.14, 0 }, .{ 0.062, 0.056 }, .{ 0.024, 0.024 }, 8, 2),
+    b(.{ 0, 0.06, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.11, 0.014, 0.022 }, 2),
+    o(.{ 0, 0.10, 0 }, .{ 0, 1.06, 0 }, .{ 0.022, 0.012 }, .{ 0.003, 0.002 }, 4, 8),
+    o(.{ 0, 0.12, 0 }, .{ 0, 0.65, 0 }, .{ 0.006, 0.014 }, .{ 0.003, 0.005 }, 4, 3),
+};
+
+const wire_ops = [_]mu.ShapeOp{
+    o(.{ 0, -0.22, 0 }, .{ 0, 0.36, 0 }, .{ 0.015, 0.015 }, .{ 0.018, 0.018 }, 6, 0),
+    o(.{ 0, 0.34, 0 }, .{ 0.26, 0.42, 0 }, .{ 0.032, 0.010 }, .{ 0.004, 0.003 }, 4, 1),
+    o(.{ 0.24, 0.42, 0 }, .{ 0.32, 0.28, 0 }, .{ 0.016, 0.008 }, .{ 0.003, 0.003 }, 4, 3),
+};
+
+const wire_off_ops = [_]mu.ShapeOp{
+    wb(o(.{ 0, -0.10, 0 }, .{ 0, 0.34, 0 }, .{ 0.014, 0.014 }, .{ 0.004, 0.004 }, 4, 2), .offhand),
+    wb(b(.{ 0, 0.04, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.022, 0.012, 0.022 }, 3), .offhand),
+};
+
+const greataxe_ops = [_]mu.ShapeOp{
+    o(.{ 0, -0.34, 0 }, .{ 0, 0.94, 0 }, .{ 0.022, 0.022 }, .{ 0.026, 0.026 }, 8, 0),
+    o(.{ 0, -0.40, 0 }, .{ 0, -0.32, 0 }, .{ 0.016, 0.016 }, .{ 0.034, 0.034 }, 8, 2),
+    b(.{ 0.14, 0.74, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.16, 0.24, 0.022 }, 1),
+    b(.{ 0.28, 0.74, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.028, 0.26, 0.014 }, 2),
+    b(.{ 0.16, 0.90, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.14, 0.032, 0.024 }, 3),
+    o(.{ -0.02, 0.76, 0 }, .{ -0.20, 0.80, 0 }, .{ 0.036, 0.018 }, .{ 0.005, 0.005 }, 4, 2),
+};
+
+const mace_ops = [_]mu.ShapeOp{
+    o(.{ 0, -0.32, 0 }, .{ 0, 0.62, 0 }, .{ 0.024, 0.024 }, .{ 0.034, 0.034 }, 6, 0),
+    o(.{ 0, 0.56, 0 }, .{ 0, 1.02, 0 }, .{ 0.095, 0.095 }, .{ 0.125, 0.125 }, 6, 1),
+    o(.{ 0, 1.02, 0 }, .{ 0, 1.14, 0 }, .{ 0.110, 0.110 }, .{ 0.022, 0.022 }, 6, 2),
+    b(.{ 0, 0.66, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.138, 0.016, 0.138 }, 3),
+    b(.{ 0, 0.80, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.138, 0.016, 0.138 }, 3),
+    b(.{ 0, 0.94, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.138, 0.016, 0.138 }, 3),
+};
+
+pub fn buildExtraWeapon(out: *BakeMesh, kind: hs.WeaponKind, origin: Vec3, offhand: Vec3, st: []const mu.PartStyle) !void {
+    const hands = [2]struct { pt: Vec3, bone: hs.GameBone }{ .{ .pt = origin, .bone = .weapon }, .{ .pt = offhand, .bone = .offhand } };
+    switch (kind) {
+        .broken_runeblade => try mu.emitShapesAt(out, &runeblade_ops, st, origin, 6, .weapon),
+        .gilded_rapier => try mu.emitShapesAt(out, &rapier_ops, st, origin, 8, .weapon),
+        .executioner_greataxe => try mu.emitShapesAt(out, &greataxe_ops, st, origin, 8, .weapon),
+        .obsidian_core_mace => try mu.emitShapesAt(out, &mace_ops, st, origin, 6, .weapon),
         .wire_scythe_hook => {
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.22, 0)), origin.add(Vec3.init(0, 0.36, 0)), .{ 0.015, 0.015 }, .{ 0.018, 0.018 }, 6, st_shaft, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.34, 0)), origin.add(Vec3.init(0.26, 0.42, 0)), .{ 0.032, 0.010 }, .{ 0.004, 0.003 }, 4, st_metal, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0.24, 0.42, 0)), origin.add(Vec3.init(0.32, 0.28, 0)), .{ 0.016, 0.008 }, .{ 0.003, 0.003 }, 4, st_glow, .weapon);
-            try mu.addOctPrism(out, offhand.add(Vec3.init(0, -0.10, 0)), offhand.add(Vec3.init(0, 0.34, 0)), .{ 0.014, 0.014 }, .{ 0.004, 0.004 }, 4, st_trim, .offhand);
-            try mu.addBox(out, offhand.add(Vec3.init(0, 0.04, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.022, 0.012, 0.022 }, st_glow, .offhand);
+            try mu.emitShapesAt(out, &wire_ops, st, origin, 6, .weapon);
+            try mu.emitShapesAt(out, &wire_off_ops, st, offhand, 4, .offhand);
         },
-        .executioner_greataxe => {
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.34, 0)), origin.add(Vec3.init(0, 0.94, 0)), .{ 0.022, 0.022 }, .{ 0.026, 0.026 }, 8, st_shaft, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.40, 0)), origin.add(Vec3.init(0, -0.32, 0)), .{ 0.016, 0.016 }, .{ 0.034, 0.034 }, 8, st_trim, .weapon);
-            const hx = origin.add(Vec3.init(0, 0.72, 0));
-            try mu.addBox(out, hx.add(Vec3.init(0.14, 0.02, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.16, 0.24, 0.022 }, st_metal, .weapon);
-            try mu.addBox(out, hx.add(Vec3.init(0.28, 0.02, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.028, 0.26, 0.014 }, st_trim, .weapon);
-            try mu.addBox(out, hx.add(Vec3.init(0.16, 0.18, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.14, 0.032, 0.024 }, st_glow, .weapon);
-            try mu.addOctPrism(out, hx.add(Vec3.init(-0.02, 0.04, 0)), hx.add(Vec3.init(-0.20, 0.08, 0)), .{ 0.036, 0.018 }, .{ 0.005, 0.005 }, 4, st_trim, .weapon);
-        },
-        .obsidian_core_mace => {
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.32, 0)), origin.add(Vec3.init(0, 0.62, 0)), .{ 0.024, 0.024 }, .{ 0.034, 0.034 }, 6, st_shaft, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.56, 0)), origin.add(Vec3.init(0, 1.02, 0)), .{ 0.095, 0.095 }, .{ 0.125, 0.125 }, 6, st_metal, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 1.02, 0)), origin.add(Vec3.init(0, 1.14, 0)), .{ 0.110, 0.110 }, .{ 0.022, 0.022 }, 6, st_trim, .weapon);
-            for ([3]f32{ 0.66, 0.80, 0.94 }) |yy| {
-                try mu.addBox(out, origin.add(Vec3.init(0, yy, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.138, 0.016, 0.138 }, st_glow, .weapon);
-            }
-        },
-        .thunder_claws => {
-            for ([_]struct { pt: Vec3, b: hs.GameBone, k: f32 }{
-                .{ .pt = origin, .b = .weapon, .k = 1.06 },
-                .{ .pt = offhand, .b = .offhand, .k = 0.88 },
-            }) |w| {
-                try mu.addOctPrism(out, w.pt.add(Vec3.init(0, -0.14, 0)), w.pt.add(Vec3.init(0, 0.10, 0)), .{ 0.072 * w.k, 0.072 * w.k }, .{ 0.088 * w.k, 0.088 * w.k }, 8, st_metal, w.b);
-                try mu.addBox(out, w.pt.add(Vec3.init(0, 0.04, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.095 * w.k, 0.068 * w.k, 0.085 * w.k }, st_trim, w.b);
-                for ([3]f32{ -0.042, 0.0, 0.042 }) |dz| {
-                    const c0 = w.pt.add(Vec3.init(0.03 * w.k, 0.09, dz * w.k));
-                    const c1 = c0.add(Vec3.init(0.05 * w.k, 0.24 * w.k, dz * 0.3));
-                    try mu.addOctPrism(out, c0, c1, .{ 0.018 * w.k, 0.012 * w.k }, .{ 0.003, 0.003 }, 4, st_glow, w.b);
-                }
-            }
-        },
-        .composite_gauntlets => {
-            for ([_]struct { pt: Vec3, b: hs.GameBone, k: f32 }{
-                .{ .pt = origin, .b = .weapon, .k = 1.15 },
-                .{ .pt = offhand, .b = .offhand, .k = 0.94 },
-            }) |w| {
-                try mu.addOctPrism(out, w.pt.add(Vec3.init(0, -0.16, 0)), w.pt.add(Vec3.init(0, 0.02, 0)), .{ 0.078 * w.k, 0.076 * w.k }, .{ 0.105 * w.k, 0.098 * w.k }, 8, st_comp, w.b);
-                try mu.addBox(out, w.pt.add(Vec3.init(0.01, 0.09 * w.k, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.115 * w.k, 0.095 * w.k, 0.105 * w.k }, st_comp, w.b);
-                try mu.addBox(out, w.pt.add(Vec3.init(0.04 * w.k, 0.15 * w.k, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.105 * w.k, 0.036 * w.k, 0.110 * w.k }, st_trim, w.b);
-                const knuckle_glow = mu.PartStyle{ .col = prof.pal.accent, .emissive = 0.15, .metal = 0.2, .rough = 0.25, .ao = 1.0, .edge = 0.80, .mat_id = hs.MatId.anime_glow, .fam_id = hs.Fam.glow };
-                try mu.addBox(out, w.pt.add(Vec3.init(0.04 * w.k, 0.185 * w.k, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.022 * w.k, 0.012 * w.k, 0.096 * w.k }, knuckle_glow, w.b);
-            }
-        },
+        .crystal_fan_blades => for (hands, [2]f32{ 1.0, 0.88 }) |h, k| try mu.emitShapesAt(out, &.{
+            o(.{ 0, -0.14, 0 }, .{ 0, 0.04, 0 }, .{ 0.013, 0.011 }, .{ 0.015, 0.013 }, 6, 0),
+            b(.{ 0, 0.05, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.042, 0.012, 0.022 }, 2),
+            o(.{ 0, 0.06, 0 }, .{ 0, 0.56 * k, 0 }, .{ 0.038 * k, 0.010 }, .{ 0.004, 0.003 }, 4, 7),
+            o(.{ 0, 0.10, 0 }, .{ 0, 0.44 * k, 0 }, .{ 0.012 * k, 0.012 }, .{ 0.004, 0.004 }, 4, 3),
+        }, st, h.pt, 6, h.bone),
+        .thunder_claws => for (hands, [2]f32{ 1.06, 0.88 }) |h, k| try mu.emitShapesAt(out, &.{
+            o(.{ 0, -0.14, 0 }, .{ 0, 0.10, 0 }, .{ 0.072 * k, 0.072 * k }, .{ 0.088 * k, 0.088 * k }, 8, 1),
+            b(.{ 0, 0.04, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.095 * k, 0.068 * k, 0.085 * k }, 2),
+            o(.{ 0.03 * k, 0.09, 0 }, .{ 0.08 * k, 0.09 + 0.24 * k, 0 }, .{ 0.018 * k, 0.012 * k }, .{ 0.003, 0.003 }, 4, 3),
+            mu.mZ(o(.{ 0.03 * k, 0.09, 0.042 * k }, .{ 0.08 * k, 0.09 + 0.24 * k, 0.042 * (k + 0.3) }, .{ 0.018 * k, 0.012 * k }, .{ 0.003, 0.003 }, 4, 3)),
+        }, st, h.pt, 8, h.bone),
+        .composite_gauntlets => for (hands, [2]f32{ 1.15, 0.94 }) |h, k| try mu.emitShapesAt(out, &.{
+            o(.{ 0, -0.16, 0 }, .{ 0, 0.02, 0 }, .{ 0.078 * k, 0.076 * k }, .{ 0.105 * k, 0.098 * k }, 8, 7),
+            b(.{ 0.01, 0.09 * k, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.115 * k, 0.095 * k, 0.105 * k }, 7),
+            b(.{ 0.04 * k, 0.15 * k, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.105 * k, 0.036 * k, 0.110 * k }, 2),
+            b(.{ 0.04 * k, 0.185 * k, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0.022 * k, 0.012 * k, 0.096 * k }, 9),
+        }, st, h.pt, 8, h.bone),
         else => {},
     }
 }

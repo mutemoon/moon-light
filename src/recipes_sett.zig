@@ -1,173 +1,71 @@
-const std = @import("std");
-const math = @import("math");
-const game = @import("sim/game.zig");
-const state = @import("view_state.zig");
-const Builder = @import("gfx/builder.zig").Builder;
-const vfx = @import("vfx.zig");
-const anim = @import("anim.zig");
+const H = @import("recipes_hit.zig");
 const clips = @import("clips_sett.zig");
-const style = @import("style.zig");
-const data = game.data;
-const Vec2 = math.Vec2;
-const Vec3 = math.Vec3;
-const Vfx = vfx.Vfx;
-const wm = vfx.wm;
-const mm = vfx.mm;
-const at = vfx.at;
-const dir3 = vfx.dir3;
-const k3 = vfx.k3;
-const m3 = vfx.m3;
-const pi = std.math.pi;
-const hue = style.hue[@intFromEnum(data.HeroKind.sett)];
-const T = vfx.vt.sett;
-const tx = vfx.tex;
-const swing_tex = tx(T, .swing, .{});
-const gold = style.gold;
-const moon = style.moon;
-
-pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
+const hue = H.hueOf(.sett);
+const T = H.vfx.vt.sett;
+pub fn cast(v: *H.Vfx, g: *H.Game, c: anytype) void {
     _ = g;
     v.anims.get(c.src).play(clips.casts[c.slot]);
-    const p = wm(c.p);
-    if (c.a.style == .sett_r) v.flash(at(p, 1.1), 1.3, hue, 0.20);
+    if (c.a.style == .sett_r) v.flash(H.at(H.wm(c.p), 1.1), 1.3, hue, 0.20);
 }
-
-pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
-    _ = v;
+pub fn kit(v: *H.Vfx, g: *H.Game, k: anytype) void {
     _ = g;
-    _ = c;
-}
-
-pub fn area(v: *Vfx, e: anytype) void {
-    _ = v;
-    _ = e;
-}
-
-pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
-    _ = g;
-    const p = wm(k.p);
+    const p = H.wm(k.p);
     switch (k.tag) {
         .sett_w => {
             const gf = @as(f32, @floatFromInt(k.seg)) / 100.0;
-            const len = mm(data.hero(.sett).abilities[1].range);
+            const len = H.mm(H.data.hero(.sett).abilities[1].range);
+            const hw = H.mm(H.data.hero(.sett).abilities[1].radius);
+            const cw = H.mm(H.data.sett.w_center_w);
             const ang = k.to.angle();
-            const dir = k.to.norm();
-            v.mark(.{ .p = p.add(dir.mul(len * 0.5)), .r = len * 0.5, .ry = mm(data.hero(.sett).abilities[1].radius), .dur = 0.80, .col = style.ink, .a = 0.50, .kind = .strip, .rot = ang, .add = 0 });
-            v.splinter(at(p, 1.0), dir3(ang), len, 0.24 + 0.16 * gf, k3(moon, 1.7), 0.25, .cut);
-            v.splinter(at(p, 1.0), dir3(ang), len * 0.94, 0.14 + 0.12 * gf, k3(gold, 1.7), 0.22, .cut);
-            v.mark(.{ .p = p.add(dir.mul(len * 0.5)), .r = len * 0.5, .ry = mm(data.sett.w_center_w), .dur = 0.34, .col = gold, .a = 0.85, .kind = .trail, .rot = ang, .add = 1 });
-            for ([_]f32{ -0.22, 0.22 }) |da| v.fissure(p.add(dir.mul(0.8)), ang + da, len * 0.85, 0.38, 1.2, hue);
-            v.tiles(p.add(dir.mul(len * 0.45)), 1.5, ang, 0.5, 8, style.clay, 0.38, 0.85, 0.02);
-            v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.hero(.sett).abilities[1].radius) * 1.2, ang, tx(T, .blast, .{}), 0.45, k3(hue, 1.05), 1.0, 0);
-            v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.sett.w_center_w) * 1.4, ang, tx(T, .blast_axis, .{}), 0.4, k3(gold, 1.1), 1.0, 0);
-            v.flash(at(p.add(dir.mul(1.2)), 1.0), 1.5, hue, 0.20);
-            v.sprite(at(p.add(dir.mul(1.2)), 1.0), tx(T, .hit, .{ .erode = 0.5 }), 0.5, 1.4, 0.2, k3(hue, 1.15), 1, 0.2);
-            v.light(at(p.add(dir.mul(len * 0.5)), 1.2), k3(hue, 2.2), 7.0, 0.35);
-            v.flecks(at(p, 1.0), dir3(ang), 16, gold, 9.0);
-            v.bump(p, 0.24 + 0.16 * gf);
+            H.lane(v, p, ang, len, .{ .ink_m = .{ hw, 0.80, 0.50, .strip }, .lit_m = .{ cw, 0.34, H.gold, 0.85, .trail }, .cut0 = .{ 1.0, len, 0.24 + 0.16 * gf, H.k3(H.moon, 1.7), 0.25 }, .cut1 = .{ 1.0, len * 0.94, 0.14 + 0.12 * gf, H.k3(H.gold, 1.7), 0.22 }, .tiles = .{ len * 0.45, 1.5, 0.5, 8, H.style.clay, 0.38, 0.85, 0.02 }, .stamp0 = .{ hw * 1.2, H.tx(T, .blast, .{}), 0.45, H.k3(hue, 1.05), 1.0 }, .stamp1 = .{ cw * 1.4, H.tx(T, .blast_axis, .{}), 0.4, H.k3(H.gold, 1.1), 1.0 }, .sprite = .{ 1.2, 1.0, H.tx(T, .hit, .{ .erode = 0.5 }), 0.5, 1.4, 0.2, H.k3(hue, 1.15), 1, 0.2 }, .flecks = .{ 0, 1.0, 0, 16, H.gold, 9.0 }, .flash = .{ 1.2, 1.0, 1.5, hue, 0.20 }, .light = .{ len * 0.5, 1.2, H.k3(hue, 2.2), 7.0, 0.35 }, .bump = 0.24 + 0.16 * gf });
+            for ([_]f32{ -0.22, 0.22 }) |da| v.fissure(p.add(k.to.norm().mul(0.8)), ang + da, len * 0.85, 0.38, 1.2, hue);
         },
         .sett_e => {
-            const reach = mm(data.hero(.sett).abilities[2].range);
-            const half_w = mm(data.hero(.sett).abilities[2].radius);
+            const reach = H.mm(H.data.hero(.sett).abilities[2].range);
             const ang = k.to.angle();
             const dir = k.to.norm();
-            const both = k.seg >= 1;
-            v.stamp(p, reach, half_w, ang, tx(T, .clamp, .{}), 0.4, k3(hue, 1.05), 0.95, 0);
-            v.splinter(at(p.add(dir.mul(reach)), 1.0), dir3(ang + pi), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
-            v.splinter(at(p.sub(dir.mul(reach)), 1.0), dir3(ang), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
-            if (both) {
-                v.emit(.{ .kind = .star, .n = 8, .p = at(p, 1.05), .jitter = 0.35, .up = 1.4, .drag = 2.2, .life = .{ 0.25, 0.45 }, .s0 = 0.16, .col = k3(gold, 1.7), .col2 = moon });
-                v.fissure(p, ang + pi * 0.5, 2.4, 0.36, 1.0, gold);
-                v.sprite(at(p, 1.1), tx(T, .clamp_stun, .{ .erode = 0.5 }), 0.8, 2.2, 0.3, k3(gold, 1.15), 1, 0.3);
-                v.flash(at(p, 1.0), 1.5, gold, 0.20);
-                v.bump(p, 0.26);
-            } else {
-                v.flash(at(p, 1.0), 1.2, hue, 0.18);
-                v.flecks(at(p, 1.0), .init(0, 1, 0), 12, hue, 7.5);
-            }
+            const ccol = H.k3(if (k.seg >= 1) H.gold else hue, 1.6);
+            v.stamp(p, reach, H.mm(H.data.hero(.sett).abilities[2].radius), ang, H.tx(T, .clamp, .{}), 0.4, H.k3(hue, 1.05), 0.95, 0);
+            v.splinter(H.at(p.add(dir.mul(reach)), 1.0), H.dir3(ang + H.pi), reach, 0.20, ccol, 0.22, .cut);
+            v.splinter(H.at(p.sub(dir.mul(reach)), 1.0), H.dir3(ang), reach, 0.20, ccol, 0.22, .cut);
+            if (k.seg >= 1) {
+                v.fissure(p, ang + H.pi * 0.5, 2.4, 0.36, 1.0, H.gold);
+                H.slam(v, p, .{ .sprite = .{ 1.1, H.tx(T, .clamp_stun, .{ .erode = 0.5 }), 0.8, 2.2, 0.3, H.k3(H.gold, 1.15), 1, 0.3 }, .flash = .{ 1.0, 1.5, H.gold, 0.20 }, .emits = &.{.{ .kind = .star, .n = 8, .p = .{ .y = 1.05 }, .jitter = 0.35, .up = 1.4, .drag = 2.2, .life = .{ 0.25, 0.45 }, .s0 = 0.16, .col = H.k3(H.gold, 1.7), .col2 = H.moon }}, .bump = 0.26 });
+            } else H.slam(v, p, .{ .flecks = .{ 1.0, 12, hue, 7.5 }, .flash = .{ 1.0, 1.2, hue, 0.18 } });
         },
-        .sett_r => {
-            const rr = mm(data.hero(.sett).abilities[3].radius);
-            v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.52, .kind = .swirl, .add = 0 });
-            v.shock(p, rr, 0.50, hue);
-            v.shock(p, rr * 0.55, 0.36, gold);
-            v.stamp(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .slam, .{}), 1.5, hue, 0.9, 0);
-            v.stamp(p, rr * 0.9, rr * 0.9, 0, tx(T, .slam_ring, .{ .erode = -0.3 }), 0.5, k3(m3(hue, gold, 0.35), 1.1), 0.9, 0.1);
-            v.emit(.{ .kind = .glow, .n = 12, .p = at(p, 0.8), .jitter = 0.6, .up = 3, .speed = .{ 3, 7 }, .grav = 9, .drag = 1, .life = .{ 0.6, 1.0 }, .s0 = 0.3, .col = k3(style.clay, 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(T, .clay, .{ .erode = 0.3 }) });
-            for (0..7) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 7.0), rr * 1.15, 0.45, 1.4, if (i % 2 == 0) hue else gold);
-            v.tiles(p, rr * 0.55, 0, pi, 10, style.slate, 0.40, 0.95, 0.02);
-            v.tiles(p, rr * 0.85, 0, pi, 10, style.clay, 0.38, 0.95, 0.05);
-            v.shards(p, rr * 0.5, 12, style.clay, 5.5, 0.20);
-            v.flash(at(p, 1.2), 1.7, m3(hue, gold, 0.35), 0.24);
-            v.light(at(p, 1.4), k3(hue, 2.5), rr + 3.0, 0.45);
-            v.bump(p, 0.42);
-        },
+        .sett_r => H.slam(v, p, .{ .swirl = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.96, 1.2, 0.52, 0.07 }, .s0 = .{ H.mm(H.data.hero(.sett).abilities[3].radius), 0.50, hue }, .s1 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.55, 0.36, H.gold }, .stamp0 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 1.05, H.mm(H.data.hero(.sett).abilities[3].radius) * 1.05, v.rnd() * 6, H.tx(T, .slam, .{}), 1.5, hue, 0.9, 0 }, .stamp1 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.9, H.mm(H.data.hero(.sett).abilities[3].radius) * 0.9, 0, H.tx(T, .slam_ring, .{ .erode = -0.3 }), 0.5, H.k3(H.m3(hue, H.gold, 0.35), 1.1), 0.9, 0.1 }, .fiss = .{ 7, 0, H.mm(H.data.hero(.sett).abilities[3].radius) * 1.15, 0.45, 1.4, hue, H.gold }, .tiles0 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.55, 0, H.pi, 10, H.style.slate, 0.40, 0.95, 0.02 }, .tiles1 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.85, 0, H.pi, 10, H.style.clay, 0.38, 0.95, 0.05 }, .shards0 = .{ H.mm(H.data.hero(.sett).abilities[3].radius) * 0.5, 12, H.style.clay, 5.5, 0.20 }, .flash = .{ 1.2, 1.7, H.m3(hue, H.gold, 0.35), 0.24 }, .light = .{ 1.4, H.k3(hue, 2.5), H.mm(H.data.hero(.sett).abilities[3].radius) + 3.0, 0.45 }, .emits = &.{.{ .kind = .glow, .n = 12, .p = .{ .y = 0.8 }, .jitter = 0.6, .up = 3, .speed = .{ 3, 7 }, .grav = 9, .drag = 1, .life = .{ 0.6, 1.0 }, .s0 = 0.3, .col = H.k3(H.style.clay, 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = H.tx(T, .clay, .{ .erode = 0.3 }) }}, .bump = 0.42 }),
         else => {},
     }
 }
-
-pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+pub fn live(v: *H.Vfx, b: H.Builder, g: *H.Game, h: *const H.game.comp.Hero, e: H.game.Entity, team: u8, st: *H.anim.State, p: H.Vec2, face: f32, dash: ?f32, dt: f32) void {
     _ = dash;
     const bk = &h.kit.sett;
-    const tc = state.color(@intCast(team));
-    const def = data.hero(h.kind);
-    const o_opt = st.out;
-    const max_hp = if (g.w.get(e, .health)) |hp| hp.max else 1000.0;
-    const cap = @max(max_hp * data.sett.grit_cap_pct, 1.0);
-    const frac = std.math.clamp(bk.grit / cap, 0, 1);
-
-    if (st.clip) |c| {
-        const right_on = c == &clips.attack_b or c == &clips.q or c == &clips.w or c == &clips.e or c == &clips.r;
-        const left_on = c == &clips.attack_a or c == &clips.q or c == &clips.e or c == &clips.r;
-        const win = if (c.hit == 0) st.clip_t < 0.26 else (@abs(st.clip_t - c.hit) < 0.16);
-        if (win) {
-            if (right_on and st.nt >= 3) {
-                const hay = c == &clips.w;
-                v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 22)], if (hay) 0.50 else 0.32, 0.24, if (hay) m3(gold, moon, 0.35) else hue, if (hay) 1.5 else 1.25);
-            }
-            if (left_on and st.nt_l >= 3) {
-                v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 22)], 0.32, 0.24, m3(hue, gold, 0.3), 1.25);
-            }
-        }
-    }
-
+    const tc = H.state.color(@intCast(team));
+    const def = H.data.hero(h.kind);
+    const frac = H.std.math.clamp(bk.grit / @max((if (g.w.get(e, .health)) |hp| hp.max else 1000.0) * H.data.sett.grit_cap_pct, 1.0), 0, 1);
+    if (st.clip) |c| if (H.swingWin(c, st.clip_t, 0.26, 0.16)) H.ribbons(v, b, st, H.tx(T, .swing, .{}), c == &clips.w or H.inClips(c, &.{ &clips.attack_b, &clips.q, &clips.e, &clips.r }), H.inClips(c, &.{ &clips.attack_a, &clips.q, &clips.e, &clips.r }), 22, if (c == &clips.w) 0.50 else 0.32, 0.24, if (c == &clips.w) H.m3(H.gold, H.moon, 0.35) else hue, H.m3(hue, H.gold, 0.3), if (c == &clips.w) 1.5 else 1.25);
     if (h.cast.slot == 1) {
-        const a1 = &def.abilities[1];
-        const f = std.math.clamp(1 - h.cast.t / @max(a1.windup, 0.01), 0, 1);
-        const len = mm(a1.range);
-        const dir = Vec2.fromAngle(face);
-        b.decalX(p.add(dir.mul(len * 0.5)), len * 0.5, mm(a1.radius), tc, 0.20 + 0.24 * f, .strip, face, 0, 0.05, 0, f, 0);
-        b.decalX(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.sett.w_center_w), m3(moon, gold, 0.40), 0.38 + 0.42 * f, .strip, face, 0, 0.06, 1, f, 0);
-        if (o_opt) |o| v.part1(o.head, 0.35 + 0.65 * f, k3(gold, 1.3 * f));
+        const f = H.castFrac(h, 1);
+        const len = H.mm(def.abilities[1].range);
+        H.decal2(b, p.add(H.Vec2.fromAngle(face).mul(len * 0.5)), len * 0.5, H.mm(def.abilities[1].radius), face, 0, .strip, tc, 0.20 + 0.24 * f, 0.05, 0, H.m3(H.moon, H.gold, 0.40), 0.38 + 0.42 * f, 0.06, f, 0);
+        if (st.out) |o| v.part1(o.head, 0.35 + 0.65 * f, H.k3(H.gold, 1.3 * f));
     } else if (h.cast.slot == 2) {
-        const a2 = &def.abilities[2];
-        const f = std.math.clamp(1 - h.cast.t / @max(a2.windup, 0.01), 0, 1);
-        const reach = mm(a2.range);
-        const dir = Vec2.fromAngle(face);
-        b.decalX(p.add(dir.mul(reach * 0.5)), reach * 0.5, mm(a2.radius), tc, 0.22 + 0.24 * f, .strip, face, 0, 0.05, 0, f, 0);
-        b.decalX(p.sub(dir.mul(reach * 0.5)), reach * 0.5, mm(a2.radius), tc, 0.22 + 0.24 * f, .strip, face + pi, 0, 0.05, 0, f, 0);
+        const f = H.castFrac(h, 2);
+        H.stripCast(b, p, face, H.mm(def.abilities[2].range), H.mm(def.abilities[2].radius), tc, 0.22 + 0.24 * f, f);
+        H.stripCast(b, p, face + H.pi, H.mm(def.abilities[2].range), H.mm(def.abilities[2].radius), tc, 0.22 + 0.24 * f, f);
     }
-
     if (frac > 0.20) {
         b.ring(p, 0.95 + frac * 0.35, 0.08, hue, 0.35 + frac * 0.45);
-        v.motes(at(p, 0.9), v.rate(6 + frac * 14, dt), 0.7, m3(hue, gold, frac * 0.5), 1.8);
+        v.motes(H.at(p, 0.9), v.rate(6 + frac * 14, dt), 0.7, H.m3(hue, H.gold, frac * 0.5), 1.8);
     }
-    if (frac > 0.60 or bk.q_hits > 0) if (o_opt) |o| {
-        const gc = if (bk.q_hits > 0) gold else hue;
-        v.part1(o.head, 0.24 + 0.14 * frac, k3(gc, 1.3));
-        v.part1(o.off_head, 0.24 + 0.14 * frac, k3(gc, 1.3));
+    if (frac > 0.60 or bk.q_hits > 0) if (st.out) |o| {
+        v.part1(o.head, 0.24 + 0.14 * frac, H.k3(if (bk.q_hits > 0) H.gold else hue, 1.3));
+        v.part1(o.off_head, 0.24 + 0.14 * frac, H.k3(if (bk.q_hits > 0) H.gold else hue, 1.3));
     };
-
-    if (bk.r_t > 0) {
-        b.ring(wm(bk.r_land), mm(def.abilities[3].radius), 0.10, tc, 0.70);
-    }
+    if (bk.r_t > 0) b.ring(H.wm(bk.r_land), H.mm(def.abilities[3].radius), 0.10, tc, 0.70);
 }
-
-pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32) void {
-    const col = if (st == .sett_w) m3(hue, moon, 0.45) else hue;
-    v.splinter(at_p, dir3(push).add(.init(0, 0.25, 0)).norm(), 1.9 * size, 0.26 * size, k3(col, 1.6), 0.20, .sliver);
-    v.flash(at_p, 1.0 * size, col, 0.16);
-    v.flecks(at_p, fwd, 7, gold, 7.5);
-    v.sprite(at_p, tx(T, .knuckle, .{ .erode = 0.5 }), 0.4 * size, 1.0 * size, 0.18, k3(hue, 1.1), 0.9, 0.3);
-    v.shards(p, 0.3, 2, style.clay, 4.0, 0.12);
+pub fn hit(v: *H.Vfx, st: H.data.Style, at_p: H.Vec3, p: H.Vec2, fwd: H.Vec3, push: f32, size: f32, crit: bool) void {
+    _ = crit;
+    const col = if (st == .sett_w) H.m3(hue, H.moon, 0.45) else hue;
+    H.runStrike(v, at_p, p, fwd, push, size, 1, 0, false, false, 1, .{ .cut = .{ 0, 0.25, 1.9, 0.26, H.k3(col, 1.6), 0.20, 1 }, .flash = .{ 1.0, col, 0.16 }, .flecks = .{ 7, 0, H.gold, 7.5, 0 }, .sprite = .{ H.tx(T, .knuckle, .{ .erode = 0.5 }), 0.4, 1.0, 0.18, H.k3(hue, 1.1), 0.9, 0.3 }, .shards = .{ 0.3, 2, H.style.clay, 4.0, 0.12 } });
 }

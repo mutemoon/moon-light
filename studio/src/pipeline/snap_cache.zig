@@ -12,7 +12,6 @@ const abi = @import("plugin_abi.zig");
 const Vec3 = math.Vec3;
 const QuadMesh = qm.QuadMesh;
 const PART_COUNT = spec.anat_part_count;
-
 const MAGIC_BONES: u32 = 0x534E4233;
 const MAGIC_ANAT: u32 = 0x534E4133;
 const SNAP_FORMAT_VER: u32 = 3;
@@ -46,100 +45,42 @@ pub const AnatomySnapshot = struct {
     surface_snapper: ba.TissueSurfaceSnapper,
 
     pub fn deinit(self: *AnatomySnapshot) void {
-        self.bones_mesh.deinit();
-        self.muscles_mesh.deinit();
-        self.skin_lod1.deinit();
-        self.skin_lod2.deinit();
+        for ([4]*QuadMesh{ &self.bones_mesh, &self.muscles_mesh, &self.skin_lod1, &self.skin_lod2 }) |m| m.deinit();
         self.bone_strands.deinit(self.gpa);
         self.surface_snapper.deinit();
     }
 };
 
-fn hashFileStat(io: std.Io, hasher: *std.hash.Wyhash, rel_path: []const u8) void {
-    const st = std.Io.Dir.cwd().statFile(io, rel_path, .{}) catch {
+fn hashFiles(io: std.Io, hasher: *std.hash.Wyhash, paths: []const []const u8) void {
+    for (paths) |rel_path| {
         hasher.update(rel_path);
-        return;
-    };
-    hasher.update(rel_path);
-    const sz: u64 = @intCast(st.size);
-    const mt: i128 = st.mtime.nanoseconds;
-    hasher.update(std.mem.asBytes(&sz));
-    hasher.update(std.mem.asBytes(&mt));
+        const st = std.Io.Dir.cwd().statFile(io, rel_path, .{}) catch continue;
+        const sz: u64 = @intCast(st.size);
+        const mt: i128 = st.mtime.nanoseconds;
+        hasher.update(std.mem.asBytes(&sz));
+        hasher.update(std.mem.asBytes(&mt));
+    }
 }
 
 pub fn computeBonesKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind) u64 {
     var h = std.hash.Wyhash.init(0xB04E5101);
     const ver: u32 = SNAP_FORMAT_VER;
+    const pk: u8 = @backingInt(pose_kind);
     h.update(std.mem.asBytes(&ver));
-    const pk: u8 = @intFromEnum(pose_kind);
     h.update(std.mem.asBytes(&pk));
     const ap = abi.AbiParams.from(p, pk);
-    h.update(std.mem.asBytes(&ap.preset));
-    h.update(std.mem.asBytes(&ap.sex));
-    h.update(std.mem.asBytes(&ap.stylize_anime));
-    h.update(std.mem.asBytes(&ap.height_scale));
-    h.update(std.mem.asBytes(&ap.head_scale));
-    h.update(std.mem.asBytes(&ap.leg_ratio));
-    h.update(std.mem.asBytes(&ap.arm_ratio));
-    h.update(std.mem.asBytes(&ap.arm_a_pose_deg));
-    h.update(std.mem.asBytes(&ap.robustness));
-    h.update(std.mem.asBytes(&ap.shoulder_width));
-    h.update(std.mem.asBytes(&ap.ribcage_width));
-    h.update(std.mem.asBytes(&ap.ribcage_depth));
-    h.update(std.mem.asBytes(&ap.pelvis_width));
-    h.update(std.mem.asBytes(&ap.pelvis_tilt_deg));
-    h.update(std.mem.asBytes(&ap.spine_lordosis));
-    h.update(std.mem.asBytes(&ap.clavicle_curve));
-    h.update(std.mem.asBytes(&ap.cranium_width));
-    h.update(std.mem.asBytes(&ap.jaw_width));
-    h.update(std.mem.asBytes(&ap.neck_length));
-    h.update(std.mem.asBytes(&ap.neck_incline_deg));
-    h.update(std.mem.asBytes(&ap.joint_flare));
-    const bone_srcs = [_][]const u8{
-        "studio/src/core/spec.zig",
-        "studio/src/core/params.zig",
-        "studio/src/core/ansur2.zig",
-        "studio/src/anatomy/pose.zig",
-        "studio/src/anatomy/anchors.zig",
-        "studio/src/anatomy/bones/mod.zig",
-        "studio/src/anatomy/bones/sculpt.zig",
-        "studio/src/anatomy/bones/skull.zig",
-        "studio/src/anatomy/bones/thorax.zig",
-        "studio/src/anatomy/bones/pelvis.zig",
-        "studio/src/anatomy/bones/arm.zig",
-        "studio/src/anatomy/bones/leg.zig",
-    };
-    for (bone_srcs) |s| hashFileStat(io, &h, s);
+    const bone_fields = .{ "preset", "sex", "stylize_anime", "height_scale", "head_scale", "leg_ratio", "arm_ratio", "arm_a_pose_deg", "robustness", "shoulder_width", "ribcage_width", "ribcage_depth", "pelvis_width", "pelvis_tilt_deg", "spine_lordosis", "clavicle_curve", "cranium_width", "jaw_width", "neck_length", "neck_incline_deg", "joint_flare" };
+    inline for (bone_fields) |f| h.update(std.mem.asBytes(&@field(ap, f)));
+    hashFiles(io, &h, &.{ "studio/src/core/spec.zig", "studio/src/core/params.zig", "studio/src/core/ansur2.zig", "studio/src/anatomy/pose.zig", "studio/src/anatomy/anchors.zig", "studio/src/anatomy/bones/mod.zig", "studio/src/anatomy/bones/sculpt.zig", "studio/src/anatomy/bones/skull.zig", "studio/src/anatomy/bones/thorax.zig", "studio/src/anatomy/bones/pelvis.zig", "studio/src/anatomy/bones/arm.zig", "studio/src/anatomy/bones/leg.zig" });
     return h.final();
 }
 
 pub fn computeAnatomyKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind) u64 {
     var h = std.hash.Wyhash.init(computeBonesKey(io, p, pose_kind));
-    const ap = abi.AbiParams.from(p, @intFromEnum(pose_kind));
-    h.update(std.mem.asBytes(&ap.mass));
-    h.update(std.mem.asBytes(&ap.belly_bulge));
-    h.update(std.mem.asBytes(&ap.belly_width));
-    h.update(std.mem.asBytes(&ap.definition));
-    h.update(std.mem.asBytes(&ap.tendon_bias));
-    h.update(std.mem.asBytes(&ap.tendon_scale));
-    h.update(std.mem.asBytes(&ap.fascicle_relief));
-    h.update(std.mem.asBytes(&ap.bone_clearance_mm));
-    h.update(std.mem.asBytes(&ap.snap_to_bone));
-    h.update(std.mem.asBytes(&ap.region_head_neck));
-    h.update(std.mem.asBytes(&ap.region_torso));
-    h.update(std.mem.asBytes(&ap.region_arm));
-    h.update(std.mem.asBytes(&ap.region_leg));
-    h.update(std.mem.asBytes(&ap.laxity));
-    const muscle_srcs = [_][]const u8{
-        "studio/src/anatomy/muscles/mod.zig",
-        "studio/src/anatomy/muscles/sculpt.zig",
-        "studio/src/anatomy/muscles/head_neck.zig",
-        "studio/src/anatomy/muscles/torso_front.zig",
-        "studio/src/anatomy/muscles/torso_back.zig",
-        "studio/src/anatomy/muscles/arm.zig",
-        "studio/src/anatomy/muscles/leg.zig",
-    };
-    for (muscle_srcs) |s| hashFileStat(io, &h, s);
+    const ap = abi.AbiParams.from(p, @backingInt(pose_kind));
+    const m_fields = .{ "mass", "belly_bulge", "belly_width", "definition", "tendon_bias", "tendon_scale", "fascicle_relief", "bone_clearance_mm", "snap_to_bone", "region_head_neck", "region_torso", "region_arm", "region_leg", "laxity" };
+    inline for (m_fields) |f| h.update(std.mem.asBytes(&@field(ap, f)));
+    hashFiles(io, &h, &.{ "studio/src/anatomy/muscles/mod.zig", "studio/src/anatomy/muscles/sculpt.zig", "studio/src/anatomy/muscles/head_neck.zig", "studio/src/anatomy/muscles/torso_front.zig", "studio/src/anatomy/muscles/torso_back.zig", "studio/src/anatomy/muscles/arm.zig", "studio/src/anatomy/muscles/leg.zig" });
     return h.final();
 }
 
@@ -147,19 +88,13 @@ pub fn formatSnapPath(buf: []u8, snap_dir: []const u8, kind: []const u8, key: u6
     return std.fmt.bufPrint(buf, "{s}/{s}_{x:0>16}.bin", .{ snap_dir, kind, key });
 }
 
-fn appendBytes(out: *std.ArrayList(u8), gpa: std.mem.Allocator, bytes: []const u8) !void {
-    try out.appendSlice(gpa, bytes);
-}
-
-fn appendU32(out: *std.ArrayList(u8), gpa: std.mem.Allocator, v: u32) !void {
-    try out.appendSlice(gpa, std.mem.asBytes(&v));
+fn appendVal(out: *std.ArrayList(u8), gpa: std.mem.Allocator, val: anytype) !void {
+    try out.appendSlice(gpa, std.mem.asBytes(&val));
 }
 
 fn appendPodSlice(comptime T: type, out: *std.ArrayList(u8), gpa: std.mem.Allocator, items: []const T) !void {
-    try appendU32(out, gpa, @intCast(items.len));
-    if (items.len > 0) {
-        try out.appendSlice(gpa, std.mem.sliceAsBytes(items));
-    }
+    try appendVal(out, gpa, @as(u32, @intCast(items.len)));
+    if (items.len > 0) try out.appendSlice(gpa, std.mem.sliceAsBytes(items));
 }
 
 fn appendMesh(out: *std.ArrayList(u8), gpa: std.mem.Allocator, m: *const QuadMesh) !void {
@@ -167,25 +102,12 @@ fn appendMesh(out: *std.ArrayList(u8), gpa: std.mem.Allocator, m: *const QuadMes
     try appendPodSlice(qm.Quad, out, gpa, m.quads.items);
 }
 
-fn appendStrands(out: *std.ArrayList(u8), gpa: std.mem.Allocator, strands: []const sys.AnatStrand) !void {
-    try appendU32(out, gpa, @intCast(strands.len));
-    for (strands) |st| {
-        const ab = abi.AbiStrand.from(st);
-        try out.appendSlice(gpa, std.mem.asBytes(&ab));
-    }
-}
-
 fn appendBvh(out: *std.ArrayList(u8), gpa: std.mem.Allocator, bvh: *const bvh_mod.PartBarrierBvh) !void {
-    for (0..PART_COUNT) |pi| {
-        try appendPodSlice(bvh_mod.BvhTri, out, gpa, bvh.bone_parts[pi].tris.items);
-        try appendPodSlice(bvh_mod.TriBounds, out, gpa, bvh.bone_parts[pi].tri_bounds.items);
-        try appendPodSlice(bvh_mod.BvhNode, out, gpa, bvh.bone_parts[pi].nodes.items);
-    }
-    for (0..PART_COUNT) |pi| {
-        try appendPodSlice(bvh_mod.BvhTri, out, gpa, bvh.soft_parts[pi].tris.items);
-        try appendPodSlice(bvh_mod.TriBounds, out, gpa, bvh.soft_parts[pi].tri_bounds.items);
-        try appendPodSlice(bvh_mod.BvhNode, out, gpa, bvh.soft_parts[pi].nodes.items);
-    }
+    for ([2]*const [PART_COUNT]bvh_mod.PartTree{ &bvh.bone_parts, &bvh.soft_parts }) |arr| for (arr) |pt| {
+        try appendPodSlice(bvh_mod.BvhTri, out, gpa, pt.tris.items);
+        try appendPodSlice(bvh_mod.TriBounds, out, gpa, pt.tri_bounds.items);
+        try appendPodSlice(bvh_mod.BvhNode, out, gpa, pt.nodes.items);
+    };
 }
 
 const Reader = struct {
@@ -198,24 +120,19 @@ const Reader = struct {
         self.pos += n;
         return sl;
     }
-
     fn readVal(self: *Reader, comptime T: type) !T {
-        const b = try self.readBytes(@sizeOf(T));
         var v: T = undefined;
-        @memcpy(std.mem.asBytes(&v), b);
+        @memcpy(std.mem.asBytes(&v), try self.readBytes(@sizeOf(T)));
         return v;
     }
-
     fn readPodList(self: *Reader, comptime T: type, gpa: std.mem.Allocator, dst: *std.ArrayList(T)) !void {
         const cnt = try self.readVal(u32);
         dst.clearRetainingCapacity();
         if (cnt == 0) return;
-        const nbytes = @as(usize, cnt) * @sizeOf(T);
-        const raw = try self.readBytes(nbytes);
+        const raw = try self.readBytes(@as(usize, cnt) * @sizeOf(T));
         try dst.resize(gpa, cnt);
         @memcpy(std.mem.sliceAsBytes(dst.items), raw);
     }
-
     fn readMesh(self: *Reader, gpa: std.mem.Allocator) !QuadMesh {
         var m = QuadMesh.init(gpa);
         errdefer m.deinit();
@@ -223,188 +140,93 @@ const Reader = struct {
         try self.readPodList(qm.Quad, gpa, &m.quads);
         return m;
     }
-
     fn readStrands(self: *Reader, gpa: std.mem.Allocator) !std.ArrayList(sys.AnatStrand) {
         var list: std.ArrayList(sys.AnatStrand) = .empty;
         errdefer list.deinit(gpa);
         const cnt = try self.readVal(u32);
         try list.ensureTotalCapacity(gpa, cnt);
-        for (0..cnt) |_| {
-            const ab = try self.readVal(abi.AbiStrand);
-            list.appendAssumeCapacity(ab.to());
-        }
+        for (0..cnt) |_| list.appendAssumeCapacity((try self.readVal(abi.AbiStrand)).to());
         return list;
     }
-
+    fn readAnchors(self: *Reader, gpa: std.mem.Allocator) !ba.OsteoAnchors {
+        var anc_list: std.ArrayList(f32) = .empty;
+        defer anc_list.deinit(gpa);
+        try self.readPodList(f32, gpa, &anc_list);
+        if (anc_list.items.len != ANCHOR_FLOATS) return error.InvalidAnchorLength;
+        var anchors: ba.OsteoAnchors = undefined;
+        var cur: usize = 0;
+        abi.unpackVec3Struct(ba.OsteoAnchors, anc_list.items, &anchors, &cur);
+        return anchors;
+    }
     fn readBvh(self: *Reader, gpa: std.mem.Allocator) !bvh_mod.PartBarrierBvh {
-        var bvh: bvh_mod.PartBarrierBvh = .{
-            .gpa = gpa,
-            .bone_parts = @splat(.{}),
-            .soft_parts = @splat(.{}),
-        };
+        var bvh: bvh_mod.PartBarrierBvh = .{ .gpa = gpa, .bone_parts = @splat(.{}), .soft_parts = @splat(.{}) };
         errdefer bvh.deinit();
-        for (0..PART_COUNT) |pi| {
-            try self.readPodList(bvh_mod.BvhTri, gpa, &bvh.bone_parts[pi].tris);
-            try self.readPodList(bvh_mod.TriBounds, gpa, &bvh.bone_parts[pi].tri_bounds);
-            try self.readPodList(bvh_mod.BvhNode, gpa, &bvh.bone_parts[pi].nodes);
-        }
-        for (0..PART_COUNT) |pi| {
-            try self.readPodList(bvh_mod.BvhTri, gpa, &bvh.soft_parts[pi].tris);
-            try self.readPodList(bvh_mod.TriBounds, gpa, &bvh.soft_parts[pi].tri_bounds);
-            try self.readPodList(bvh_mod.BvhNode, gpa, &bvh.soft_parts[pi].nodes);
-        }
+        for ([2]*[PART_COUNT]bvh_mod.PartTree{ &bvh.bone_parts, &bvh.soft_parts }) |arr| for (arr) |*pt| {
+            try self.readPodList(bvh_mod.BvhTri, gpa, &pt.tris);
+            try self.readPodList(bvh_mod.TriBounds, gpa, &pt.tri_bounds);
+            try self.readPodList(bvh_mod.BvhNode, gpa, &pt.nodes);
+        };
         return bvh;
     }
 };
 
-fn atomicWriteFile(io: std.Io, path: []const u8, data: []const u8) !void {
-    if (std.mem.lastIndexOfAny(u8, path, "/\\")) |slash| {
-        std.Io.Dir.cwd().createDirPath(io, path[0..slash]) catch {};
-    }
+fn writeSnap(gpa: std.mem.Allocator, io: std.Io, path: []const u8, magic: u32, cap_hint: usize, pose: pose_mod.PoseResult, meshes: []const *const QuadMesh, strands: []const sys.AnatStrand, anchors: *const ba.OsteoAnchors, bvh: *const bvh_mod.PartBarrierBvh) !void {
+    var buf: std.ArrayList(u8) = .empty;
+    defer buf.deinit(gpa);
+    try buf.ensureTotalCapacity(gpa, cap_hint);
+    try appendVal(&buf, gpa, magic);
+    try appendVal(&buf, gpa, SNAP_FORMAT_VER);
+    try appendVal(&buf, gpa, pose);
+    for (meshes) |m| try appendMesh(&buf, gpa, m);
+    try appendVal(&buf, gpa, @as(u32, @intCast(strands.len)));
+    for (strands) |st| try appendVal(&buf, gpa, abi.AbiStrand.from(st));
+    var anc_f: [ANCHOR_FLOATS]f32 = undefined;
+    var cur: usize = 0;
+    abi.packVec3Struct(ba.OsteoAnchors, anchors, &anc_f, &cur);
+    try appendPodSlice(f32, &buf, gpa, &anc_f);
+    try appendBvh(&buf, gpa, bvh);
+
+    if (std.mem.lastIndexOfAny(u8, path, "/\\")) |slash| std.Io.Dir.cwd().createDirPath(io, path[0..slash]) catch {};
     var tmp_buf: [320]u8 = undefined;
     const salt: u32 = @truncate(@as(u96, @bitCast(std.Io.Clock.awake.now(io).nanoseconds)));
     const tmp_path = try std.fmt.bufPrint(&tmp_buf, "{s}.tmp.{x}", .{ path, salt });
-    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = tmp_path, .data = data });
+    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = tmp_path, .data = buf.items });
     std.Io.Dir.cwd().rename(tmp_path, std.Io.Dir.cwd(), path, io) catch {
         std.Io.Dir.cwd().deleteFile(io, tmp_path) catch {};
     };
 }
 
-pub fn saveBones(
-    gpa: std.mem.Allocator,
-    io: std.Io,
-    path: []const u8,
-    pose: pose_mod.PoseResult,
-    bones_mesh: *const QuadMesh,
-    bone_strands: []const sys.AnatStrand,
-    anchors: *const ba.OsteoAnchors,
-    bone_snapper: *const ba.BoneCortexSnapper,
-) !void {
-    var buf: std.ArrayList(u8) = .empty;
-    defer buf.deinit(gpa);
-    try buf.ensureTotalCapacity(gpa, 8 * 1024 * 1024);
+pub fn saveBones(gpa: std.mem.Allocator, io: std.Io, path: []const u8, pose: pose_mod.PoseResult, bones_mesh: *const QuadMesh, bone_strands: []const sys.AnatStrand, anchors: *const ba.OsteoAnchors, bone_snapper: *const ba.BoneCortexSnapper) !void {
+    try writeSnap(gpa, io, path, MAGIC_BONES, 8 * 1024 * 1024, pose, &.{bones_mesh}, bone_strands, anchors, &bone_snapper.bvh);
+}
 
-    try appendU32(&buf, gpa, MAGIC_BONES);
-    try appendU32(&buf, gpa, SNAP_FORMAT_VER);
-    try appendBytes(&buf, gpa, std.mem.asBytes(&pose));
-    try appendMesh(&buf, gpa, bones_mesh);
-    try appendStrands(&buf, gpa, bone_strands);
+pub fn saveAnatomy(gpa: std.mem.Allocator, io: std.Io, path: []const u8, pose: pose_mod.PoseResult, bones_mesh: *const QuadMesh, muscles_mesh: *const QuadMesh, skin_lod1: *const QuadMesh, skin_lod2: *const QuadMesh, bone_strands: []const sys.AnatStrand, anchors: *const ba.OsteoAnchors, surface_snapper: *const ba.TissueSurfaceSnapper) !void {
+    try writeSnap(gpa, io, path, MAGIC_ANAT, 24 * 1024 * 1024, pose, &.{ bones_mesh, muscles_mesh, skin_lod1, skin_lod2 }, bone_strands, anchors, &surface_snapper.bvh);
+}
 
-    var anc_f: [ANCHOR_FLOATS]f32 = undefined;
-    var cur: usize = 0;
-    abi.packVec3Struct(ba.OsteoAnchors, anchors, &anc_f, &cur);
-    try appendPodSlice(f32, &buf, gpa, &anc_f);
-    try appendBvh(&buf, gpa, &bone_snapper.bvh);
-
-    try atomicWriteFile(io, path, buf.items);
+fn loadSnap(gpa: std.mem.Allocator, io: std.Io, path: []const u8, magic: u32, max_bytes: usize, comptime NM: usize) !struct { pose: pose_mod.PoseResult, meshes: [NM]QuadMesh, strands: std.ArrayList(sys.AnatStrand), anchors: ba.OsteoAnchors, bvh: bvh_mod.PartBarrierBvh } {
+    const raw = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_bytes));
+    defer gpa.free(raw);
+    var rd: Reader = .{ .data = raw };
+    if ((try rd.readVal(u32)) != magic or (try rd.readVal(u32)) != SNAP_FORMAT_VER) return error.InvalidSnapshotHeader;
+    const pose = try rd.readVal(pose_mod.PoseResult);
+    var meshes: [NM]QuadMesh = undefined;
+    for (0..NM) |i| {
+        errdefer for (meshes[0..i]) |*m| m.deinit();
+        meshes[i] = try rd.readMesh(gpa);
+    }
+    errdefer for (&meshes) |*m| m.deinit();
+    var strands = try rd.readStrands(gpa);
+    errdefer strands.deinit(gpa);
+    return .{ .pose = pose, .meshes = meshes, .strands = strands, .anchors = try rd.readAnchors(gpa), .bvh = try rd.readBvh(gpa) };
 }
 
 pub fn loadBones(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !BonesSnapshot {
-    const raw = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(256 * 1024 * 1024));
-    defer gpa.free(raw);
-    var rd: Reader = .{ .data = raw };
-    const magic = try rd.readVal(u32);
-    const ver = try rd.readVal(u32);
-    if (magic != MAGIC_BONES or ver != SNAP_FORMAT_VER) return error.InvalidSnapshotHeader;
-
-    const pose = try rd.readVal(pose_mod.PoseResult);
-    var bones_mesh = try rd.readMesh(gpa);
-    errdefer bones_mesh.deinit();
-    var bone_strands = try rd.readStrands(gpa);
-    errdefer bone_strands.deinit(gpa);
-
-    var anc_list: std.ArrayList(f32) = .empty;
-    defer anc_list.deinit(gpa);
-    try rd.readPodList(f32, gpa, &anc_list);
-    if (anc_list.items.len != ANCHOR_FLOATS) return error.InvalidAnchorLength;
-    var anchors: ba.OsteoAnchors = undefined;
-    var cur: usize = 0;
-    abi.unpackVec3Struct(ba.OsteoAnchors, anc_list.items, &anchors, &cur);
-
-    const bvh = try rd.readBvh(gpa);
-    return .{
-        .gpa = gpa,
-        .pose = pose,
-        .bones_mesh = bones_mesh,
-        .bone_strands = bone_strands,
-        .anchors = anchors,
-        .bone_snapper = .{ .bvh = bvh },
-    };
-}
-
-pub fn saveAnatomy(
-    gpa: std.mem.Allocator,
-    io: std.Io,
-    path: []const u8,
-    pose: pose_mod.PoseResult,
-    bones_mesh: *const QuadMesh,
-    muscles_mesh: *const QuadMesh,
-    skin_lod1: *const QuadMesh,
-    skin_lod2: *const QuadMesh,
-    bone_strands: []const sys.AnatStrand,
-    anchors: *const ba.OsteoAnchors,
-    surface_snapper: *const ba.TissueSurfaceSnapper,
-) !void {
-    var buf: std.ArrayList(u8) = .empty;
-    defer buf.deinit(gpa);
-    try buf.ensureTotalCapacity(gpa, 24 * 1024 * 1024);
-
-    try appendU32(&buf, gpa, MAGIC_ANAT);
-    try appendU32(&buf, gpa, SNAP_FORMAT_VER);
-    try appendBytes(&buf, gpa, std.mem.asBytes(&pose));
-    try appendMesh(&buf, gpa, bones_mesh);
-    try appendMesh(&buf, gpa, muscles_mesh);
-    try appendMesh(&buf, gpa, skin_lod1);
-    try appendMesh(&buf, gpa, skin_lod2);
-    try appendStrands(&buf, gpa, bone_strands);
-
-    var anc_f: [ANCHOR_FLOATS]f32 = undefined;
-    var cur: usize = 0;
-    abi.packVec3Struct(ba.OsteoAnchors, anchors, &anc_f, &cur);
-    try appendPodSlice(f32, &buf, gpa, &anc_f);
-    try appendBvh(&buf, gpa, &surface_snapper.bvh);
-
-    try atomicWriteFile(io, path, buf.items);
+    const s = try loadSnap(gpa, io, path, MAGIC_BONES, 256 * 1024 * 1024, 1);
+    return .{ .gpa = gpa, .pose = s.pose, .bones_mesh = s.meshes[0], .bone_strands = s.strands, .anchors = s.anchors, .bone_snapper = .{ .bvh = s.bvh } };
 }
 
 pub fn loadAnatomy(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !AnatomySnapshot {
-    const raw = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(512 * 1024 * 1024));
-    defer gpa.free(raw);
-    var rd: Reader = .{ .data = raw };
-    const magic = try rd.readVal(u32);
-    const ver = try rd.readVal(u32);
-    if (magic != MAGIC_ANAT or ver != SNAP_FORMAT_VER) return error.InvalidSnapshotHeader;
-
-    const pose = try rd.readVal(pose_mod.PoseResult);
-    var bones_mesh = try rd.readMesh(gpa);
-    errdefer bones_mesh.deinit();
-    var muscles_mesh = try rd.readMesh(gpa);
-    errdefer muscles_mesh.deinit();
-    var skin_lod1 = try rd.readMesh(gpa);
-    errdefer skin_lod1.deinit();
-    var skin_lod2 = try rd.readMesh(gpa);
-    errdefer skin_lod2.deinit();
-    var bone_strands = try rd.readStrands(gpa);
-    errdefer bone_strands.deinit(gpa);
-
-    var anc_list: std.ArrayList(f32) = .empty;
-    defer anc_list.deinit(gpa);
-    try rd.readPodList(f32, gpa, &anc_list);
-    if (anc_list.items.len != ANCHOR_FLOATS) return error.InvalidAnchorLength;
-    var anchors: ba.OsteoAnchors = undefined;
-    var cur: usize = 0;
-    abi.unpackVec3Struct(ba.OsteoAnchors, anc_list.items, &anchors, &cur);
-
-    const bvh = try rd.readBvh(gpa);
-    return .{
-        .gpa = gpa,
-        .pose = pose,
-        .bones_mesh = bones_mesh,
-        .muscles_mesh = muscles_mesh,
-        .skin_lod1 = skin_lod1,
-        .skin_lod2 = skin_lod2,
-        .bone_strands = bone_strands,
-        .anchors = anchors,
-        .surface_snapper = .{ .bvh = bvh },
-    };
+    const s = try loadSnap(gpa, io, path, MAGIC_ANAT, 512 * 1024 * 1024, 4);
+    return .{ .gpa = gpa, .pose = s.pose, .bones_mesh = s.meshes[0], .muscles_mesh = s.meshes[1], .skin_lod1 = s.meshes[2], .skin_lod2 = s.meshes[3], .bone_strands = s.strands, .anchors = s.anchors, .surface_snapper = .{ .bvh = s.bvh } };
 }

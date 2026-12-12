@@ -1,52 +1,6 @@
 const c = @import("common.zig");
-const style = @import("../../style.zig");
-const std = c.std;
-const math = c.math;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
 
-const U_INIT = 0;
-const U_Q_CHARGES = 1;
-const U_Q_RANK = 2;
-const U_R_ACTIVE = 3;
-const U_R_RANK = 4;
-const U_BURROW_VIS = 5;
-const U_Q_SWING = 6;
-const U_R_NO_MARK = 7;
-
-const F_Q_TIMER = 0;
-const F_FURY_IDLE = 1;
-const F_R_TIMER = 2;
-const F_R_DMG_BASE = 3;
-const F_MARK_BASE = 4;
-const F_TREMOR_COUNT = 8;
-const F_TREMOR_PING = 9;
-
-const ENT_R_TARGET = 3;
-const max_marks: usize = 3;
-
-const fury_cap: f32 = 100.0;
-const fury_gain_hit: f32 = 25.0;
-const fury_idle_delay: f32 = 5.0;
-const fury_decay_rate: f32 = 20.0;
-const fury_burrow_drain_rate: f32 = 33.3334;
-const mark_dur: f32 = 5.0;
-const prey_mark_val: f32 = 51.0;
-const tremor_range: f32 = 1500.0;
-const tremor_ping_interval: f32 = 0.65;
-const unburrow_radius: f32 = 225.0;
-const bite_range: f32 = 225.0;
-const q_splash_radius: f32 = 325.0;
-const tunnel_range: f32 = 800.0;
-const tunnel_speed: f32 = 1100.0;
-const tunnel_radius: f32 = 75.0;
-const tunnel_dur: f32 = 120.0;
-const max_tunnels: usize = 8;
-const tag_tunnel: u8 = 1;
-const r_range: f32 = 1500.0;
-const r_dive_dur: f32 = 0.55;
-const r_leap_dur: f32 = 0.24;
+const K = .{ .marks = @as(usize, 3), .fury_cap = @as(f32, 100.0), .fury_hit = @as(f32, 25.0), .fury_idle = @as(f32, 5.0), .fury_decay = @as(f32, 20.0), .fury_drain = @as(f32, 33.3334), .mark_dur = @as(f32, 5.0), .prey_val = @as(f32, 51.0), .tremor_r = @as(f32, 1500.0), .tremor_iv = @as(f32, 0.65), .unburrow_r = @as(f32, 225.0), .bite_r = @as(f32, 225.0), .q_r = @as(f32, 325.0), .tun_r = @as(f32, 800.0), .tun_spd = @as(f32, 1100.0), .tun_rad = @as(f32, 75.0), .tun_dur = @as(f32, 120.0), .max_tun = @as(usize, 8), .tag_tun = @as(u8, 1), .r_range = @as(f32, 1500.0), .r_dive = @as(f32, 0.55), .r_leap = @as(f32, 0.24) };
 
 pub const def: c.data.HeroDef = .{
     .name = "雷克塞",
@@ -54,590 +8,149 @@ pub const def: c.data.HeroDef = .{
     .role = "战士 · 打野",
     .lore = "潜行于虚空沙海的掠食巨兽，循震动而动，破土夺命。",
     .passive = .{ "虚空之怒", "攻击与技能命中积攒怒气（上限100）；潜地时消耗怒气治疗 9%–21% 最大生命值" },
-    .base = .{
-        .hp = 640,
-        .mp = 100,
-        .hp_regen = 1.6,
-        .mp_regen = 0,
-        .ad = 64,
-        .armor = 36,
-        .mr = 32,
-        .attack_speed = 0.67,
-        .ms = 340,
-        .range = 175,
-    },
-    .per = .{
-        .hp = 104,
-        .mp = 0,
-        .hp_regen = 0.15,
-        .mp_regen = 0,
-        .ad = 3.8,
-        .armor = 4.4,
-        .mr = 2.05,
-        .as_pct = 0.025,
-    },
+    .base = .{ .hp = 640, .mp = 100, .hp_regen = 1.6, .mp_regen = 0, .ad = 64, .armor = 36, .mr = 32, .attack_speed = 0.67, .ms = 340, .range = 175 },
+    .per = .{ .hp = 104, .mp = 0, .hp_regen = 0.15, .mp_regen = 0, .ad = 3.8, .armor = 4.4, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
-    .color = style.vfx_pal.violet,
+    .color = c.style.vfx_pal.violet,
     .visual_base = .sett,
     .resource = .fury,
     .abilities = .{
-        .{
-            .name = "女皇之怒",
-            .desc = "重置普攻并强化接下来 3 次普攻，提供 35% 攻速并造成额外 30/35/40/45/50% AD 范围物理伤害",
-            .kind = .special,
-            .style = .arc_slash,
-            .color = style.vfx_pal.violet,
-            .cd = 4.0,
-            .cd_per = 0.5,
-            .mana = 0,
-            .dmg = 0,
-            .ad = 0.30,
-            .dtype = .physical,
-            .range = q_splash_radius,
-            .radius = q_splash_radius,
-            .windup = 0,
-            .recover = 0,
-        },
-        .{
-            .name = "潜土",
-            .desc = "潜入地下获得 5/10/15/20/25 移速加成，感知 1500 码内移动的敌人并消耗怒气治疗",
-            .kind = .special,
-            .style = .buff_haste,
-            .color = style.vfx_pal.shadow,
-            .cd = 4.0,
-            .cd_per = 0,
-            .mana = 0,
-            .range = tremor_range,
-            .radius = unburrow_radius,
-            .windup = 0,
-            .recover = 0.10,
-        },
-        .{
-            .name = "狂野之咬",
-            .desc = "撕咬目标造成 80/108/136/164/192 (+64% 额外AD) 物理伤害；满怒消耗全部怒气造成 125% 真实伤害",
-            .kind = .special,
-            .style = .bolt_phys,
-            .color = style.vfx_pal.magenta,
-            .cd = 6.0,
-            .cd_per = 0,
-            .mana = 0,
-            .dmg = 80,
-            .dmg_per = 28,
-            .ad = 0.64,
-            .dtype = .physical,
-            .range = bite_range,
-            .radius = bite_range,
-            .windup = 0.14,
-            .recover = 0.10,
-        },
-        .{
-            .name = "虚空冲刺",
-            .desc = "冲向带有「猎物标记」的目标，落地造成 150/250/350 (+100% 额外AD) (+15/20/25% 目标最大生命值) 物理伤害",
-            .kind = .special,
-            .style = .ult_burst,
-            .color = style.vfx_pal.ice,
-            .cd = 120.0,
-            .cd_per = 20.0,
-            .mana = 0,
-            .dmg = 150,
-            .dmg_per = 100,
-            .ad = 1.0,
-            .dtype = .physical,
-            .range = r_range,
-            .radius = 250,
-            .windup = 0.15,
-            .recover = 0.10,
-        },
+        .{ .name = "女皇之怒", .desc = "重置普攻并强化接下来 3 次普攻，提供 35% 攻速并造成额外 30/35/40/45/50% AD 范围物理伤害", .kind = .special, .style = .arc_slash, .color = c.style.vfx_pal.violet, .cd = 4.0, .cd_per = 0.5, .mana = 0, .dmg = 0, .ad = 0.30, .dtype = .physical, .range = K.q_r, .radius = K.q_r, .windup = 0, .recover = 0 },
+        .{ .name = "潜土", .desc = "潜入地下获得 5/10/15/20/25 移速加成，感知 1500 码内移动的敌人并消耗怒气治疗", .kind = .special, .style = .buff_haste, .color = c.style.vfx_pal.shadow, .cd = 4.0, .cd_per = 0, .mana = 0, .range = K.tremor_r, .radius = K.unburrow_r, .windup = 0, .recover = 0.10 },
+        .{ .name = "狂野之咬", .desc = "撕咬目标造成 80/108/136/164/192 (+64% 额外AD) 物理伤害；满怒消耗全部怒气造成 125% 真实伤害", .kind = .special, .style = .bolt_phys, .color = c.style.vfx_pal.magenta, .cd = 6.0, .cd_per = 0, .mana = 0, .dmg = 80, .dmg_per = 28, .ad = 0.64, .dtype = .physical, .range = K.bite_r, .radius = K.bite_r, .windup = 0.14, .recover = 0.10 },
+        .{ .name = "虚空冲刺", .desc = "冲向带有「猎物标记」的目标，落地造成 150/250/350 (+100% 额外AD) (+15/20/25% 目标最大生命值) 物理伤害", .kind = .special, .style = .ult_burst, .color = c.style.vfx_pal.ice, .cd = 120.0, .cd_per = 20.0, .mana = 0, .dmg = 150, .dmg_per = 100, .ad = 1.0, .dtype = .physical, .range = K.r_range, .radius = 250, .windup = 0.15, .recover = 0.10 },
     },
     .alt_abilities = .{
-        .{
-            .name = "猎物搜寻",
-            .desc = "潜地射出虚空冲击波，命中爆炸造成伤害并施加「猎物标记」",
-            .kind = .special,
-            .style = .bolt_magic,
-            .color = style.vfx_pal.magenta,
-            .cd = 10.0,
-            .cd_per = 1.0,
-            .mana = 0,
-            .dmg = 60,
-            .dmg_per = 35,
-            .ad = 0.50,
-            .ap = 0.70,
-            .dtype = .magic,
-            .range = 1500,
-            .radius = 65,
-            .speed = 1800,
-            .explode = 160,
-            .windup = 0.18,
-            .recover = 0.12,
-        },
-        .{
-            .name = "破土而出",
-            .desc = "破土击飞周围敌人 1 秒并造成物理伤害，同时施加「猎物标记」",
-            .kind = .special,
-            .style = .ult_control,
-            .color = style.vfx_pal.violet,
-            .cd = 4.0,
-            .cd_per = 0,
-            .mana = 0,
-            .dmg = 50,
-            .dmg_per = 25,
-            .ad = 0.50,
-            .dtype = .physical,
-            .range = unburrow_radius,
-            .radius = unburrow_radius,
-            .cc = .knockup,
-            .cc_amt = 1,
-            .cc_dur = 1.0,
-            .windup = 0,
-            .recover = 0.10,
-        },
-        .{
-            .name = "挖掘隧道",
-            .desc = "潜地向前方掘进突进 800 码，可穿越墙体",
-            .kind = .special,
-            .style = .dash_strike,
-            .color = style.vfx_pal.shadow,
-            .cd = 18.0,
-            .cd_per = 1.5,
-            .mana = 0,
-            .range = 800,
-            .radius = 120,
-            .speed = 1100,
-            .windup = 0.08,
-            .recover = 0.12,
-        },
-        .{
-            .name = "虚空冲刺",
-            .desc = "冲向带有「猎物标记」的目标，落地造成 150/250/350 (+100% 额外AD) (+15/20/25% 目标最大生命值) 物理伤害",
-            .kind = .special,
-            .style = .ult_burst,
-            .color = style.vfx_pal.ice,
-            .cd = 120.0,
-            .cd_per = 20.0,
-            .mana = 0,
-            .dmg = 150,
-            .dmg_per = 100,
-            .ad = 1.0,
-            .dtype = .physical,
-            .range = r_range,
-            .radius = 250,
-            .windup = 0.15,
-            .recover = 0.10,
-        },
+        .{ .name = "猎物搜寻", .desc = "潜地射出虚空冲击波，命中爆炸造成伤害并施加「猎物标记」", .kind = .special, .style = .bolt_magic, .color = c.style.vfx_pal.magenta, .cd = 10.0, .cd_per = 1.0, .mana = 0, .dmg = 60, .dmg_per = 35, .ad = 0.50, .ap = 0.70, .dtype = .magic, .range = 1500, .radius = 65, .speed = 1800, .explode = 160, .windup = 0.18, .recover = 0.12 },
+        .{ .name = "破土而出", .desc = "破土击飞周围敌人 1 秒并造成物理伤害，同时施加「猎物标记」", .kind = .special, .style = .ult_control, .color = c.style.vfx_pal.violet, .cd = 4.0, .cd_per = 0, .mana = 0, .dmg = 50, .dmg_per = 25, .ad = 0.50, .dtype = .physical, .range = K.unburrow_r, .radius = K.unburrow_r, .cc = .knockup, .cc_amt = 1, .cc_dur = 1.0, .windup = 0, .recover = 0.10 },
+        .{ .name = "挖掘隧道", .desc = "潜地向前方掘进突进 800 码，可穿越墙体", .kind = .special, .style = .dash_strike, .color = c.style.vfx_pal.shadow, .cd = 18.0, .cd_per = 1.5, .mana = 0, .range = 800, .radius = 120, .speed = 1100, .windup = 0.08, .recover = 0.12 },
+        .{ .name = "虚空冲刺", .desc = "冲向带有「猎物标记」的目标，落地造成 150/250/350 (+100% 额外AD) (+15/20/25% 目标最大生命值) 物理伤害", .kind = .special, .style = .ult_burst, .color = c.style.vfx_pal.ice, .cd = 120.0, .cd_per = 20.0, .mana = 0, .dmg = 150, .dmg_per = 100, .ad = 1.0, .dtype = .physical, .range = K.r_range, .radius = 250, .windup = 0.15, .recover = 0.10 },
     },
     .alt_form = .{ .stats = .{} },
     .skill_order = .{ 0, 2, 1 },
-    .build = &.{
-        .dorans_blade,
-        .boots,
-        .stridebreaker,
-        .steelcaps,
-        .black_cleaver,
-        .sundered_sky,
-        .steraks_gage,
-        .deaths_dance,
-    },
+    .build = &.{ .dorans_blade, .boots, .stridebreaker, .steelcaps, .black_cleaver, .sundered_sky, .steraks_gage, .deaths_dance },
 };
 
 fn bonusAd(h: *const c.comp.Hero, total_ad: f32) f32 {
-    const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, total_ad - base_ad);
+    return @max(0.0, total_ad - (def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1))));
 }
-
 fn gainFury(h: *c.comp.Hero, amount: f32) void {
-    h.mp = @min(fury_cap, h.mp + amount);
-    h.kit.dyn.f[F_FURY_IDLE] = 0;
+    h.mp = @min(K.fury_cap, h.mp + amount);
+    h.kit.dyn.f[1] = 0;
 }
-
-fn refreshPreyBuff(g: *Game, src: Entity, target: Entity) void {
-    const bf = g.w.get(target, .buffs) orelse return;
-    for (&bf.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - prey_mark_val) < 0.02) {
-            bx.time = mark_dur;
-            bx.dur = mark_dur;
-            return;
-        }
-    }
-    bf.add(.{ .kind = .stats, .value = prey_mark_val, .time = mark_dur, .dur = mark_dur, .src = src });
-}
-
-fn clearPreyBuff(g: *Game, src: Entity, target: Entity) void {
-    if (target.isNone()) return;
-    const bf = g.w.get(target, .buffs) orelse return;
+fn setPreyBuff(g: *c.Game, src: c.Entity, target: c.Entity, mark: bool) void {
+    const bf = c.buf(g, target) orelse return;
     var removed = false;
-    for (&bf.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - prey_mark_val) < 0.02) {
-            bx.* = .{};
-            removed = true;
-        }
-    }
-    if (removed) bf.settle();
-}
-
-fn markPrey(g: *Game, src: Entity, h: *c.comp.Hero, target: Entity) void {
-    if (target.isNone()) return;
-    const d = c.dyn(h);
-    var empty_slot: ?usize = null;
-    var oldest_slot: usize = 0;
-    var oldest_t: f32 = std.math.floatMax(f32);
-    for (0..max_marks) |i| {
-        if (d.ent[i].eql(target)) {
-            d.f[F_MARK_BASE + i] = mark_dur;
-            refreshPreyBuff(g, src, target);
+    for (&bf.list) |*bx| if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - K.prey_val) < 0.02) {
+        if (mark) {
+            bx.time = K.mark_dur;
+            bx.dur = K.mark_dur;
             return;
         }
-        if (d.ent[i].isNone() or d.f[F_MARK_BASE + i] <= 0) {
-            if (empty_slot == null) empty_slot = i;
-        } else if (d.f[F_MARK_BASE + i] < oldest_t) {
-            oldest_t = d.f[F_MARK_BASE + i];
-            oldest_slot = i;
-        }
-    }
-    const slot = empty_slot orelse oldest_slot;
-    if (empty_slot == null and !d.ent[slot].isNone()) {
-        clearPreyBuff(g, src, d.ent[slot]);
-    }
-    d.ent[slot] = target;
-    d.f[F_MARK_BASE + slot] = mark_dur;
-    refreshPreyBuff(g, src, target);
+        bx.* = .{};
+        removed = true;
+    };
+    if (mark) bf.add(.{ .kind = .stats, .value = K.prey_val, .time = K.mark_dur, .dur = K.mark_dur, .src = src }) else if (removed) bf.settle();
 }
-
-fn clearPreyMark(g: *Game, src: Entity, h: *c.comp.Hero, target: Entity) void {
+fn markPrey(g: *c.Game, src: c.Entity, h: *c.comp.Hero, target: c.Entity) void {
+    if (target.isNone()) return;
     const d = c.dyn(h);
-    for (0..max_marks) |i| {
+    var slot: usize = 0;
+    var best_t: f32 = c.std.math.floatMax(f32);
+    for (0..K.marks) |i| {
         if (d.ent[i].eql(target)) {
-            d.ent[i] = .none;
-            d.f[F_MARK_BASE + i] = 0;
+            slot = i;
+            break;
+        }
+        const t = if (d.ent[i].isNone() or d.f[4 + i] <= 0) @as(f32, -1.0) else d.f[4 + i];
+        if (t < best_t) {
+            best_t = t;
+            slot = i;
         }
     }
-    clearPreyBuff(g, src, target);
+    if (!d.ent[slot].isNone() and !d.ent[slot].eql(target) and d.f[4 + slot] > 0) setPreyBuff(g, src, d.ent[slot], false);
+    d.ent[slot] = target;
+    d.f[4 + slot] = K.mark_dur;
+    setPreyBuff(g, src, target, true);
 }
-
-pub fn hasPreyMark(h: *const c.comp.Hero, target: Entity) bool {
+fn clearPreyMark(g: *c.Game, src: c.Entity, h: *c.comp.Hero, target: c.Entity) void {
+    const d = c.dyn(h);
+    for (0..K.marks) |i| if (d.ent[i].eql(target)) {
+        d.ent[i] = .none;
+        d.f[4 + i] = 0;
+    };
+    setPreyBuff(g, src, target, false);
+}
+pub fn hasPreyMark(h: *const c.comp.Hero, target: c.Entity) bool {
     if (target.isNone()) return false;
     const d = c.dynConst(h);
-    for (0..max_marks) |i| {
-        if (d.ent[i].eql(target) and d.f[F_MARK_BASE + i] > 0) return true;
-    }
+    for (0..K.marks) |i| if (d.ent[i].eql(target) and d.f[4 + i] > 0) return true;
     return false;
 }
-
-fn findMarkedTarget(g: *Game, e: Entity, h: *const c.comp.Hero, cursor: ?Vec2) Entity {
-    const u = g.w.get(e, .unit) orelse return .none;
-    const pos = g.w.get(e, .pos) orelse return .none;
+fn findMarkedTarget(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, cursor: ?c.Vec2) c.Entity {
+    const u = c.unit(g, e) orelse return .none;
+    const pos = c.pos(g, e) orelse return .none;
     const d = c.dynConst(h);
-    var best: Entity = .none;
-    var best_score: f32 = std.math.floatMax(f32);
-    for (0..max_marks) |i| {
-        const tgt = d.ent[i];
-        if (tgt.isNone() or d.f[F_MARK_BASE + i] <= 0) continue;
-        if (!g.targetable(tgt, u.team) or c.kits.realmIsolated(g, e, tgt)) continue;
-        const tp = g.w.get(tgt, .pos) orelse continue;
-        if (tp.p.dist(pos.p) > r_range) continue;
-        const score = if (cursor) |cur| tp.p.dist(cur) else tp.p.dist(pos.p);
-        if (score < best_score) {
+    var best: c.Entity = .none;
+    var best_score: f32 = c.std.math.floatMax(f32);
+    for (d.ent[0..K.marks], d.f[4 .. 4 + K.marks]) |tgt, t| {
+        if (tgt.isNone() or t <= 0 or !g.targetable(tgt, u.team) or c.kits.realmIsolated(g, e, tgt)) continue;
+        const tp = c.pos(g, tgt) orelse continue;
+        const score = tp.p.dist(cursor orelse pos.p);
+        if (tp.p.dist(pos.p) <= K.r_range and score < best_score) {
             best_score = score;
             best = tgt;
         }
     }
     return best;
 }
-
-fn syncUltCooldown(h: *c.comp.Hero) void {
-    const cd = @max(h.cd[3], h.spell.alt_cd[3]);
-    const cd_max = @max(h.cd_max[3], h.spell.alt_cd_max[3]);
-    h.cd[3] = cd;
-    h.spell.alt_cd[3] = cd;
-    h.cd_max[3] = cd_max;
-    h.spell.alt_cd_max[3] = cd_max;
-}
-
-fn toggleBurrowForm(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    _ = g;
-    _ = e;
+fn toggleBurrowForm(h: *c.comp.Hero) void {
     h.spell.form = if (h.spell.form == 0) 1 else 0;
-    const tmp_cd = h.cd;
-    h.cd = h.spell.alt_cd;
-    h.spell.alt_cd = tmp_cd;
-    const tmp_max = h.cd_max;
-    h.cd_max = h.spell.alt_cd_max;
-    h.spell.alt_cd_max = tmp_max;
-    syncUltCooldown(h);
+    c.std.mem.swap([4]f32, &h.cd, &h.spell.alt_cd);
+    c.std.mem.swap([4]f32, &h.cd_max, &h.spell.alt_cd_max);
+    h.cd[3] = @max(h.cd[3], h.spell.alt_cd[3]);
+    h.spell.alt_cd[3] = h.cd[3];
+    h.cd_max[3] = @max(h.cd_max[3], h.spell.alt_cd_max[3]);
+    h.spell.alt_cd_max[3] = h.cd_max[3];
     const d = c.dyn(h);
-    d.u[U_BURROW_VIS] = if (h.spell.form == 1 and d.u[U_R_ACTIVE] == 0) 1 else 0;
+    d.u[5] = @intFromBool(h.spell.form == 1 and d.u[3] == 0);
 }
-
-fn unburrow(g: *Game, e: Entity, h: *c.comp.Hero) void {
+fn unburrow(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (h.spell.form != 1) return;
-    const pos = g.w.get(e, .pos) orelse return;
-    const st = g.w.get(e, .stats) orelse return;
-    const rank: u8 = @max(1, h.rank[1]);
-    toggleBurrowForm(g, e, h);
+    const pos = c.pos(g, e) orelse return;
+    const st = c.st(g, e) orelse return;
+    toggleBurrowForm(h);
     const cd = 4.0 * 100.0 / (100.0 + st.haste);
     h.cd[1] = cd;
     h.cd_max[1] = cd;
-
     const a = &def.alt_abilities.?[1];
-    const dmg = a.damage(rank, st.*);
-    g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = unburrow_radius, .a = a, .src = e, .variant = 1 } });
-    const hits = c.circleHit(g, e, pos.p, unburrow_radius, a, dmg, .{ .kind = .knockup, .dur = 1.0, .amt = 1.0 }, .{});
-    if (hits > 0) gainFury(h, fury_gain_hit);
+    g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = K.unburrow_r, .a = a, .src = e, .variant = 1 } });
+    if (c.circleHit(g, e, pos.p, K.unburrow_r, a, a.damage(@max(1, h.rank[1]), st.*), .{ .kind = .knockup, .dur = 1.0, .amt = 1.0 }, .{}) > 0) gainFury(h, K.fury_hit);
 }
-
-pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
-    const d = c.dynConst(h);
-    if (h.spell.form == 0 and d.u[U_Q_CHARGES] > 0 and d.f[F_Q_TIMER] > 0) {
-        s.as_pct += 0.35;
-    }
-    if (h.spell.form == 1 and h.rank[1] > 0) {
-        s.ms += 5.0 * @as(f32, @floatFromInt(h.rank[1]));
-    }
-}
-
-pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
-    if (slot < 3 and h.spell.form == 1) return 1;
-    if (slot == 2 and h.spell.form == 0 and h.mp >= fury_cap) return 2;
-    return 0;
-}
-
-pub fn untargetable(g: *const Game, e: Entity, h: *const c.comp.Hero) bool {
-    const u = g.w.get(e, .unit) orelse return false;
-    if (!u.alive) return false;
-    return h.kit.dyn.u[U_R_ACTIVE] != 0;
-}
-
-pub fn empoweredAttack(g: *const Game, e: Entity, h: *const c.comp.Hero) bool {
-    const u = g.w.get(e, .unit) orelse return false;
-    if (!u.alive) return false;
-    const d = c.dynConst(h);
-    return h.spell.form == 0 and d.u[U_Q_CHARGES] > 0 and d.f[F_Q_TIMER] > 0;
-}
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    _ = target;
-    if (h.spell.form != 0) return .{};
-    const d = c.dynConst(h);
-    if (d.u[U_Q_CHARGES] == 0 or d.f[F_Q_TIMER] <= 0) return .{};
-    const st = g.w.get(e, .stats) orelse return .{};
-    const q_rank = @max(1, d.u[U_Q_RANK]);
-    const ratio = 0.30 + 0.05 * @as(f32, @floatFromInt(q_rank -| 1));
-    return .{
-        .extra_phys = st.ad * ratio,
-        .hit_style = .arc_slash,
-    };
-}
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    markPrey(g, e, h, target);
-
-    if (h.spell.form == 1) {
-        unburrow(g, e, h);
-        return;
-    }
-
-    gainFury(h, fury_gain_hit);
-    const d = c.dyn(h);
-    if (d.u[U_Q_CHARGES] > 0 and d.f[F_Q_TIMER] > 0) {
-        d.u[U_Q_CHARGES] -= 1;
-        if (d.u[U_Q_CHARGES] == 0) d.f[F_Q_TIMER] = 0;
-        if (g.w.get(e, .stats)) |st| {
-            const pos = g.w.get(e, .pos) orelse return;
-            const tp = c.posOf(g, target);
-            const q_rank = @max(1, d.u[U_Q_RANK]);
-            const ratio = 0.30 + 0.05 * @as(f32, @floatFromInt(q_rank -| 1));
-            const splash_dmg = st.ad * ratio;
-            const a = &def.abilities[0];
-            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = q_splash_radius, .a = a, .src = e, .variant = 2 + d.u[U_Q_SWING] } });
-            d.u[U_Q_SWING] ^= 1;
-            _ = c.circleHit(g, e, tp, q_splash_radius, a, splash_dmg, .{}, .{ .exclude = target });
-        }
-    }
-}
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
-    if (dealt <= 0) return;
-    const d = c.dyn(h);
-    if (d.u[U_R_NO_MARK] != 0 and flags.ability and !flags.basic and !flags.proc and d.ent[ENT_R_TARGET].eql(dst)) {
-        d.u[U_R_NO_MARK] = 0;
-        d.ent[ENT_R_TARGET] = .none;
-        return;
-    }
-    if (!tu.kind.structure()) markPrey(g, src, h, dst);
-    if (flags.ability and !flags.proc and !tu.kind.structure()) {
-        gainFury(h, fury_gain_hit * 0.5);
-    }
-}
-
-pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    if (slot == 3) {
-        return !findMarkedTarget(g, e, h, cursor).isNone();
-    }
-    if (slot == 2 and h.spell.form == 0) {
-        const pos = g.w.get(e, .pos) orelse return false;
-        const u = g.w.get(e, .unit) orelse return false;
-        const tgt = c.nearestEnemy(g, e, pos.p, bite_range + u.radius);
-        return !tgt.isNone();
-    }
-    return true;
-}
-
-fn spawnTunnel(g: *Game, e: Entity, start_p: Vec2, end_p: Vec2) void {
-    const team = c.teamOf(g, e);
+fn spawnTunnel(g: *c.Game, e: c.Entity, start_p: c.Vec2, end_p: c.Vec2) void {
     var count: usize = 0;
     var oldest_idx: ?usize = null;
-    var oldest_left: f32 = std.math.floatMax(f32);
-    for (g.fields.list, 0..) |f, i| {
-        if (f.kind == .ground_zone and f.slot == 2 and f.tag == tag_tunnel and f.owner.eql(e) and f.left > 0) {
-            count += 1;
-            if (f.left < oldest_left) {
-                oldest_left = f.left;
-                oldest_idx = i;
-            }
+    var oldest_left: f32 = c.std.math.floatMax(f32);
+    for (g.fields.list, 0..) |f, i| if (f.kind == .ground_zone and f.slot == 2 and f.tag == K.tag_tun and f.owner.eql(e) and f.left > 0) {
+        count += 1;
+        if (f.left < oldest_left) {
+            oldest_left = f.left;
+            oldest_idx = i;
         }
-    }
-    if (count >= max_tunnels) {
-        if (oldest_idx) |oi| g.fields.list[oi] = .{};
-    }
-    if (g.fields.spawnGroundZone(e, team, start_p, tunnel_radius, tunnel_dur, 0, 0, .physical)) |idx| {
-        g.fields.list[idx].shape = .segment;
-        g.fields.list[idx].slot = 2;
-        g.fields.list[idx].tag = tag_tunnel;
-        g.fields.list[idx].half_width = tunnel_radius;
-        g.fields.list[idx].p2 = end_p;
-        g.fields.list[idx].dir = end_p.sub(start_p).angle();
+    };
+    if (count >= K.max_tun and oldest_idx != null) g.fields.list[oldest_idx.?] = .{};
+    if (c.spawnZone(g, e, start_p, K.tun_rad, K.tun_dur, .{ .dtype = .physical, .slot = 2, .tag = K.tag_tun })) |f| {
+        f.shape = .segment;
+        f.half_width = K.tun_rad;
+        f.p2 = end_p;
+        f.dir = end_p.sub(start_p).angle();
     }
 }
-
-pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const d = c.dyn(h);
-
-    switch (ctx.slot) {
-        0 => {
-            if (h.spell.form == 0) {
-                d.u[U_Q_CHARGES] = 3;
-                d.u[U_Q_RANK] = @max(1, ctx.spell.rank);
-                d.f[F_Q_TIMER] = 3.0;
-                if (g.w.get(e, .attack)) |at| at.cd = 0;
-            } else {
-                const pos = g.w.get(e, .pos) orelse return;
-                const u = g.w.get(e, .unit) orelse return;
-                const dir = ctx.cursor.sub(pos.p).norm();
-                const start = pos.p.add(dir.mul(u.radius));
-                _ = c.projectile.spawnLinear(g, .{
-                    .src = e,
-                    .team = u.team,
-                    .start = start,
-                    .dir = dir,
-                    .speed = ctx.spell.def.speed,
-                    .range = ctx.spell.def.range,
-                    .width = ctx.spell.def.radius,
-                    .dmg = ctx.dmg,
-                    .dtype = ctx.spell.def.dtype,
-                    .flags = .{ .ability = true },
-                    .explode = ctx.spell.def.explode,
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .size = 40,
-                    .vfx_variant = 1,
-                    .vfx_slot = 0,
-                });
-            }
-        },
-        1 => {
-            if (h.spell.form == 0) {
-                toggleBurrowForm(g, e, h);
-                h.cd[1] = 0.75;
-                h.cd_max[1] = 0.75;
-            } else {
-                unburrow(g, e, h);
-            }
-        },
-        2 => {
-            if (h.spell.form == 0) {
-                const pos = g.w.get(e, .pos) orelse return;
-                const u = g.w.get(e, .unit) orelse return;
-                const tgt = findBiteTarget(g, e, pos.p, u.radius, ctx.cursor);
-                if (tgt.isNone()) return;
-
-                const rank = @max(1, ctx.spell.rank);
-                const bad = bonusAd(h, ctx.stats.ad);
-                var dmg = 80.0 + 28.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.64 * bad;
-                var dtype: c.data.DamageType = .physical;
-                const was_empowered = h.mp >= fury_cap;
-                if (was_empowered) {
-                    h.mp = 0;
-                    dmg *= 1.25;
-                    dtype = .true_damage;
-                } else {
-                    gainFury(h, fury_gain_hit);
-                }
-                markPrey(g, e, h, tgt);
-                const tpos = c.posOf(g, tgt);
-                const bite_v: u8 = if (was_empowered) 2 else 0;
-                g.emit(.{ .area = .{ .p = tpos, .dir = tpos.sub(pos.p).angle(), .radius = 120.0, .a = ctx.spell.def, .src = e, .variant = bite_v } });
-                g.hit(.{
-                    .src = e,
-                    .dst = tgt,
-                    .amount = dmg,
-                    .dtype = dtype,
-                    .flags = .{ .ability = true, .proc = true },
-                    .style = ctx.spell.def.style,
-                    .variant = bite_v,
-                });
-            } else {
-                const start_p = c.posOf(g, e);
-                if (c.effect.dashUnit(g, e, .{
-                    .cursor = ctx.cursor,
-                    .range = tunnel_range,
-                    .speed = tunnel_speed,
-                    .wall_mode = .cross_if_landable,
-                    .slot = 2,
-                })) {
-                    const mv = g.w.get(e, .mover) orelse return;
-                    const end_p = start_p.add(mv.dash_vel.mul(mv.dash_t));
-                    spawnTunnel(g, e, start_p, end_p);
-                    g.emit(.{ .area = .{ .p = start_p, .dir = end_p.sub(start_p).angle(), .radius = tunnel_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
-                }
-            }
-        },
-        3 => {
-            const tgt = findMarkedTarget(g, e, h, ctx.cursor);
-            if (tgt.isNone()) return;
-            const rank = @max(1, ctx.spell.rank);
-            const bad = bonusAd(h, ctx.stats.ad);
-            d.u[U_R_ACTIVE] = 1;
-            d.u[U_BURROW_VIS] = 0;
-            d.u[U_R_RANK] = rank;
-            d.ent[ENT_R_TARGET] = tgt;
-            d.f[F_R_TIMER] = r_dive_dur;
-            d.f[F_R_DMG_BASE] = 150.0 + 100.0 * @as(f32, @floatFromInt(rank -| 1)) + bad;
-            if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-            h.cast_lock = r_dive_dur + r_leap_dur;
-            if (g.w.get(e, .pos)) |pos| {
-                const u = g.w.get(e, .unit) orelse return;
-                if (g.fields.spawnTether(e, tgt, u.team, pos.p, r_range + 500.0, 0.24, 0, .physical)) |ti| {
-                    g.fields.list[ti].slot = 3;
-                    g.fields.list[ti].resolve_pull = false;
-                }
-                const tpos = c.posOf(g, tgt);
-                g.emit(.{ .area = .{ .p = tpos, .dir = pos.face, .radius = 120.0, .a = ctx.spell.def, .src = e, .variant = 4 } });
-                g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 160.0, .a = ctx.spell.def, .src = e, .variant = 3 } });
-            }
-        },
-        else => {},
-    }
-}
-
-fn findBiteTarget(g: *Game, e: Entity, pos: Vec2, my_rad: f32, cursor: Vec2) Entity {
-    const reach = bite_range + my_rad;
+fn findBiteTarget(g: *c.Game, e: c.Entity, pos: c.Vec2, my_rad: f32, cursor: c.Vec2) c.Entity {
+    const reach = K.bite_r + my_rad;
     const team = c.teamOf(g, e);
-    var best: Entity = .none;
-    var best_score: f32 = std.math.floatMax(f32);
+    var best: c.Entity = .none;
+    var best_score: f32 = c.std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const tu = r.get(.unit);
@@ -652,426 +165,341 @@ fn findBiteTarget(g: *Game, e: Entity, pos: Vec2, my_rad: f32, cursor: Vec2) Ent
     }
     return best;
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    const d = c.dyn(h);
-    if (d.u[U_INIT] == 0) {
-        d.u[U_INIT] = 1;
-        h.mp = 0;
-    }
-
-    if (d.f[F_Q_TIMER] > 0) {
-        d.f[F_Q_TIMER] -= c.dt;
-        if (d.f[F_Q_TIMER] <= 0) {
-            d.f[F_Q_TIMER] = 0;
-            d.u[U_Q_CHARGES] = 0;
-        }
-    }
-
-    for (0..max_marks) |i| {
-        if (d.f[F_MARK_BASE + i] > 0) {
-            d.f[F_MARK_BASE + i] -= c.dt;
-            if (d.f[F_MARK_BASE + i] <= 0 or g.aliveUnit(d.ent[i]) == null) {
-                d.f[F_MARK_BASE + i] = 0;
-                d.ent[i] = .none;
-            }
-        }
-    }
-
-    if (d.u[U_R_ACTIVE] != 0) {
-        tickUltFlight(g, e, h, d);
-    } else if (d.u[U_R_NO_MARK] != 0) {
-        d.u[U_R_NO_MARK] = 0;
-        d.ent[ENT_R_TARGET] = .none;
-    }
-
-    d.u[U_BURROW_VIS] = if (h.spell.form == 1 and d.u[U_R_ACTIVE] == 0) 1 else 0;
-
-    if (h.spell.form == 1) {
-        tickBurrowEffects(g, e, h, d);
-    } else {
-        d.f[F_TREMOR_COUNT] = 0;
-        d.f[F_TREMOR_PING] = 0;
-        d.f[F_FURY_IDLE] += c.dt;
-        if (d.f[F_FURY_IDLE] >= fury_idle_delay and h.mp > 0) {
-            h.mp = @max(0.0, h.mp - fury_decay_rate * c.dt);
-        }
-    }
-}
-
-fn tickBurrowEffects(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) void {
-    const pos = g.w.get(e, .pos) orelse return;
+fn tickBurrowEffects(g: *c.Game, e: c.Entity, h: *c.comp.Hero, d: *c.kits.DynState) void {
+    const pos = c.pos(g, e) orelse return;
     const team = c.teamOf(g, e);
-
-    if (h.mp > 0) {
-        if (g.w.get(e, .health)) |hp| {
-            if (hp.hp < hp.max) {
-                const spend = @min(h.mp, fury_burrow_drain_rate * c.dt);
-                h.mp -= spend;
-                const heal_pct = c.effect.levelLerp(h.level, 0.09, 0.21);
-                _ = c.effect.healUnit(g, e, e, hp.max * heal_pct * (spend / fury_cap));
-            }
-        }
-    }
-
-    if (d.f[F_TREMOR_PING] > 0) d.f[F_TREMOR_PING] = @max(0.0, d.f[F_TREMOR_PING] - c.dt);
-    const emit_ping = d.f[F_TREMOR_PING] <= 0;
+    if (h.mp > 0) if (c.hp(g, e)) |hp| if (hp.hp < hp.max) {
+        const spend = @min(h.mp, K.fury_drain * c.dt);
+        h.mp -= spend;
+        _ = c.healUnit(g, e, e, hp.max * c.effect.levelLerp(h.level, 0.09, 0.21) * (spend / K.fury_cap));
+    };
+    c.tickDown(&d.f[9], c.dt);
+    const emit_ping = d.f[9] <= 0;
     var sensed: f32 = 0;
     var q = g.w.query(&.{ .unit, .pos, .mover });
     while (q.next()) |r| {
         const tu = r.get(.unit);
         if (!tu.alive or tu.team == team or tu.kind.structure()) continue;
         const tp = r.get(.pos);
-        if (tp.p.dist(pos.p) > tremor_range) continue;
-        const moving = r.get(.mover).moving or tp.p.dist(tp.prev) > 0.5;
-        if (moving) {
+        if (tp.p.dist(pos.p) > K.tremor_r) continue;
+        if (r.get(.mover).moving or tp.p.dist(tp.prev) > 0.5) {
             tu.reveal = @max(tu.reveal, 0.25);
-            if (emit_ping) {
-                g.emit(.{ .area = .{ .p = tp.p, .dir = 0, .radius = 130.0, .a = &def.abilities[1], .src = e, .variant = 2 } });
-            }
+            if (emit_ping) g.emit(.{ .area = .{ .p = tp.p, .dir = 0, .radius = 130.0, .a = &def.abilities[1], .src = e, .variant = 2 } });
             sensed += 1;
         }
     }
-    if (sensed > 0 and emit_ping) d.f[F_TREMOR_PING] = tremor_ping_interval;
-    d.f[F_TREMOR_COUNT] = sensed;
+    if (sensed > 0 and emit_ping) d.f[9] = K.tremor_iv;
+    d.f[8] = sensed;
 }
-
-fn tickUltFlight(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) void {
-    const tgt = d.ent[ENT_R_TARGET];
+fn tickUltFlight(g: *c.Game, e: c.Entity, h: *c.comp.Hero, d: *c.kits.DynState) void {
+    const tgt = d.ent[3];
     if (g.aliveUnit(tgt) == null) {
-        if (g.w.get(e, .mover)) |m| m.dash_t = 0;
-        d.u[U_R_ACTIVE] = 0;
-        d.ent[ENT_R_TARGET] = .none;
+        if (c.mov(g, e)) |m| m.dash_t = 0;
+        d.u[3] = 0;
+        d.ent[3] = .none;
         h.cast_lock = 0;
         return;
     }
-    const pos = g.w.get(e, .pos) orelse return;
-    const tpos = g.w.get(tgt, .pos) orelse return;
-    const delta = tpos.p.sub(pos.p);
-    const dir = delta.norm();
+    const pos = c.pos(g, e) orelse return;
+    const tpos = c.pos(g, tgt) orelse return;
+    const dir = tpos.p.sub(pos.p).norm();
     pos.face = dir.angle();
-
-    d.f[F_R_TIMER] -= c.dt;
-    if (d.u[U_R_ACTIVE] == 1) {
-        if (d.f[F_R_TIMER] > 0) return;
-
-        const emerge_raw = tpos.p.sub(dir.mul(240.0));
-        const emerge_p = c.kits.clampPos(g, e, g.nav.snap(emerge_raw));
+    d.f[2] -= c.dt;
+    if (d.f[2] > 0) return;
+    if (d.u[3] == 1) {
+        const emerge_p = c.kits.clampPos(g, e, g.nav.snap(tpos.p.sub(dir.mul(240.0))));
         pos.p = emerge_p;
         pos.prev = emerge_p;
-        if (h.spell.form == 1) toggleBurrowForm(g, e, h);
-
+        if (h.spell.form == 1) toggleBurrowForm(h);
         const leap_dir = tpos.p.sub(emerge_p).norm();
         pos.face = leap_dir.angle();
-        const a = &def.abilities[3];
-        g.emit(.{ .area = .{ .p = emerge_p, .dir = pos.face, .radius = 140.0, .a = a, .src = e, .variant = 2 } });
-
+        g.emit(.{ .area = .{ .p = emerge_p, .dir = pos.face, .radius = 140.0, .a = &def.abilities[3], .src = e, .variant = 2 } });
         const land_pos = c.kits.clampPos(g, e, g.nav.snap(tpos.p.sub(leap_dir.mul(95.0))));
         const leap_dist = emerge_p.dist(land_pos);
-        _ = c.effect.dashUnit(g, e, .{
-            .cursor = land_pos,
-            .range = @max(leap_dist + 20.0, 100.0),
-            .speed = @max(800.0, leap_dist / r_leap_dur),
-            .wall_mode = .free,
-            .arc_h = 1.65,
-        });
-        d.u[U_R_ACTIVE] = 2;
-        d.f[F_R_TIMER] = r_leap_dur;
+        _ = c.dashUnit(g, e, .{ .cursor = land_pos, .range = @max(leap_dist + 20.0, 100.0), .speed = @max(800.0, leap_dist / K.r_leap), .wall_mode = .free, .arc_h = 1.65 });
+        d.u[3] = 2;
+        d.f[2] = K.r_leap;
         return;
     }
-
-    if (d.f[F_R_TIMER] > 0) return;
-
-    if (g.w.get(e, .mover)) |m| m.dash_t = 0;
-    const land_pos = g.nav.snap(tpos.p.sub(dir.mul(95.0)));
-    pos.p = c.kits.clampPos(g, e, land_pos);
+    if (c.mov(g, e)) |m| m.dash_t = 0;
+    pos.p = c.kits.clampPos(g, e, g.nav.snap(tpos.p.sub(dir.mul(95.0))));
     pos.prev = pos.p;
-
-    if (h.spell.form == 1) {
-        toggleBurrowForm(g, e, h);
-    }
-
-    const thp = g.w.get(tgt, .health) orelse {
-        d.u[U_R_ACTIVE] = 0;
-        d.ent[ENT_R_TARGET] = .none;
-        h.cast_lock = 0;
+    if (h.spell.form == 1) toggleBurrowForm(h);
+    d.u[3] = 0;
+    h.cast_lock = 0;
+    const thp = c.hp(g, tgt) orelse {
+        d.ent[3] = .none;
         return;
     };
-    const r_rank = @max(1, d.u[U_R_RANK]);
-    const pct_hp = 0.15 + 0.05 * @as(f32, @floatFromInt(r_rank -| 1));
-    const total_dmg = d.f[F_R_DMG_BASE] + thp.max * pct_hp;
+    const total_dmg = d.f[3] + thp.max * (0.15 + 0.05 * @as(f32, @floatFromInt(@max(1, d.u[4]) -| 1)));
     const a = &def.abilities[3];
     g.emit(.{ .area = .{ .p = tpos.p, .dir = pos.face, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
-    g.hit(.{
-        .src = e,
-        .dst = tgt,
-        .amount = total_dmg,
-        .dtype = .physical,
-        .flags = .{ .ability = true },
-        .style = .ult_burst,
-    });
-
+    g.hit(.{ .src = e, .dst = tgt, .amount = total_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_burst });
     clearPreyMark(g, e, h, tgt);
-    d.u[U_R_ACTIVE] = 0;
-    d.u[U_R_NO_MARK] = 1;
-    h.cast_lock = 0;
+    d.u[7] = 1;
 }
 
-pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
+    const d = c.dynConst(h);
+    if (h.spell.form == 0 and d.u[1] > 0 and d.f[0] > 0) s.as_pct += 0.35;
+    if (h.spell.form == 1 and h.rank[1] > 0) s.ms += 5.0 * @as(f32, @floatFromInt(h.rank[1]));
+}
+pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
+    if (slot < 3 and h.spell.form == 1) return 1;
+    return if (slot == 2 and h.spell.form == 0 and h.mp >= K.fury_cap) 2 else 0;
+}
+pub fn untargetable(g: *const c.Game, e: c.Entity, h: *const c.comp.Hero) bool {
+    return (c.unit(g, e) orelse return false).alive and h.kit.dyn.u[3] != 0;
+}
+pub fn empoweredAttack(g: *const c.Game, e: c.Entity, h: *const c.comp.Hero) bool {
+    const d = c.dynConst(h);
+    return (c.unit(g, e) orelse return false).alive and h.spell.form == 0 and d.u[1] > 0 and d.f[0] > 0;
+}
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
+    const d = c.dynConst(h);
+    if (h.spell.form != 0 or d.u[1] == 0 or d.f[0] <= 0) return .{};
+    const st = c.st(g, e) orelse return .{};
+    return .{ .extra_phys = st.ad * (0.30 + 0.05 * @as(f32, @floatFromInt(@max(1, d.u[2]) -| 1))), .hit_style = .arc_slash };
+}
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    markPrey(g, e, h, target);
+    if (h.spell.form == 1) return unburrow(g, e, h);
+    gainFury(h, K.fury_hit);
+    const d = c.dyn(h);
+    if (d.u[1] > 0 and d.f[0] > 0) {
+        d.u[1] -= 1;
+        if (d.u[1] == 0) d.f[0] = 0;
+        if (c.st(g, e)) |st| {
+            const pos = c.pos(g, e) orelse return;
+            const splash_dmg = st.ad * (0.30 + 0.05 * @as(f32, @floatFromInt(@max(1, d.u[2]) -| 1)));
+            const a = &def.abilities[0];
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = K.q_r, .a = a, .src = e, .variant = 2 + d.u[6] } });
+            d.u[6] ^= 1;
+            _ = c.circleHit(g, e, c.posOf(g, target), K.q_r, a, splash_dmg, .{}, .{ .exclude = target });
+        }
+    }
+}
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
+    if (dealt <= 0) return;
+    const d = c.dyn(h);
+    if (d.u[7] != 0 and flags.ability and !flags.basic and !flags.proc and d.ent[3].eql(dst)) {
+        d.u[7] = 0;
+        d.ent[3] = .none;
+        return;
+    }
+    if (!tu.kind.structure()) markPrey(g, src, h, dst);
+    if (flags.ability and !flags.proc and !tu.kind.structure()) gainFury(h, K.fury_hit * 0.5);
+}
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
+    if (slot == 3) return !findMarkedTarget(g, e, h, cursor).isNone();
+    if (slot == 2 and h.spell.form == 0) return !c.nearestEnemy(g, e, (c.pos(g, e) orelse return false).p, K.bite_r + (c.unit(g, e) orelse return false).radius).isNone();
+    return true;
+}
+pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
     const h = ctx.h;
-    const slot = ctx.slot;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
-    const ehp = ctx.ehp;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    const d = c.dynConst(h);
-
-    if (slot == 3) {
-        if (dist <= r_range and canCast(g, e, h, 3, tp) and (ehp.hp < ehp.max * 0.65 or dist > ctx.st.range + 200.0)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-            return true;
-        }
-        return false;
+    const d = c.dyn(h);
+    switch (ctx.slot) {
+        0 => if (h.spell.form == 0) {
+            d.u[1..3].* = .{ 3, @max(1, ctx.spell.rank) };
+            d.f[0] = 3.0;
+            if (c.atk(g, e)) |at| at.cd = 0;
+        } else {
+            _ = c.spawnLinear(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, .{ .vfx_variant = 1, .vfx_slot = 0 });
+        },
+        1 => if (h.spell.form == 0) {
+            toggleBurrowForm(h);
+            h.cd[1] = 0.75;
+            h.cd_max[1] = 0.75;
+        } else unburrow(g, e, h),
+        2 => if (h.spell.form == 0) {
+            const pos = c.pos(g, e) orelse return;
+            const u = c.unit(g, e) orelse return;
+            const tgt = findBiteTarget(g, e, pos.p, u.radius, ctx.cursor);
+            if (tgt.isNone()) return;
+            var dmg = 80.0 + 28.0 * @as(f32, @floatFromInt(@max(1, ctx.spell.rank) -| 1)) + 0.64 * bonusAd(h, ctx.stats.ad);
+            var dtype: c.data.DamageType = .physical;
+            const was_emp = h.mp >= K.fury_cap;
+            if (was_emp) {
+                h.mp = 0;
+                dmg *= 1.25;
+                dtype = .true_damage;
+            } else gainFury(h, K.fury_hit);
+            markPrey(g, e, h, tgt);
+            const tpos = c.posOf(g, tgt);
+            const bite_v: u8 = if (was_emp) 2 else 0;
+            g.emit(.{ .area = .{ .p = tpos, .dir = tpos.sub(pos.p).angle(), .radius = 120.0, .a = ctx.spell.def, .src = e, .variant = bite_v } });
+            g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = dtype, .flags = .{ .ability = true, .proc = true }, .style = ctx.spell.def.style, .variant = bite_v });
+        } else {
+            const start_p = c.posOf(g, e);
+            if (c.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = K.tun_r, .speed = K.tun_spd, .wall_mode = .cross_if_landable, .slot = 2 })) {
+                const mv = c.mov(g, e) orelse return;
+                const end_p = start_p.add(mv.dash_vel.mul(mv.dash_t));
+                spawnTunnel(g, e, start_p, end_p);
+                g.emit(.{ .area = .{ .p = start_p, .dir = end_p.sub(start_p).angle(), .radius = K.tun_rad, .a = ctx.spell.def, .src = e, .variant = 1 } });
+            }
+        },
+        3 => {
+            const tgt = findMarkedTarget(g, e, h, ctx.cursor);
+            if (tgt.isNone()) return;
+            const rank = @max(1, ctx.spell.rank);
+            d.u[3..5].* = .{ 1, rank };
+            d.u[5] = 0;
+            d.ent[3] = tgt;
+            d.f[2..4].* = .{ K.r_dive, 150.0 + 100.0 * @as(f32, @floatFromInt(rank -| 1)) + bonusAd(h, ctx.stats.ad) };
+            if (c.mov(g, e)) |m| c.movement.stop(m);
+            h.cast_lock = K.r_dive + K.r_leap;
+            if (c.pos(g, e)) |pos| {
+                const u = c.unit(g, e) orelse return;
+                if (g.fields.spawnTether(e, tgt, u.team, pos.p, K.r_range + 500.0, 0.24, 0, .physical)) |ti| {
+                    g.fields.list[ti].slot = 3;
+                    g.fields.list[ti].resolve_pull = false;
+                }
+                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = pos.face, .radius = 120.0, .a = ctx.spell.def, .src = e, .variant = 4 } });
+                g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 160.0, .a = ctx.spell.def, .src = e, .variant = 3 } });
+            }
+        },
+        else => {},
     }
-
-    if (h.spell.form == 0) {
-        switch (slot) {
-            0 => if (dist <= q_splash_radius) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
-                return true;
-            },
-            2 => if (dist <= bite_range + 65.0 and (h.mp >= fury_cap or ehp.hp < ehp.max * 0.40 or d.u[U_Q_CHARGES] == 0)) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-                return true;
-            },
-            1 => if ((dist > 450.0 and dist < 1300.0) or (my_hp.hp < my_hp.max * 0.55 and h.mp >= 50.0)) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
-                return true;
-            },
-            else => {},
-        }
-    } else {
-        switch (slot) {
-            0 => if (dist <= 1400.0) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.2)) } });
-                return true;
-            },
-            2 => if (dist > 280.0 and dist <= 850.0) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-                return true;
-            },
-            1 => if (dist <= unburrow_radius + 40.0) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
-                return true;
-            },
-            else => {},
-        }
+}
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.u[0] == 0) {
+        d.u[0] = 1;
+        h.mp = 0;
     }
-    return false;
+    if (c.tickWindow(&d.f[0])) d.u[1] = 0;
+    for (0..K.marks) |i| if (c.tickWindow(&d.f[4 + i]) or (d.f[4 + i] > 0 and g.aliveUnit(d.ent[i]) == null)) {
+        d.f[4 + i] = 0;
+        d.ent[i] = .none;
+    };
+    if (d.u[3] != 0) tickUltFlight(g, e, h, d) else if (d.u[7] != 0) {
+        d.u[7] = 0;
+        d.ent[3] = .none;
+    }
+    d.u[5] = @intFromBool(h.spell.form == 1 and d.u[3] == 0);
+    if (h.spell.form == 1) tickBurrowEffects(g, e, h, d) else {
+        d.f[8..10].* = .{ 0, 0 };
+        d.f[1] += c.dt;
+        if (d.f[1] >= K.fury_idle and h.mp > 0) h.mp = @max(0.0, h.mp - K.fury_decay * c.dt);
+    }
+}
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    const d = c.dynConst(ctx.h);
+    if (ctx.slot == 3) return if (ctx.dist <= K.r_range and canCast(ctx.g, ctx.e, ctx.h, 3, ctx.tp) and (ctx.ehp.hp < ctx.ehp.max * 0.65 or ctx.dist > ctx.st.range + 200.0)) ctx.cast(ctx.tp) else false;
+    return if (ctx.h.spell.form == 0) switch (ctx.slot) {
+        0 => c.aiTarget(ctx, K.q_r),
+        2 => if (ctx.dist <= K.bite_r + 65.0 and (ctx.h.mp >= K.fury_cap or ctx.ehp.hp < ctx.ehp.max * 0.40 or d.u[1] == 0)) ctx.cast(ctx.tp) else false,
+        1 => if ((ctx.dist > 450.0 and ctx.dist < 1300.0) or (my_hp.hp < my_hp.max * 0.55 and ctx.h.mp >= 50.0)) ctx.cast(ctx.p) else false,
+        else => false,
+    } else switch (ctx.slot) {
+        0 => c.aiLead(ctx, 1400.0, 0.2),
+        2 => c.aiBand(ctx, 280.0, 850.0, ctx.tp),
+        1 => c.aiTarget(ctx, K.unburrow_r + 40.0),
+        else => false,
+    };
 }
 
-test "Rek'Sai P: fury builds on attack and heals while burrowed" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6550, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const hp = g.w.get(p, .health).?;
-    try std.testing.expectEqual(@as(f32, 0), h.mp);
-
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    g.command(p, .stop);
-    try std.testing.expect(h.mp >= 25.0);
-
+fn castRun(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) void {
+    r.cast(slot, at);
+    r.run(sec);
+}
+fn aaRun(r: *c.Rig, sec: f32) void {
+    r.attack(r.foe);
+    r.run(sec);
+    r.stop();
+}
+fn resetRound(r: *c.Rig, h: *c.comp.Hero, foe_x: f32) void {
+    r.meAt(6400, 7000);
+    r.foeAt(foe_x, 7000);
+    h.mp = 0;
+    h.cd = .{ 0, 0, 0, 0 };
+    h.spell.alt_cd = .{ 0, 0, 0, 0 };
+    c.hp(r.g, r.foe).?.hp = c.hp(r.g, r.foe).?.max;
+}
+test "Rek'Sai P/Q/W/E/E2/R" {
+    const expect = c.std.testing.expect;
+    var r = try c.Rig.init(.reksai);
+    defer r.deinit();
+    r.maxFoe();
+    r.foeAt(7100, 7000);
+    const h = c.hero(r.g, r.me).?;
+    const php = c.hp(r.g, r.me).?;
+    const fhp = c.hp(r.g, r.foe).?;
+    try expect(!canCast(r.g, r.me, h, 3, .{ .x = 7100, .y = 7000 }));
+    castRun(&r, 3, .{ .x = 7100, .y = 7000 }, 0.1);
+    try expect(h.kit.dyn.u[3] == 0);
+    castRun(&r, 1, .{ .x = 6400, .y = 7000 }, 0.15);
+    try expect(h.spell.form == 1 and h.kit.dyn.u[5] == 1);
+    const start_p = r.myPos();
+    castRun(&r, 2, .{ .x = start_p.x + 600.0, .y = start_p.y }, 0.85);
+    var has_tun = false;
+    for (r.g.fields.list) |f| if (f.kind == .ground_zone and f.shape == .segment and f.slot == 2 and f.tag == K.tag_tun and f.owner.eql(r.me)) {
+        has_tun = f.p.dist(start_p) < 5.0 and f.p2.x > start_p.x + 400.0;
+    };
+    try expect(r.myPos().x > start_p.x + 400.0 and has_tun);
+    r.meAt(6400, 7000);
+    castRun(&r, 0, .{ .x = 7100, .y = 7000 }, 0.8);
+    try expect(hasPreyMark(h, r.foe));
+    const hp_before_r = fhp.hp;
+    castRun(&r, 3, .{ .x = 7100, .y = 7000 }, 0.25);
+    try expect(c.kits.untargetable(r.g, r.me));
+    r.run(0.9);
+    try expect(!c.kits.untargetable(r.g, r.me) and h.spell.form == 0 and fhp.hp < hp_before_r - 300.0 and r.myPos().dist(r.foePos()) < 250.0 and !hasPreyMark(h, r.foe));
+    r.tick();
+    r.g.fields.clearSlot(r.g, r.me, 2);
+    resetRound(&r, h, 6550);
+    try expect(h.mp == 0);
+    aaRun(&r, 0.6);
+    try expect(h.mp >= 25.0);
     h.mp = 100.0;
-    hp.hp = hp.max * 0.5;
-    const hp_before = hp.hp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 3.2);
-
-    try std.testing.expectEqual(@as(u8, 1), h.spell.form);
-    try std.testing.expect(h.mp < 5.0);
-    try std.testing.expect(hp.hp > hp_before + hp.max * 0.15);
-}
-
-test "Rek'Sai Q: resets attack, grants 35% AS and 3 empowered splash attacks" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6550, .y = 7000 });
-    const splash_dummy = g.w.spawnWith(.{
-        .pos = c.comp.Position{ .p = .{ .x = 6650, .y = 7000 }, .prev = .{ .x = 6650, .y = 7000 } },
-        .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35 },
-        .health = c.comp.Health{ .hp = 2000, .max = 2000 },
-        .stats = c.data.Stats{ .hp = 2000 },
-        .buffs = c.comp.Buffs{},
-    });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const at = g.w.get(p, .attack).?;
-    const st = g.w.get(p, .stats).?;
+    php.hp = php.max * 0.5;
+    const hp_before = php.hp;
+    castRun(&r, 1, .{ .x = 6400, .y = 7000 }, 3.2);
+    try expect(h.spell.form == 1 and h.mp < 5.0 and php.hp > hp_before + php.max * 0.15);
+    r.foeAt(7500, 7000);
+    castRun(&r, 1, .{ .x = 6400, .y = 7000 }, 4.1);
+    resetRound(&r, h, 6550);
+    const splash_dummy = r.g.w.spawnWith(.{ .pos = c.comp.Position{ .p = .{ .x = 6650, .y = 7000 }, .prev = .{ .x = 6650, .y = 7000 } }, .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35 }, .health = c.comp.Health{ .hp = 2000, .max = 2000 }, .stats = c.data.Stats{ .hp = 2000 }, .buffs = c.comp.Buffs{} });
+    r.tick();
+    const at = c.atk(r.g, r.me).?;
+    const st = c.st(r.g, r.me).?;
     const base_as = st.as_pct;
-
     at.cd = 0.8;
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6550, .y = 7000 } } });
-    c.runSim(g, 0.05);
-
-    try std.testing.expect(at.cd <= 0);
-    try std.testing.expect(st.as_pct >= base_as + 0.34);
-    try std.testing.expectEqual(@as(u8, 3), h.kit.dyn.u[U_Q_CHARGES]);
-
-    const splash_hp0 = g.w.get(splash_dummy, .health).?.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    g.command(p, .stop);
-
-    try std.testing.expect(h.kit.dyn.u[U_Q_CHARGES] < 3);
-    try std.testing.expect(g.w.get(splash_dummy, .health).?.hp < splash_hp0);
-}
-
-test "Rek'Sai W: burrow grants MS and tremor sense; unburrow knocks up" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6900, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const st = g.w.get(p, .stats).?;
+    castRun(&r, 0, .{ .x = 6550, .y = 7000 }, 0.05);
+    try expect(at.cd <= 0 and st.as_pct >= base_as + 0.34 and h.kit.dyn.u[1] == 3);
+    const splash_hp0 = r.foeHp(splash_dummy);
+    aaRun(&r, 0.6);
+    try expect(h.kit.dyn.u[1] < 3 and r.foeHp(splash_dummy) < splash_hp0);
+    r.foeAt(6900, 7000);
+    r.run(3.1);
     const ms_before = st.ms;
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.05);
-    try std.testing.expectEqual(@as(u8, 1), h.spell.form);
-    try std.testing.expect(st.ms >= ms_before + 24.0);
-
-    g.command(foe, .{ .move = .{ .x = 6700, .y = 7000 } });
-    c.runSim(g, 0.25);
-    try std.testing.expect(h.kit.dyn.f[F_TREMOR_COUNT] >= 1.0);
-    g.command(foe, .stop);
-
-    g.teleport(foe, .{ .x = 6520, .y = 7000 });
-    c.runSim(g, 0.8);
-    const foe_hp0 = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6520, .y = 7000 } } });
-    c.runSim(g, 0.15);
-
-    try std.testing.expectEqual(@as(u8, 0), h.spell.form);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
-    try std.testing.expect(hasPreyMark(h, foe));
-}
-
-test "Rek'Sai E: Furious Bite converts to 125% true damage at 100 Fury" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6550, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const fhp = g.w.get(foe, .health).?;
-
+    castRun(&r, 1, .{ .x = 6400, .y = 7000 }, 0.05);
+    try expect(h.spell.form == 1 and st.ms >= ms_before + 24.0);
+    r.g.command(r.foe, .{ .move = .{ .x = 6700, .y = 7000 } });
+    r.run(0.25);
+    try expect(h.kit.dyn.f[8] >= 1.0);
+    r.g.command(r.foe, .stop);
+    r.foeAt(6520, 7000);
+    r.run(0.8);
+    const foe_hp0 = r.foeHp(r.foe);
+    castRun(&r, 1, .{ .x = 6520, .y = 7000 }, 0.15);
+    try expect(h.spell.form == 0 and r.hasBuff(r.foe, .knockup) and r.foeHp(r.foe) < foe_hp0 and hasPreyMark(h, r.foe));
+    r.foeAt(6550, 7000);
     h.mp = 0;
     const hp0 = fhp.hp;
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
-    c.runSim(g, 0.35);
+    castRun(&r, 2, .{ .x = 6550, .y = 7000 }, 0.35);
     const phys_dmg = hp0 - fhp.hp;
-    try std.testing.expect(phys_dmg > 50.0);
-
-    c.runSim(g, 6.2);
+    try expect(phys_dmg > 50.0);
+    r.run(6.2);
     h.mp = 100.0;
-    h.kit.dyn.f[F_FURY_IDLE] = 0;
+    h.kit.dyn.f[1] = 0;
     const hp1 = fhp.hp;
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
-    c.runSim(g, 0.35);
+    castRun(&r, 2, .{ .x = 6550, .y = 7000 }, 0.35);
     const true_dmg = hp1 - fhp.hp;
-
-    try std.testing.expectEqual(@as(f32, 0), h.mp);
-    try std.testing.expectApproxEqAbs(@as(f32, 240.0), true_dmg, 5.0);
-    try std.testing.expect(true_dmg > phys_dmg * 1.5);
-}
-
-test "Rek'Sai R: Void Rush requires Prey Mark, leaps untargetably, and deals max-HP damage" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 7100, .y = 7000 });
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const fhp = g.w.get(foe, .health).?;
-
-    try std.testing.expect(!canCast(g, p, h, 3, .{ .x = 7100, .y = 7000 }));
-    g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7100, .y = 7000 } } });
-    c.runSim(g, 0.1);
-    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[U_R_ACTIVE]);
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7000 } } });
-    c.runSim(g, 0.8);
-    try std.testing.expect(hasPreyMark(h, foe));
-
-    const hp_before_r = fhp.hp;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7100, .y = 7000 } } });
-    c.runSim(g, 0.25);
-    try std.testing.expect(c.kits.untargetable(g, p));
-
-    c.runSim(g, 0.9);
-    try std.testing.expect(!c.kits.untargetable(g, p));
-    try std.testing.expectEqual(@as(u8, 0), h.spell.form);
-    try std.testing.expect(fhp.hp < hp_before_r - 300.0);
-    try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) < 250.0);
-    try std.testing.expect(!hasPreyMark(h, foe));
-}
-
-test "Rek'Sai E2: Burrowed Tunnel dashes and spawns a persistent segment tunnel field" {
-    const g = try c.testDuel(.reksai);
-    defer g.destroy();
-
-    const p = g.player;
-    const h = g.w.get(p, .hero).?;
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.1);
-    try std.testing.expectEqual(@as(u8, 1), h.spell.form);
-    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[U_BURROW_VIS]);
-
-    const start_p = c.posOf(g, p);
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = start_p.x + 600.0, .y = start_p.y } } });
-    c.runSim(g, 0.85);
-
-    try std.testing.expect(c.posOf(g, p).x > start_p.x + 400.0);
-    var found_tunnel = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.shape == .segment and f.slot == 2 and f.tag == tag_tunnel and f.owner.eql(p)) {
-            found_tunnel = true;
-            try std.testing.expect(f.p.dist(start_p) < 5.0);
-            try std.testing.expect(f.p2.x > start_p.x + 400.0);
-            break;
-        }
-    }
-    try std.testing.expect(found_tunnel);
+    try expect(h.mp == 0 and true_dmg > phys_dmg * 1.5);
+    try c.std.testing.expectApproxEqAbs(@as(f32, 240.0), true_dmg, 5.0);
 }

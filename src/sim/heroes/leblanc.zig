@@ -1,180 +1,54 @@
 const c = @import("common.zig");
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
 
-const q_range: f32 = 700;
-const q_speed: f32 = 1400;
-const q_mark_dur: f32 = 3.5;
-const w_range: f32 = 600;
-const w_speed: f32 = 1450;
-const w_radius: f32 = 240;
-const w_pad_dur: f32 = 4.0;
-const e_range: f32 = 950;
-const e_speed: f32 = 1750;
-const e_width: f32 = 55;
-const tether_max_dist: f32 = 885;
-const tether_dur: f32 = 1.5;
-const tether_root_dur: f32 = 1.5;
-const passive_cd: f32 = 60.0;
-const passive_stealth_dur: f32 = 1.0;
-const passive_clone_dur: f32 = 8.0;
-const r_cast_windup: f32 = 0.25;
-const q_mark_val: f32 = 11.0;
-const rq_mark_val: f32 = 12.0;
-const e_tether_val: f32 = 13.0;
-const re_tether_val: f32 = 14.0;
-const e_root_val: f32 = 1.0;
-const re_root_val: f32 = 2.0;
-const pad_field_radius: f32 = 95.0;
-const root_area_radius: f32 = 115.0;
-const sigil_area_radius: f32 = 120.0;
+const K = .{ .q_r = @as(f32, 700), .w_r = @as(f32, 600), .w_spd = @as(f32, 1450), .w_rad = @as(f32, 240), .e_r = @as(f32, 950), .e_spd = @as(f32, 1750), .e_w = @as(f32, 55), .q_m = @as(f32, 11.0), .rq_m = @as(f32, 12.0), .e_t = @as(f32, 13.0), .re_t = @as(f32, 14.0) };
 
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "乐芙兰",
     .title = "诡术妖姬",
     .role = "刺客",
     .lore = "黑色玫瑰的幻术大师，以镜像法术与突如其来的诡谲位移粉碎敌人。",
-    .passive = .{
-        "镜像",
-        "生命值跌破40%时，乐芙兰会隐形1秒并召唤一个持续8秒的分身（冷却60秒）。",
-    },
-    .base = .{
-        .hp = 598,
-        .mp = 400,
-        .hp_regen = 7.5,
-        .mp_regen = 8.0,
-        .ad = 55,
-        .armor = 22,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 340,
-        .range = 525,
-    },
-    .per = .{
-        .hp = 111,
-        .mp = 55,
-        .hp_regen = 0.55,
-        .mp_regen = 0.8,
-        .ad = 2.2,
-        .armor = 4.7,
-        .mr = 1.3,
-        .as_pct = 0.015,
-    },
+    .passive = .{ "镜像", "生命值跌破40%时，乐芙兰会隐形1秒并召唤一个持续8秒的分身（冷却60秒）。" },
+    .base = .{ .hp = 598, .mp = 400, .hp_regen = 7.5, .mp_regen = 8.0, .ad = 55, .armor = 22, .mr = 30, .attack_speed = 0.658, .ms = 340, .range = 525 },
+    .per = .{ .hp = 111, .mp = 55, .hp_regen = 0.55, .mp_regen = 0.8, .ad = 2.2, .armor = 4.7, .mr = 1.3, .as_pct = 0.015 },
     .projectile_speed = 1700,
     .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 1, 0, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .void_staff, .zhonyas, .liandrys },
     .abilities = .{
-        .{
-            .name = "恶意魔印",
-            .desc = "发射一颗法球造成魔法伤害并标记目标3.5秒。乐芙兰的下一次技能命中会引爆印记造成额外魔法伤害。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 6.0,
-            .mana = 50,
-            .dmg = 65,
-            .dmg_per = 25,
-            .ap = 0.4,
-            .dtype = .magic,
-            .range = q_range,
-            .speed = q_speed,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "魔影迷踪",
-            .desc = "向目标位置突进，对范围内的敌人造成魔法伤害并留下一个持续4秒的返回印记，可再次施放闪回原地。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 15.0,
-            .cd_per = 1.25,
-            .mana = 70,
-            .dmg = 75,
-            .dmg_per = 40,
-            .ap = 0.8,
-            .dtype = .magic,
-            .range = w_range,
-            .radius = w_radius,
-            .speed = w_speed,
-            .windup = 0.05,
-            .recover = 0.05,
-        },
-        .{
-            .name = "幻影锁链",
-            .desc = "射出一条链条造成基础魔法伤害并禁锢目标1.5秒，若未被挣脱则会在1.5秒后造成禁锢与额外魔法伤害。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 14.0,
-            .cd_per = 0.75,
-            .mana = 50,
-            .dmg = 50,
-            .dmg_per = 20,
-            .ap = 0.4,
-            .dtype = .magic,
-            .range = e_range,
-            .radius = e_width,
-            .speed = e_speed,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "故技重施",
-            .desc = "施放乐芙兰最近使用过的一项基础技能（Q、W或E）的强化模仿版，随R等级成长。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 45.0,
-            .cd_per = 10.0,
-            .mana = 0,
-            .dmg = 150,
-            .dmg_per = 150,
-            .ap = 0.8,
-            .dtype = .magic,
-            .range = e_range,
-            .radius = w_radius,
-            .speed = w_speed,
-            .windup = 0,
-            .recover = 0,
-        },
+        .{ .name = "恶意魔印", .desc = "发射一颗法球造成魔法伤害并标记目标3.5秒。乐芙兰的下一次技能命中会引爆印记造成额外魔法伤害。", .kind = .special, .style = .bolt_magic, .cd = 6.0, .mana = 50, .dmg = 65, .dmg_per = 25, .ap = 0.4, .dtype = .magic, .range = K.q_r, .speed = 1400, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "魔影迷踪", .desc = "向目标位置突进，对范围内的敌人造成魔法伤害并留下一个持续4秒的返回印记，可再次施放闪回原地。", .kind = .special, .style = .dash_strike, .cd = 15.0, .cd_per = 1.25, .mana = 70, .dmg = 75, .dmg_per = 40, .ap = 0.8, .dtype = .magic, .range = K.w_r, .radius = K.w_rad, .speed = K.w_spd, .windup = 0.05, .recover = 0.05 },
+        .{ .name = "幻影锁链", .desc = "射出一条链条造成基础魔法伤害并禁锢目标1.5秒，若未被挣脱则会在1.5秒后造成禁锢与额外魔法伤害。", .kind = .special, .style = .ult_control, .cd = 14.0, .cd_per = 0.75, .mana = 50, .dmg = 50, .dmg_per = 20, .ap = 0.4, .dtype = .magic, .range = K.e_r, .radius = K.e_w, .speed = K.e_spd, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "故技重施", .desc = "施放乐芙兰最近使用过的一项基础技能（Q、W或E）的强化模仿版，随R等级成长。", .kind = .special, .style = .ult_burst, .cd = 45.0, .cd_per = 10.0, .mana = 0, .dmg = 150, .dmg_per = 150, .ap = 0.8, .dtype = .magic, .range = K.e_r, .radius = K.w_rad, .speed = K.w_spd, .windup = 0, .recover = 0 },
     },
 };
 
-fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
-    const bf = g.w.get(dst, .buffs) orelse return;
-    for (&bf.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
-            bx.time = dur;
+fn markBuff(g: *c.Game, src: c.Entity, dst: c.Entity, val: f32, dur: ?f32) void {
+    const bf = c.buf(g, dst) orelse return;
+    var changed = false;
+    for (&bf.list) |*bx| if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+        if (dur) |t| {
+            bx.time = t;
             return;
         }
-    }
-    bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+        bx.* = .{};
+        changed = true;
+    };
+    if (dur) |t| bf.add(.{ .kind = .stats, .value = val, .time = t, .src = src }) else if (changed) bf.settle();
 }
-
-fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
-    const bf = g.w.get(dst, .buffs) orelse return;
-    for (&bf.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
-            bx.* = .{};
-        }
-    }
-    bf.settle();
+fn clearSigilMarks(g: *c.Game, src: c.Entity, dst: c.Entity) void {
+    markBuff(g, src, dst, K.q_m, null);
+    markBuff(g, src, dst, K.rq_m, null);
 }
-
-fn clearPadField(g: *Game, owner: Entity, pad_slot: u8) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.owner.eql(owner) and f.slot == pad_slot) {
-            f.* = .{};
-        }
-    }
+fn clearPadField(g: *c.Game, owner: c.Entity, pad_slot: u8) void {
+    for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.owner.eql(owner) and f.slot == pad_slot) {
+        f.* = .{};
+    };
 }
-
-fn findTargetNear(g: *Game, e: Entity, max_range: f32, cursor: ?Vec2) Entity {
+fn findTargetNear(g: *c.Game, e: c.Entity, max_range: f32, cursor: ?c.Vec2) c.Entity {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
-    var best: Entity = .none;
+    var best: c.Entity = .none;
     var best_score: f32 = c.std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -190,9 +64,8 @@ fn findTargetNear(g: *Game, e: Entity, max_range: f32, cursor: ?Vec2) Entity {
     }
     return best;
 }
-
-fn blinkBack(g: *Game, e: Entity, h: *comp.Hero, pad: Vec2, is_mimic: bool) void {
-    const pos = g.w.get(e, .pos) orelse return;
+fn blinkBack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, pad: c.Vec2, is_mimic: bool) void {
+    const pos = c.pos(g, e) orelse return;
     const old_pos = pos.p;
     const pad_slot: u8 = if (is_mimic) 3 else 1;
     clearPadField(g, e, pad_slot);
@@ -200,597 +73,298 @@ fn blinkBack(g: *Game, e: Entity, h: *comp.Hero, pad: Vec2, is_mimic: bool) void
     const dst = c.kits.clampPos(g, e, g.nav.snap(pad));
     pos.p = dst;
     pos.prev = dst;
-    if (g.w.get(e, .order)) |o| o.* = .{};
-    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+    if (c.ord(g, e)) |o| o.* = .{};
+    if (c.mov(g, e)) |m| c.movement.stop(m);
     g.flash(dst, e, .blink);
-    const ab = &data.hero(h.kind).abilities[pad_slot];
+    const ab = &c.data.hero(h.kind).abilities[pad_slot];
     const variant: u8 = if (is_mimic) 3 else 2;
-    g.emit(.{ .area = .{ .p = old_pos, .dir = pos.face, .radius = sigil_area_radius, .a = ab, .src = e, .variant = variant } });
-    g.emit(.{ .area = .{ .p = dst, .dir = pos.face, .radius = sigil_area_radius, .a = ab, .src = e, .variant = variant } });
+    g.emit(.{ .area = .{ .p = old_pos, .dir = pos.face, .radius = 120, .a = ab, .src = e, .variant = variant } });
+    g.emit(.{ .area = .{ .p = dst, .dir = pos.face, .radius = 120, .a = ab, .src = e, .variant = variant } });
 }
-
-fn detonateSigil(g: *Game, src: Entity, dst: Entity, h: *comp.Hero) void {
-    if (h.kit.dyn.f[4] <= 0 or !dst.eql(h.kit.dyn.ent[0])) return;
-    const mark_dmg = h.kit.dyn.f[5];
-    const is_rq = h.kit.dyn.u[4] == 1;
-    h.kit.dyn.f[4] = 0;
-    h.kit.dyn.f[5] = 0;
-    h.kit.dyn.u[4] = 0;
-    h.kit.dyn.ent[0] = .none;
-    clearMarkBuff(g, src, dst, q_mark_val);
-    clearMarkBuff(g, src, dst, rq_mark_val);
-    const ab = &data.hero(h.kind).abilities[if (is_rq) @as(usize, 3) else 0];
-    g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = sigil_area_radius, .a = ab, .src = src, .variant = if (is_rq) 2 else 1 } });
-    if (mark_dmg > 0) {
-        g.hit(.{ .src = src, .dst = dst, .amount = mark_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .dash_strike });
-    }
+fn detonateSigil(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.f[4] <= 0 or !dst.eql(d.ent[0])) return;
+    const mark_dmg = d.f[5];
+    const is_rq = d.u[4] == 1;
+    d.f[4..6].* = .{ 0, 0 };
+    d.u[4] = 0;
+    d.ent[0] = .none;
+    clearSigilMarks(g, src, dst);
+    const ab = &c.data.hero(h.kind).abilities[if (is_rq) @as(usize, 3) else 0];
+    g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 120, .a = ab, .src = src, .variant = if (is_rq) 2 else 1 } });
+    if (mark_dmg > 0) g.hit(.{ .src = src, .dst = dst, .amount = mark_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .dash_strike });
 }
-
-fn applySigil(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, mark_dmg: f32, is_rq: bool) void {
-    clearMarkBuff(g, src, dst, q_mark_val);
-    clearMarkBuff(g, src, dst, rq_mark_val);
-    h.kit.dyn.ent[0] = dst;
-    h.kit.dyn.f[4] = q_mark_dur;
-    h.kit.dyn.f[5] = mark_dmg;
-    h.kit.dyn.u[4] = if (is_rq) 1 else 0;
-    setMarkBuff(g, src, dst, if (is_rq) rq_mark_val else q_mark_val, q_mark_dur);
+fn applySigil(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, mark_dmg: f32, is_rq: bool) void {
+    const d = c.dyn(h);
+    clearSigilMarks(g, src, dst);
+    d.ent[0] = dst;
+    d.f[4..6].* = .{ 3.5, mark_dmg };
+    d.u[4] = @intFromBool(is_rq);
+    markBuff(g, src, dst, if (is_rq) K.rq_m else K.q_m, 3.5);
 }
-
-fn rqInitDmg(r_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(r_rank, 3);
-    const base: f32 = ([3]f32{ 70, 140, 210 })[idx];
-    return base + 0.4 * st.ap;
+fn rTableDmg(rank: u8, vals: [3]f32, ap_ratio: f32, st: c.data.Stats) f32 {
+    return vals[c.rankIdx(rank, 3)] + ap_ratio * st.ap;
 }
-
-fn rqMarkDmg(r_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(r_rank, 3);
-    const base: f32 = ([3]f32{ 140, 280, 420 })[idx];
-    return base + 0.8 * st.ap;
+fn eTetherDmg(e_rank: u8, st: c.data.Stats) f32 {
+    return ([5]f32{ 70, 110, 150, 190, 230 })[c.rankIdx(e_rank, 5)] + 0.7 * st.ap;
 }
-
-fn rwDmg(r_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(r_rank, 3);
-    const base: f32 = ([3]f32{ 150, 300, 450 })[idx];
-    return base + 0.8 * st.ap;
-}
-
-fn reInitDmg(r_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(r_rank, 3);
-    const base: f32 = ([3]f32{ 70, 140, 210 })[idx];
-    return base + 0.4 * st.ap;
-}
-
-fn eTetherDmg(e_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(e_rank, 5);
-    const base: f32 = ([5]f32{ 70, 110, 150, 190, 230 })[idx];
-    return base + 0.7 * st.ap;
-}
-
-fn reTetherDmg(r_rank: u8, st: data.Stats) f32 {
-    const idx = c.rankIdx(r_rank, 3);
-    const base: f32 = ([3]f32{ 140, 280, 420 })[idx];
-    return base + 0.8 * st.ap;
-}
-
-fn tickTether(g: *Game, e: Entity, h: *comp.Hero, field_slot: *u8, target: *Entity, last_left: *f32, is_re: bool) void {
+fn tickTether(g: *c.Game, e: c.Entity, h: *c.comp.Hero, field_slot: *u8, target: *c.Entity, last_left: *f32, is_re: bool) void {
     if (field_slot.* == 0) return;
-    const idx: usize = field_slot.* - 1;
-    const f = &g.fields.list[idx];
+    const f = &g.fields.list[field_slot.* - 1];
     if (f.kind == .tether and f.owner.eql(e) and f.target.eql(target.*)) {
         last_left.* = f.left;
         return;
     }
-    if (!target.*.isNone()) {
-        clearMarkBuff(g, e, target.*, if (is_re) re_tether_val else e_tether_val);
-    }
+    if (!target.*.isNone()) markBuff(g, e, target.*, if (is_re) K.re_t else K.e_t, null);
     if (last_left.* <= c.dt * 1.5 and g.aliveUnit(target.*) != null) {
-        const st = g.w.get(e, .stats).?.*;
-        const dmg = if (is_re) reTetherDmg(h.rank[3], st) else eTetherDmg(h.rank[2], st);
-        const root_val: f32 = if (is_re) re_root_val else e_root_val;
-        _ = c.effect.applyCc(g, e, target.*, .root, tether_root_dur, root_val);
-        const ab = &data.hero(h.kind).abilities[if (is_re) @as(usize, 3) else 2];
-        g.emit(.{ .area = .{ .p = c.posOf(g, target.*), .dir = 0, .radius = root_area_radius, .a = ab, .src = e, .variant = if (is_re) 4 else 0 } });
-        if (dmg > 0) {
-            g.hit(.{ .src = e, .dst = target.*, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ab.style });
-        }
+        const st = c.st(g, e).?.*;
+        const dmg = if (is_re) rTableDmg(h.rank[3], .{ 140, 280, 420 }, 0.8, st) else eTetherDmg(h.rank[2], st);
+        _ = c.applyCc(g, e, target.*, .root, 1.5, if (is_re) @as(f32, 2.0) else 1.0);
+        const ab = &c.data.hero(h.kind).abilities[if (is_re) @as(usize, 3) else 2];
+        g.emit(.{ .area = .{ .p = c.posOf(g, target.*), .dir = 0, .radius = 115, .a = ab, .src = e, .variant = if (is_re) 4 else 0 } });
+        if (dmg > 0) g.hit(.{ .src = e, .dst = target.*, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ab.style });
     }
     field_slot.* = 0;
     target.* = .none;
     last_left.* = 0;
 }
 
-pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, max_hp: f32, dealt: f32, dtype: data.DamageType) void {
-    _ = dealt;
-    _ = dtype;
-    const hp = g.w.get(e, .health) orelse return;
-    if (hp.hp <= 0 or max_hp <= 0 or hp.hp >= max_hp * 0.40) return;
-    if (h.kit.dyn.f[0] > 0) return;
-
-    h.kit.dyn.f[0] = passive_cd;
-    h.kit.dyn.f[1] = passive_stealth_dur;
-    if (g.w.get(e, .unit)) |u| {
-        u.reveal = 0;
-        u.stealth = .invisible;
-    }
-
-    const u = g.w.get(e, .unit) orelse return;
-    const st = g.w.get(e, .stats).?.*;
-    const angle = g.prng.random().float(f32) * c.std.math.tau;
-    const spawn_p = c.posOf(g, e).add(Vec2.fromAngle(angle).mul(65.0));
-    _ = c.summon.spawn(g, .{
-        .owner = e,
-        .team = u.team,
-        .kind = .clone,
-        .p = spawn_p,
-        .hp = max_hp * 0.8,
-        .ad = 0,
-        .armor = st.armor,
-        .mr = st.mr,
-        .ms = st.ms,
-        .range = st.range,
-        .attack_speed = st.attack_speed,
-        .proj_speed = 1700,
-        .radius = u.radius,
-        .ttl = passive_clone_dur,
-        .leash = 1200,
-        .tag = 1,
-    });
+pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, _: f32, _: c.data.DamageType) void {
+    const hp = c.hp(g, e) orelse return;
+    if (hp.hp <= 0 or max_hp <= 0 or hp.hp >= max_hp * 0.40 or h.kit.dyn.f[0] > 0) return;
+    h.kit.dyn.f[0..2].* = .{ 60.0, 1.0 };
+    const u = c.unit(g, e) orelse return;
+    u.reveal = 0;
+    u.stealth = .invisible;
+    const st = c.st(g, e).?.*;
+    const spawn_p = c.posOf(g, e).add(c.Vec2.fromAngle(g.prng.random().float(f32) * c.std.math.tau).mul(65.0));
+    _ = c.summon.spawn(g, .{ .owner = e, .team = u.team, .kind = .clone, .p = spawn_p, .hp = max_hp * 0.8, .ad = 0, .armor = st.armor, .mr = st.mr, .ms = st.ms, .range = st.range, .attack_speed = st.attack_speed, .proj_speed = 1700, .radius = u.radius, .ttl = 8.0, .leash = 1200, .tag = 1 });
 }
-
-pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
-    if (slot < 3) {
-        h.kit.dyn.u[0] = slot + 1;
-    }
+pub fn onAbilityCast(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8) void {
+    if (slot < 3) h.kit.dyn.u[0] = slot + 1;
     if (h.kit.dyn.f[1] > 0) {
         h.kit.dyn.f[1] = 0;
-        if (g.w.get(e, .unit)) |u| u.stealth = .none;
+        if (c.unit(g, e)) |u| u.stealth = .none;
     }
 }
-
-pub fn castWindup(h: *const comp.Hero, slot: u8) ?f32 {
-    if (slot != 3) return null;
-    return switch (h.kit.dyn.u[0]) {
-        1, 3 => r_cast_windup,
-        2 => 0.05,
-        else => null,
-    };
+pub fn castWindup(h: *const c.comp.Hero, slot: u8) ?f32 {
+    return if (slot == 3 and h.kit.dyn.u[0] >= 1 and h.kit.dyn.u[0] <= 3) ([3]f32{ 0.25, 0.05, 0.25 })[h.kit.dyn.u[0] - 1] else null;
 }
-
-pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
-    if (slot != 3) return 0;
-    return h.kit.dyn.u[0];
+pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
+    return if (slot == 3) h.kit.dyn.u[0] else 0;
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
     return switch (slot) {
-        0 => !findTargetNear(g, e, q_range, cursor).isNone(),
-        3 => if (h.kit.dyn.f[10] > 0) true else switch (h.kit.dyn.u[0]) {
-            0 => false,
-            1 => !findTargetNear(g, e, q_range, cursor).isNone(),
-            2, 3 => true,
-            else => false,
-        },
+        0 => !findTargetNear(g, e, K.q_r, cursor).isNone(),
+        3 => h.kit.dyn.f[10] > 0 or h.kit.dyn.u[0] == 2 or h.kit.dyn.u[0] == 3 or (h.kit.dyn.u[0] == 1 and !findTargetNear(g, e, K.q_r, cursor).isNone()),
         else => true,
     };
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
-    _ = cursor;
-    const b = g.w.get(e, .buffs) orelse return false;
-    if (slot == 1 and h.kit.dyn.f[9] > 0) {
-        if (h.kit.dyn.u[1] == 1 or c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
-        blinkBack(g, e, h, h.kit.dyn.pt[0], false);
-        h.kit.dyn.f[9] = 0;
-        return true;
-    }
-    if (slot == 3 and h.kit.dyn.f[10] > 0) {
-        if (h.kit.dyn.u[1] == 2 or c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
-        blinkBack(g, e, h, h.kit.dyn.pt[1], true);
-        h.kit.dyn.f[10] = 0;
-        return true;
-    }
-    return false;
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, _: c.Vec2) bool {
+    const b = c.buf(g, e) orelse return false;
+    const d = c.dyn(h);
+    const is_r = slot == 3;
+    if (!((slot == 1 and d.f[9] > 0) or (is_r and d.f[10] > 0))) return false;
+    if (d.u[1] == @as(u8, if (is_r) 2 else 1) or c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
+    const idx: usize = if (is_r) 1 else 0;
+    blinkBack(g, e, h, d.pt[idx], is_r);
+    d.f[9 + idx] = 0;
+    return true;
 }
-
-fn castSigilOrb(g: *Game, e: Entity, a: *const data.Ability, dmg: f32, cursor: Vec2, is_mimic: bool, preferred_target: Entity) void {
-    const target = if (!preferred_target.isNone() and g.aliveUnit(preferred_target) != null)
-        preferred_target
-    else
-        findTargetNear(g, e, q_range, cursor);
+fn castSigilOrb(g: *c.Game, e: c.Entity, a: *const c.data.Ability, dmg: f32, cursor: c.Vec2, is_mimic: bool) void {
+    const target = findTargetNear(g, e, K.q_r, cursor);
     if (target.isNone()) return;
-    const pos = c.posOf(g, e);
-    const u = g.w.get(e, .unit).?;
-    _ = c.projectile.spawnHoming(g, .{
-        .src = e,
-        .team = u.team,
-        .start = pos,
-        .target = target,
-        .speed = q_speed,
-        .dmg = dmg,
-        .dtype = .magic,
-        .flags = .{ .ability = true },
-        .ability = a,
-        .color = a.color,
-        .size = 24,
-        .vfx_slot = if (is_mimic) 3 else 0,
-        .vfx_variant = if (is_mimic) 1 else 0,
-        .hit_style = a.style,
-    });
+    _ = c.spawnHoming(g, e, target, a, dmg, .{ .speed = 1400, .dtype = .magic, .size = 24, .vfx_slot = if (is_mimic) 3 else 0, .vfx_variant = @intFromBool(is_mimic), .hit_style = a.style });
 }
-
-fn castChain(g: *Game, e: Entity, a: *const data.Ability, dmg: f32, cursor: Vec2, is_mimic: bool) void {
-    const p = c.posOf(g, e);
-    const u = g.w.get(e, .unit);
-    const rad: f32 = if (u) |unit| unit.radius else 0;
-    const dir = c.dirTo(p, cursor);
-    _ = c.projectile.spawnLinear(g, .{
-        .src = e,
-        .team = if (u) |unit| unit.team else 255,
-        .start = p.add(dir.mul(rad)),
-        .dir = dir,
-        .speed = e_speed,
-        .range = e_range,
-        .width = e_width,
-        .dmg = dmg,
-        .dtype = a.dtype,
-        .ability = a,
-        .color = a.color,
-        .vfx_slot = if (is_mimic) 3 else 2,
-        .vfx_variant = if (is_mimic) 2 else 0,
-        .hit_style = a.style,
-    });
+fn castChain(g: *c.Game, e: c.Entity, a: *const c.data.Ability, dmg: f32, cursor: c.Vec2, is_mimic: bool) void {
+    _ = c.spawnLinear(g, e, cursor, a, dmg, .{ .speed = K.e_spd, .range = K.e_r, .width = K.e_w, .vfx_slot = if (is_mimic) 3 else 2, .vfx_variant = if (is_mimic) 2 else 0, .hit_style = a.style });
 }
-
-fn castDistortion(g: *Game, e: Entity, h: *comp.Hero, dmg: f32, cursor: Vec2, is_mimic: bool) void {
+fn castDistortion(g: *c.Game, e: c.Entity, h: *c.comp.Hero, dmg: f32, cursor: c.Vec2, is_mimic: bool) void {
     const start_pos = c.posOf(g, e);
-    if (!c.effect.dashUnit(g, e, .{ .cursor = cursor, .range = w_range, .speed = w_speed, .wall_mode = .cross_if_landable })) return;
-    const m = g.w.get(e, .mover).?;
-    const dash_dir = c.dirTo(start_pos, cursor).angle();
+    if (!c.dashUnit(g, e, .{ .cursor = cursor, .range = K.w_r, .speed = K.w_spd, .wall_mode = .cross_if_landable })) return;
+    const m = c.mov(g, e).?;
     if (m.dash_t > 0) {
+        const d = c.dyn(h);
         const pad_slot: u8 = if (is_mimic) 3 else 1;
         clearPadField(g, e, pad_slot);
-        if (g.fields.spawnGroundZone(e, c.teamOf(g, e), start_pos, pad_field_radius, w_pad_dur, 0, 0, .magic)) |pidx| {
-            g.fields.list[pidx].slot = pad_slot;
-            g.fields.list[pidx].dir = dash_dir;
-        }
-        h.kit.dyn.u[1] = if (is_mimic) 2 else 1;
-        h.kit.dyn.f[6] = dmg;
-        if (is_mimic) {
-            h.kit.dyn.pt[1] = start_pos;
-            h.kit.dyn.f[10] = w_pad_dur;
-        } else {
-            h.kit.dyn.pt[0] = start_pos;
-            h.kit.dyn.f[9] = w_pad_dur;
-        }
+        if (c.spawnZone(g, e, start_pos, 95, 4.0, .{ .slot = pad_slot })) |f| f.dir = c.dirTo(start_pos, cursor).angle();
+        d.u[1] = if (is_mimic) 2 else 1;
+        d.f[6] = dmg;
+        d.pt[if (is_mimic) @as(usize, 1) else 0] = start_pos;
+        d.f[if (is_mimic) @as(usize, 10) else 9] = 4.0;
     }
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
     const a = ctx.spell.def;
-
     switch (ctx.slot) {
         0 => {
-            h.kit.dyn.f[2] = ctx.dmg;
-            castSigilOrb(g, e, a, ctx.dmg, ctx.cursor, false, .none);
+            ctx.h.kit.dyn.f[2] = ctx.dmg;
+            castSigilOrb(ctx.g, ctx.e, a, ctx.dmg, ctx.cursor, false);
         },
-        1 => {
-            castDistortion(g, e, h, ctx.dmg, ctx.cursor, false);
-        },
-        2 => {
-            castChain(g, e, a, ctx.dmg, ctx.cursor, false);
-        },
-        3 => {
-            switch (h.kit.dyn.u[0]) {
-                1 => {
-                    h.kit.dyn.f[3] = rqMarkDmg(ctx.spell.rank, ctx.stats);
-                    castSigilOrb(g, e, a, rqInitDmg(ctx.spell.rank, ctx.stats), ctx.cursor, true, .none);
-                },
-                2 => {
-                    castDistortion(g, e, h, rwDmg(ctx.spell.rank, ctx.stats), ctx.cursor, true);
-                },
-                3 => {
-                    castChain(g, e, a, reInitDmg(ctx.spell.rank, ctx.stats), ctx.cursor, true);
-                },
-                else => {},
-            }
+        1 => castDistortion(ctx.g, ctx.e, ctx.h, ctx.dmg, ctx.cursor, false),
+        2 => castChain(ctx.g, ctx.e, a, ctx.dmg, ctx.cursor, false),
+        3 => switch (ctx.h.kit.dyn.u[0]) {
+            1 => {
+                ctx.h.kit.dyn.f[3] = rTableDmg(ctx.spell.rank, .{ 140, 280, 420 }, 0.8, ctx.stats);
+                castSigilOrb(ctx.g, ctx.e, a, rTableDmg(ctx.spell.rank, .{ 70, 140, 210 }, 0.4, ctx.stats), ctx.cursor, true);
+            },
+            2 => castDistortion(ctx.g, ctx.e, ctx.h, rTableDmg(ctx.spell.rank, .{ 150, 300, 450 }, 0.8, ctx.stats), ctx.cursor, true),
+            3 => castChain(ctx.g, ctx.e, a, rTableDmg(ctx.spell.rank, .{ 70, 140, 210 }, 0.4, ctx.stats), ctx.cursor, true),
+            else => {},
         },
         else => {},
     }
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = dealt;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (!flags.ability or flags.proc) return;
-
     const dst_pos = c.posOf(g, dst);
-    const q_def = &data.hero(h.kind).abilities[0];
-    const e_def = &data.hero(h.kind).abilities[2];
-    const r_def = &data.hero(h.kind).abilities[3];
-
+    const abs = &c.data.hero(h.kind).abilities;
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const p = pr.get(.proj);
         if (!p.src.eql(src) or !p.flags.ability) continue;
         const ppos = pr.get(.pos);
-        if (p.mode == .homing and p.target.eql(dst) and ppos.p.dist(dst_pos) <= p.speed * c.dt + 5.0) {
-            if (p.ability == q_def) {
-                p.target = .none;
-                detonateSigil(g, src, dst, h);
-                applySigil(g, src, dst, h, h.kit.dyn.f[2], false);
-                return;
-            }
-            if (p.ability == r_def) {
-                p.target = .none;
-                detonateSigil(g, src, dst, h);
-                applySigil(g, src, dst, h, h.kit.dyn.f[3], true);
-                return;
-            }
+        if (p.mode == .homing and p.target.eql(dst) and ppos.p.dist(dst_pos) <= p.speed * c.dt + 5.0 and (p.ability == &abs[0] or p.ability == &abs[3])) {
+            const is_rq = p.ability == &abs[3];
+            p.target = .none;
+            detonateSigil(g, src, dst, h);
+            applySigil(g, src, dst, h, h.kit.dyn.f[if (is_rq) @as(usize, 3) else 2], is_rq);
+            return;
         }
-        if (p.mode == .linear and (p.ability == e_def or p.ability == r_def) and Vec2.segDist(dst_pos, ppos.prev, ppos.p) <= p.width + tu.radius + 5.0) {
+        if (p.mode == .linear and (p.ability == &abs[2] or p.ability == &abs[3]) and c.Vec2.segDist(dst_pos, ppos.prev, ppos.p) <= p.width + tu.radius + 5.0) {
             p.flags.ability = false;
             detonateSigil(g, src, dst, h);
-            const is_re = p.ability == r_def;
-            const st = g.w.get(src, .stats).?.*;
-            const tether_dmg = if (is_re) reTetherDmg(h.rank[3], st) else eTetherDmg(h.rank[2], st);
-            if (g.fields.spawnTether(src, dst, c.teamOf(g, src), c.posOf(g, src), tether_max_dist, tether_dur, tether_dmg, .magic)) |idx| {
-                g.fields.list[idx].follow_owner = true;
-                g.fields.list[idx].resolve_pull = false;
-                g.fields.list[idx].slot = if (is_re) 3 else 2;
-                setMarkBuff(g, src, dst, if (is_re) re_tether_val else e_tether_val, tether_dur);
-                if (is_re) {
-                    h.kit.dyn.u[3] = @intCast(idx + 1);
-                    h.kit.dyn.ent[2] = dst;
-                    h.kit.dyn.f[8] = tether_dur;
-                } else {
-                    h.kit.dyn.u[2] = @intCast(idx + 1);
-                    h.kit.dyn.ent[1] = dst;
-                    h.kit.dyn.f[7] = tether_dur;
-                }
+            const is_re = p.ability == &abs[3];
+            const st = c.st(g, src).?.*;
+            const tether_dmg = if (is_re) rTableDmg(h.rank[3], .{ 140, 280, 420 }, 0.8, st) else eTetherDmg(h.rank[2], st);
+            if (g.fields.spawnTether(src, dst, c.teamOf(g, src), c.posOf(g, src), 885, 1.5, tether_dmg, .magic)) |idx| {
+                var f = &g.fields.list[idx];
+                f.follow_owner = true;
+                f.resolve_pull = false;
+                f.slot = if (is_re) 3 else 2;
+                markBuff(g, src, dst, if (is_re) K.re_t else K.e_t, 1.5);
+                h.kit.dyn.u[if (is_re) @as(usize, 3) else 2] = @intCast(idx + 1);
+                h.kit.dyn.ent[if (is_re) @as(usize, 2) else 1] = dst;
+                h.kit.dyn.f[if (is_re) @as(usize, 8) else 7] = 1.5;
             }
             return;
         }
     }
-
     detonateSigil(g, src, dst, h);
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    const u = g.w.get(e, .unit) orelse return;
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const u = c.unit(g, e) orelse return;
     if (!u.alive) return;
-
-    if (h.kit.dyn.u[1] > 0) {
-        const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
-        if (dash_t <= 0) {
-            const is_mimic = h.kit.dyn.u[1] == 2;
-            const dmg = h.kit.dyn.f[6];
-            h.kit.dyn.u[1] = 0;
-            h.kit.dyn.f[6] = 0;
-            const pos = c.posOf(g, e);
-            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-            const ab = &data.hero(h.kind).abilities[if (is_mimic) @as(usize, 3) else 1];
-            _ = c.circleHit(g, e, pos, w_radius, ab, dmg, .{}, .{});
-            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = w_radius, .a = ab, .src = e, .variant = if (is_mimic) 1 else 0 } });
-        }
+    const d = c.dyn(h);
+    if (d.u[1] > 0 and (if (c.mov(g, e)) |m| m.dash_t else 0) <= 0) {
+        const is_mimic = d.u[1] == 2;
+        const dmg = d.f[6];
+        d.u[1] = 0;
+        d.f[6] = 0;
+        const pos = c.posOf(g, e);
+        const ab = &c.data.hero(h.kind).abilities[if (is_mimic) @as(usize, 3) else 1];
+        _ = c.circleHit(g, e, pos, K.w_rad, ab, dmg, .{}, .{});
+        g.emit(.{ .area = .{ .p = pos, .dir = if (c.pos(g, e)) |p| p.face else 0, .radius = K.w_rad, .a = ab, .src = e, .variant = @intFromBool(is_mimic) } });
     }
-
-    if (h.kit.dyn.f[0] > 0) {
-        h.kit.dyn.f[0] = @max(0.0, h.kit.dyn.f[0] - c.dt);
+    c.tickDown(&d.f[0], c.dt);
+    if (d.f[1] > 0) if (u.stealth != .invisible) {
+        d.f[1] = 0;
+    } else {
+        u.reveal = 0;
+        if (c.tickWindow(&d.f[1])) u.stealth = .none;
+    };
+    if (c.tickWindow(&d.f[4])) {
+        const old_dst = d.ent[0];
+        d.f[5] = 0;
+        d.u[4] = 0;
+        d.ent[0] = .none;
+        if (!old_dst.isNone()) clearSigilMarks(g, e, old_dst);
     }
-
-    if (h.kit.dyn.f[1] > 0) {
-        if (u.stealth != .invisible) {
-            h.kit.dyn.f[1] = 0;
-        } else {
-            u.reveal = 0;
-            h.kit.dyn.f[1] -= c.dt;
-            if (h.kit.dyn.f[1] <= 0) {
-                h.kit.dyn.f[1] = 0;
-                u.stealth = .none;
-            }
-        }
-    }
-
-    if (h.kit.dyn.f[4] > 0) {
-        h.kit.dyn.f[4] -= c.dt;
-        if (h.kit.dyn.f[4] <= 0) {
-            const old_dst = h.kit.dyn.ent[0];
-            h.kit.dyn.f[4] = 0;
-            h.kit.dyn.f[5] = 0;
-            h.kit.dyn.u[4] = 0;
-            h.kit.dyn.ent[0] = .none;
-            if (!old_dst.isNone()) {
-                clearMarkBuff(g, e, old_dst, q_mark_val);
-                clearMarkBuff(g, e, old_dst, rq_mark_val);
-            }
-        }
-    }
-
-    if (h.kit.dyn.f[9] > 0) {
-        h.kit.dyn.f[9] = @max(0.0, h.kit.dyn.f[9] - c.dt);
-    }
-    if (h.kit.dyn.f[10] > 0) {
-        h.kit.dyn.f[10] = @max(0.0, h.kit.dyn.f[10] - c.dt);
-    }
-
-    tickTether(g, e, h, &h.kit.dyn.u[2], &h.kit.dyn.ent[1], &h.kit.dyn.f[7], false);
-    tickTether(g, e, h, &h.kit.dyn.u[3], &h.kit.dyn.ent[2], &h.kit.dyn.f[8], true);
+    c.tickDown(&d.f[9], c.dt);
+    c.tickDown(&d.f[10], c.dt);
+    tickTether(g, e, h, &d.u[2], &d.ent[1], &d.f[7], false);
+    tickTether(g, e, h, &d.u[3], &d.ent[2], &d.f[8], true);
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        0 => if (dist <= q_range) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
-            return true;
-        },
-        1 => {
-            if (h.kit.dyn.f[9] > 0) {
-                if (my_hp.hp < my_hp.max * 0.30) {
-                    g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
-                    return true;
-                }
-                return false;
-            }
-            if (dist <= w_range + 120) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
-                return true;
-            }
-        },
-        2 => if (dist <= e_range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(ctx.vel.mul(0.2)) } });
-            return true;
-        },
-        3 => {
-            if (h.kit.dyn.f[10] > 0) {
-                if (my_hp.hp < my_hp.max * 0.30) {
-                    g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-                    return true;
-                }
-                return false;
-            }
-            if (h.kit.dyn.u[0] != 0 and dist <= q_range) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-                return true;
-            }
-        },
-        else => {},
-    }
-    return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        0 => c.aiTarget(ctx, K.q_r),
+        1 => if (ctx.h.kit.dyn.f[9] > 0) (if (my_hp.hp < my_hp.max * 0.30) ctx.cast(ctx.tp) else false) else c.aiTarget(ctx, K.w_r + 120),
+        2 => c.aiLead(ctx, K.e_r * 0.9, 0.2),
+        3 => if (ctx.h.kit.dyn.f[10] > 0) (if (my_hp.hp < my_hp.max * 0.30) ctx.cast(ctx.tp) else false) else if (ctx.h.kit.dyn.u[0] != 0) c.aiTarget(ctx, K.q_r) else false,
+        else => false,
+    };
 }
 
+const expect = c.std.testing.expect;
+fn lbRig(fx: f32) !c.Rig {
+    var r = try c.Rig.init(.leblanc);
+    r.maxFoe();
+    r.foeAt(fx, 7000);
+    return r;
+}
+fn go(r: *c.Rig, s: u8, at: c.Vec2, sec: f32) void {
+    r.cast(s, at);
+    r.run(sec);
+}
 test "leblanc Q mark detonates on W and W2 blinks back to pad" {
-    const g = try c.testDuel(.leblanc);
-    defer g.destroy();
-    const p = g.player;
-    const enemy = g.heroes[1][0];
-    while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-    g.tick();
-
-    const start_pos: Vec2 = .{ .x = 6400, .y = 7000 };
-    const enemy_pos: Vec2 = .{ .x = 6750, .y = 7000 };
-    g.teleport(p, start_pos);
-    g.teleport(enemy, enemy_pos);
-    g.tick();
-
-    const hp0 = g.w.get(enemy, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
-    c.runSim(g, 0.7);
-    const hp_after_q = g.w.get(enemy, .health).?.hp;
-    try c.std.testing.expect(hp_after_q < hp0);
-    try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[4] > 0);
-    try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stats));
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
-    c.runSim(g, 0.5);
-    const hp_after_qw = g.w.get(enemy, .health).?.hp;
-    try c.std.testing.expect(hp_after_qw < hp_after_q);
-    try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[4] <= 0);
-    try c.std.testing.expect(!g.w.get(enemy, .buffs).?.has(.stats));
-    try c.std.testing.expect(c.posOf(g, p).dist(start_pos) > 100.0);
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
-    g.tick();
-    try c.std.testing.expect(c.posOf(g, p).dist(start_pos) < 30.0);
+    var r = try lbRig(6750);
+    defer r.deinit();
+    const start_pos: c.Vec2 = .{ .x = 6400, .y = 7000 };
+    const enemy_pos = r.foePos();
+    const hp0 = r.foeHp(r.foe);
+    go(&r, 0, enemy_pos, 0.7);
+    const hp_q = r.foeHp(r.foe);
+    try expect(hp_q < hp0 and c.dynConst(c.hero(r.g, r.me).?).f[4] > 0 and r.hasBuff(r.foe, .stats));
+    go(&r, 1, enemy_pos, 0.5);
+    try expect(r.foeHp(r.foe) < hp_q and c.dynConst(c.hero(r.g, r.me).?).f[4] <= 0 and !r.hasBuff(r.foe, .stats) and r.myPos().dist(start_pos) > 100.0);
+    r.cast(1, enemy_pos);
+    r.tick();
+    try expect(r.myPos().dist(start_pos) < 30.0);
 }
-
 test "leblanc E tethers and roots after 1.5s without pulling, R mimics last ability" {
-    const g = try c.testDuel(.leblanc);
-    defer g.destroy();
-    const p = g.player;
-    const enemy = g.heroes[1][0];
-    while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-    g.tick();
-
-    const start_pos: Vec2 = .{ .x = 6400, .y = 7000 };
-    const enemy_pos: Vec2 = .{ .x = 6800, .y = 7000 };
-    g.teleport(p, start_pos);
-    g.teleport(enemy, enemy_pos);
-    g.tick();
-
-    const hp0 = g.w.get(enemy, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 2, .at = enemy_pos } });
-    c.runSim(g, 0.6);
-    const hp_after_e1 = g.w.get(enemy, .health).?.hp;
-    try c.std.testing.expect(hp_after_e1 < hp0);
-    try c.std.testing.expectEqual(@as(u8, 3), g.w.get(p, .hero).?.kit.dyn.u[0]);
-
-    c.runSim(g, 1.5);
-    const hp_after_e2 = g.w.get(enemy, .health).?.hp;
-    try c.std.testing.expect(hp_after_e2 < hp_after_e1);
-    try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.root));
-    try c.std.testing.expect(c.posOf(g, enemy).dist(enemy_pos) < 5.0);
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
-    c.runSim(g, 0.6);
-    try c.std.testing.expect(g.w.get(enemy, .health).?.hp < hp_after_e2);
+    var r = try lbRig(6800);
+    defer r.deinit();
+    const enemy_pos = r.foePos();
+    const hp0 = r.foeHp(r.foe);
+    go(&r, 2, enemy_pos, 0.6);
+    const hp_e1 = r.foeHp(r.foe);
+    try expect(hp_e1 < hp0 and c.dynConst(c.hero(r.g, r.me).?).u[0] == 3);
+    r.run(1.5);
+    const hp_e2 = r.foeHp(r.foe);
+    try expect(hp_e2 < hp_e1 and r.hasBuff(r.foe, .root) and r.foePos().dist(enemy_pos) < 5.0);
+    go(&r, 3, r.foePos(), 0.6);
+    try expect(r.foeHp(r.foe) < hp_e2);
 }
-
 test "leblanc P mirror image triggers below 40% HP with invisibility and clone" {
-    const g = try c.testDuel(.leblanc);
-    defer g.destroy();
-    const p = g.player;
-    const enemy = g.heroes[1][0];
-    while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(enemy, .{ .x = 6700, .y = 7000 });
-    g.tick();
-
-    const php = g.w.get(p, .health).?;
+    var r = try lbRig(6700);
+    defer r.deinit();
+    const php = c.hp(r.g, r.me).?;
     php.hp = php.max * 0.45;
-    g.hit(.{ .src = enemy, .dst = p, .amount = php.max * 0.15, .dtype = .true_damage });
-    g.tick();
-
-    try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
-    try c.std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, p, 1));
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = php.max * 0.15, .dtype = .true_damage });
+    r.tick();
+    try expect(c.unit(r.g, r.me).?.stealth == .invisible and c.summon.countOwned(r.g, r.me, 1) == 1);
 }
-
 test "leblanc R mimics Q with windup and W with RW2 blink back" {
-    const g = try c.testDuel(.leblanc);
-    defer g.destroy();
-    const p = g.player;
-    const enemy = g.heroes[1][0];
-    while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-    g.tick();
-
-    const start_pos: Vec2 = .{ .x = 6400, .y = 7000 };
-    const enemy_pos: Vec2 = .{ .x = 6750, .y = 7000 };
-    g.teleport(p, start_pos);
-    g.teleport(enemy, enemy_pos);
-    g.tick();
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
-    c.runSim(g, 0.7);
-    const hp_after_q = g.w.get(enemy, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = enemy_pos } });
-    c.runSim(g, 0.7);
-    const hp_after_rq = g.w.get(enemy, .health).?.hp;
-    try c.std.testing.expect(hp_after_rq < hp_after_q);
-    try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[4]);
-
-    const hp_hero = g.w.get(p, .hero).?;
-    hp_hero.cd[3] = 0;
-    hp_hero.cd[1] = 0;
-    g.teleport(p, start_pos);
-    g.tick();
-    g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
-    c.runSim(g, 0.5);
-    g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
-    g.tick();
-    hp_hero.cd[3] = 0;
-    g.command(p, .{ .cast = .{ .slot = 3, .at = enemy_pos } });
-    c.runSim(g, 0.5);
-    try c.std.testing.expect(c.posOf(g, p).dist(start_pos) > 100.0);
-    g.command(p, .{ .cast = .{ .slot = 3, .at = enemy_pos } });
-    g.tick();
-    try c.std.testing.expect(c.posOf(g, p).dist(start_pos) < 30.0);
+    var r = try lbRig(6750);
+    defer r.deinit();
+    const start_pos: c.Vec2 = .{ .x = 6400, .y = 7000 };
+    const enemy_pos = r.foePos();
+    go(&r, 0, enemy_pos, 0.7);
+    const hp_q = r.foeHp(r.foe);
+    go(&r, 3, enemy_pos, 0.7);
+    const h = c.hero(r.g, r.me).?;
+    try expect(r.foeHp(r.foe) < hp_q and h.kit.dyn.u[4] == 1);
+    h.cd[3] = 0;
+    h.cd[1] = 0;
+    r.meAt(start_pos.x, start_pos.y);
+    go(&r, 1, enemy_pos, 0.5);
+    r.cast(1, enemy_pos);
+    r.tick();
+    h.cd[3] = 0;
+    go(&r, 3, enemy_pos, 0.5);
+    try expect(r.myPos().dist(start_pos) > 100.0);
+    r.cast(3, enemy_pos);
+    r.tick();
+    try expect(r.myPos().dist(start_pos) < 30.0);
 }

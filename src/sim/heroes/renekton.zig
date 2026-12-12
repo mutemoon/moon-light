@@ -1,586 +1,281 @@
 const c = @import("common.zig");
-const std = c.std;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
-const data = c.data;
-const comp = c.comp;
 
-pub const def: data.HeroDef = .{
+const K = .{ .fury_cap = @as(f32, 100.0), .fury_cost = @as(f32, 50.0), .q_rad = @as(f32, 325.0), .e_range = @as(f32, 450.0), .r_rad = @as(f32, 325.0) };
+
+pub const def: c.data.HeroDef = .{
     .name = "雷克顿",
     .title = "沙漠巨鳄",
     .role = "近战 · 物理战士",
     .lore = "黄沙掩不住昔日飞升者的怒火，巨刃所向，血肉与护盾皆碎。",
     .passive = .{ "怒之领域", "普攻与技能命中积攒怒气（上限100，半血以下翻倍）；50怒气以上施放基础技能消耗50怒气获得强化" },
-    .base = .{
-        .hp = 660,
-        .mp = 100,
-        .hp_regen = 1.6,
-        .mp_regen = 0,
-        .ad = 69,
-        .armor = 35,
-        .mr = 32,
-        .attack_speed = 0.665,
-        .ms = 345,
-        .range = 150,
-    },
-    .per = .{
-        .hp = 111,
-        .mp = 0,
-        .hp_regen = 0.15,
-        .mp_regen = 0,
-        .ad = 4.15,
-        .armor = 5.2,
-        .mr = 2.05,
-        .as_pct = 0.0275,
-    },
+    .base = .{ .hp = 660, .mp = 100, .hp_regen = 1.6, .mp_regen = 0, .ad = 69, .armor = 35, .mr = 32, .attack_speed = 0.665, .ms = 345, .range = 150 },
+    .per = .{ .hp = 111, .mp = 0, .hp_regen = 0.15, .mp_regen = 0, .ad = 4.15, .armor = 5.2, .mr = 2.05, .as_pct = 0.0275 },
     .projectile_speed = 0,
     .visual_base = .darius,
     .resource = .fury,
-    .abilities = .{
-        .{
-            .name = "冷酷猎杀",
-            .desc = "挥动巨刃造成范围物理伤害并回复生命；50+怒气强化伤害、范围与治疗量",
-            .kind = .special,
-            .style = .arc_slash,
-            .cd = 7,
-            .cd_per = 0,
-            .mana = 0,
-            .dmg = 65,
-            .dmg_per = 30,
-            .ad = 0.60,
-            .dtype = .physical,
-            .range = 325,
-            .radius = 325,
-            .windup = 0.12,
-            .recover = 0.16,
-        },
-        .{
-            .name = "残暴猛击",
-            .desc = "重置普攻并打击两次且眩晕0.25秒；50+怒气改为三次打击、碎盾并眩晕0.75秒",
-            .kind = .special,
-            .style = .buff_haste,
-            .cd = 16,
-            .cd_per = 2,
-            .mana = 0,
-            .dmg = 120,
-            .dmg_per = 40,
-            .ad = 1.50,
-            .dtype = .physical,
-            .range = 300,
-            .radius = 300,
-            .windup = 0,
-            .recover = 0,
-            .cc = .stun,
-            .cc_amt = 1,
-            .cc_dur = 0.25,
-        },
-        .{
-            .name = "横冲直撞",
-            .desc = "向前冲刺，命中敌人可在6秒内再次冲刺；50+怒气强化二段伤害并削减目标25%护甲4秒",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 16,
-            .cd_per = 1.5,
-            .mana = 0,
-            .dmg = 50,
-            .dmg_per = 20,
-            .ad = 0.90,
-            .dtype = .physical,
-            .range = 450,
-            .radius = 90,
-            .speed = 1450,
-            .windup = 0,
-            .recover = 0.10,
-        },
-        .{
-            .name = "统治",
-            .desc = "化身黑暗能量形态12秒，获额外最大生命、立即怒气及每秒怒气与范围魔法伤害",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 0,
-            .dmg = 40,
-            .dmg_per = 40,
-            .ap = 0.10,
-            .dtype = .magic,
-            .range = 325,
-            .radius = 325,
-            .windup = 0.25,
-            .recover = 0.10,
-        },
-    },
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .boots, .eclipse, .steelcaps, .black_cleaver, .sundered_sky, .steraks_gage, .deaths_dance },
+    .abilities = .{
+        .{ .name = "冷酷猎杀", .desc = "挥动巨刃造成范围物理伤害并回复生命；50+怒气强化伤害、范围与治疗量", .kind = .special, .style = .arc_slash, .cd = 7, .cd_per = 0, .mana = 0, .dmg = 65, .dmg_per = 30, .ad = 0.60, .dtype = .physical, .range = 325, .radius = 325, .windup = 0.12, .recover = 0.16 },
+        .{ .name = "残暴猛击", .desc = "重置普攻并打击两次且眩晕0.25秒；50+怒气改为三次打击、碎盾并眩晕0.75秒", .kind = .special, .style = .buff_haste, .cd = 16, .cd_per = 2, .mana = 0, .dmg = 120, .dmg_per = 40, .ad = 1.50, .dtype = .physical, .range = 300, .radius = 300, .windup = 0, .recover = 0, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
+        .{ .name = "横冲直撞", .desc = "向前冲刺，命中敌人可在6秒内再次冲刺；50+怒气强化二段伤害并削减目标25%护甲4秒", .kind = .special, .style = .dash_strike, .cd = 16, .cd_per = 1.5, .mana = 0, .dmg = 50, .dmg_per = 20, .ad = 0.90, .dtype = .physical, .range = 450, .radius = 90, .speed = 1450, .windup = 0, .recover = 0.10 },
+        .{ .name = "统治", .desc = "化身黑暗能量形态12秒，获额外最大生命、立即怒气及每秒怒气与范围魔法伤害", .kind = .special, .style = .ult_burst, .cd = 120, .cd_per = 20, .mana = 0, .dmg = 40, .dmg_per = 40, .ap = 0.10, .dtype = .magic, .range = 325, .radius = 325, .windup = 0.25, .recover = 0.10 },
+    },
 };
 
-const fury_cap: f32 = 100.0;
-const fury_cost: f32 = 50.0;
-const q_radius: f32 = 325.0;
-const q_emp_radius: f32 = 375.0;
-const w_prime_dur: f32 = 4.0;
-const w_extra_range: f32 = 50.0;
-const e_range: f32 = 450.0;
-const e_speed: f32 = 1450.0;
-const e_width: f32 = 90.0;
-const e_recast_win: f32 = 6.0;
-const e_shred_frac: f32 = 0.25;
-const e_shred_dur: f32 = 4.0;
-const r_dur: f32 = 12.0;
-const r_radius: f32 = 325.0;
-const r_tick_interval: f32 = 0.5;
-const r_cast_fury: f32 = 20.0;
-
-const q_base_dmg = [5]f32{ 65, 95, 125, 155, 185 };
-const q_emp_dmg = [5]f32{ 95, 135, 175, 215, 255 };
-const q_minion_heal = [5]f32{ 2.5, 4.0, 5.5, 7.0, 8.5 };
-const q_emp_minion_heal = [5]f32{ 7.0, 10.0, 13.0, 16.0, 19.0 };
-const w_base_dmg = [5]f32{ 120, 160, 200, 240, 280 };
-const w_emp_dmg = [5]f32{ 180, 240, 300, 360, 420 };
-const e_base_dmg = [5]f32{ 50, 70, 90, 110, 130 };
-const e_emp_dmg = [5]f32{ 70, 95, 120, 145, 170 };
-const r_bonus_hp = [3]f32{ 250, 450, 650 };
-const r_magic_dps = [3]f32{ 40, 80, 120 };
-const r_fury_ps = [3]f32{ 5, 10, 15 };
-
-fn gainFury(g: *const Game, e: Entity, h: *comp.Hero, base_amt: f32) void {
+fn gainFury(g: *const c.Game, e: c.Entity, h: *c.comp.Hero, base_amt: f32) void {
     if (base_amt <= 0) return;
-    var amt = base_amt;
-    if (g.w.get(e, .health)) |hp| {
-        if (hp.hp < hp.max * 0.5) amt *= 2.0;
+    h.mp = @min(K.fury_cap, h.mp + base_amt * @as(f32, if (if (c.hp(g, e)) |hp| hp.hp < hp.max * 0.5 else false) 2.0 else 1.0));
+}
+fn runEDash(g: *c.Game, e: c.Entity, h: *c.comp.Hero, cursor: c.Vec2, dmg: f32, emp: bool, style: c.data.Style, comptime shred: bool) u8 {
+    const start = c.posOf(g, e);
+    if (!c.dashUnit(g, e, .{ .cursor = cursor, .range = K.e_range, .speed = 1450.0, .wall_mode = .cross_if_landable })) return 0;
+    const m = c.mov(g, e) orelse return 0;
+    const delta = start.add(m.dash_vel.mul(m.dash_t)).sub(start);
+    const targets = c.effect.queryRect(g, e, c.teamOf(g, e), start, delta.angle(), delta.len(), 90.0, .{});
+    var fury_gain: f32 = 0;
+    for (targets.slice()) |dst| {
+        if (shred and emp) {
+            if (c.st(g, dst)) |ds| if (c.buf(g, dst)) |db| db.add(.{ .kind = .stats, .stats = .{ .armor = -ds.armor * 0.25 }, .time = 4.0, .src = e });
+        } else {
+            const tu = c.unit(g, dst);
+            fury_gain += if (tu != null and tu.?.kind == .hero) 5.0 else 2.0;
+        }
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = style, .variant = if (shred) @intFromBool(emp) else 0 });
     }
-    h.mp = @min(fury_cap, h.mp + amt);
+    if ((!shred or !emp) and fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
+    return targets.len;
 }
 
-fn isMinion(kind: data.UnitKind) bool {
-    return kind == .melee or kind == .ranged or kind == .siege;
-}
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[0] == 0) {
         d.u[0] = 1;
         h.mp = 0;
     }
-
-    if (d.f[1] > 0) d.f[1] = @max(0, d.f[1] - c.dt);
+    c.tickDown(&d.f[1], c.dt);
     _ = d.recast.tick(c.dt);
-
-    if (d.f[2] > 0) {
-        d.f[2] = @max(0, d.f[2] - c.dt);
-        const ri = c.rankIdx(@max(1, d.u[1]), 3);
-        h.mp = @min(fury_cap, h.mp + r_fury_ps[ri] * c.dt);
-        d.f[3] += c.dt;
-        if (d.f[3] >= r_tick_interval) {
-            d.f[3] -= r_tick_interval;
-            const st = g.w.get(e, .stats).?.*;
-            const tick_dmg = (r_magic_dps[ri] + 0.10 * st.ap) * r_tick_interval;
-            const p = c.posOf(g, e);
-            const r_def = &data.hero(h.kind).abilities[3];
-            _ = c.circleHit(g, e, p, r_radius, r_def, tick_dmg, .{}, .{});
-        }
-        if (d.f[2] <= 0) {
-            d.u[1] = 0;
-            d.u[2] = 0;
-            d.f[3] = 0;
-            g.fields.clearSlot(g, e, 3);
-        }
+    if (d.f[2] <= 0) return;
+    c.tickDown(&d.f[2], c.dt);
+    const ri = c.rankIdx(@max(1, d.u[1]), 3);
+    h.mp = @min(K.fury_cap, h.mp + ([3]f32{ 5, 10, 15 })[ri] * c.dt);
+    d.f[3] += c.dt;
+    if (d.f[3] >= 0.5) {
+        d.f[3] -= 0.5;
+        _ = c.circleHit(g, e, c.posOf(g, e), K.r_rad, &c.data.hero(h.kind).abilities[3], (([3]f32{ 40, 80, 120 })[ri] + 0.10 * c.st(g, e).?.ap) * 0.5, .{}, .{});
+    }
+    if (d.f[2] <= 0) {
+        d.u[1..3].* = .{ 0, 0 };
+        d.f[3] = 0;
+        g.fields.clearSlot(g, e, 3);
     }
 }
-
-pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
     return switch (slot) {
-        0 => if (h.mp >= fury_cost) 1 else 0,
-        2 => if (c.dynConst(h).recast.active() and h.mp >= fury_cost) 1 else 0,
+        0 => @intFromBool(h.mp >= K.fury_cost),
+        2 => @intFromBool(c.dynConst(h).recast.active() and h.mp >= K.fury_cost),
         else => 0,
     };
 }
-
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    const d = c.dynConst(h);
-    if (d.f[2] > 0 and d.u[1] > 0) {
-        s.hp += r_bonus_hp[c.rankIdx(d.u[1], 3)];
-    }
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
+    if (c.dynConst(h).f[2] > 0 and c.dynConst(h).u[1] > 0) s.hp += ([3]f32{ 250, 450, 650 })[c.rankIdx(c.dynConst(h).u[1], 3)];
 }
-
-pub fn extraRange(h: *const comp.Hero) f32 {
-    return if (c.dynConst(h).f[1] > 0) w_extra_range else 0;
+pub fn extraRange(h: *const c.comp.Hero) f32 {
+    return if (c.dynConst(h).f[1] > 0) 50.0 else 0;
 }
-
-pub fn empoweredAttack(_: *const Game, _: Entity, h: *const comp.Hero) bool {
+pub fn empoweredAttack(_: *const c.Game, _: c.Entity, h: *const c.comp.Hero) bool {
     return c.dynConst(h).f[1] > 0;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    if (c.dynConst(h).f[1] <= 0) return .{};
-    const tu = g.w.get(target, .unit) orelse return .{};
-    if (tu.kind.structure()) return .{};
-    const st = g.w.get(e, .stats).?.*;
-    const ri = c.rankIdx(@max(1, h.rank[1]), 5);
-    const emp = h.mp >= fury_cost;
-    const total = if (emp) w_emp_dmg[ri] + 2.25 * st.ad else w_base_dmg[ri] + 1.50 * st.ad;
-    return .{
-        .extra_phys = @max(0.0, total - st.ad),
-        .hit_style = .buff_haste,
-        .instant = true,
-        .vfx_slot = 1,
-        .vfx_variant = if (emp) 1 else 0,
-    };
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
+    if (c.dynConst(h).f[1] <= 0 or (c.unit(g, target) orelse return .{}).kind.structure()) return .{};
+    const st = c.st(g, e).?.*;
+    const emp = h.mp >= K.fury_cost;
+    const total = if (emp) ([5]f32{ 180, 240, 300, 360, 420 })[c.rankIdx(@max(1, h.rank[1]), 5)] + 2.25 * st.ad else def.abilities[1].damage(h.rank[1], st);
+    return .{ .extra_phys = @max(0.0, total - st.ad), .hit_style = .buff_haste, .instant = true, .vfx_slot = 1, .vfx_variant = @intFromBool(emp) };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    const tu = g.w.get(target, .unit) orelse return;
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    const tu = c.unit(g, target) orelse return;
+    if (tu.kind.structure()) return;
     const d = c.dyn(h);
-
-    if (d.f[1] > 0 and !tu.kind.structure()) {
-        d.f[1] = 0;
-        const emp = h.mp >= fury_cost;
-        if (emp) {
-            h.mp -= fury_cost;
-            if (g.w.get(target, .buffs)) |tb| tb.remove(.shield);
-            if (g.w.get(target, .health)) |thp| thp.shield = 0;
-            _ = c.effect.applyCc(g, e, target, .stun, 0.75, 1);
-        } else {
-            _ = c.effect.applyCc(g, e, target, .stun, 0.25, 1);
-            gainFury(g, e, h, if (tu.kind == .hero) 10.0 else 5.0);
-        }
-        return;
-    }
-
-    if (!tu.kind.structure()) {
-        gainFury(g, e, h, 5.0);
+    if (d.f[1] <= 0) return gainFury(g, e, h, 5.0);
+    d.f[1] = 0;
+    if (h.mp >= K.fury_cost) {
+        h.mp -= K.fury_cost;
+        if (c.buf(g, target)) |tb| tb.remove(.shield);
+        if (c.hp(g, target)) |thp| thp.shield = 0;
+        _ = c.applyCc(g, e, target, .stun, 0.75, 1);
+    } else {
+        _ = c.applyCc(g, e, target, .stun, 0.25, 1);
+        gainFury(g, e, h, if (tu.kind == .hero) 10.0 else 5.0);
     }
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
-    if (slot != 2) return false;
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
     const d = c.dyn(h);
-    if (!d.recast.active()) return false;
-    const b = g.w.get(e, .buffs) orelse return false;
-    const m = g.w.get(e, .mover) orelse return false;
-    if (c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
-    if (h.cast_lock > 0 or m.dash_t > 0) return false;
-
-    const pos = g.w.get(e, .pos) orelse return false;
-    const st = g.w.get(e, .stats).?.*;
-    const a = &data.hero(h.kind).abilities[2];
-    const ri = c.rankIdx(@max(1, h.rank[2]), 5);
-
+    if (slot != 2 or !d.recast.active()) return false;
+    const b = c.buf(g, e) orelse return false;
+    if (c.effect.blocksCast(b) or c.effect.blocksDash(b) or h.cast_lock > 0 or (c.mov(g, e) orelse return false).dash_t > 0) return false;
+    const ps = c.pos(g, e) orelse return false;
+    const st = c.st(g, e).?.*;
+    const a = &c.data.hero(h.kind).abilities[2];
     _ = d.recast.advance(0);
-    const emp = h.mp >= fury_cost;
-    if (emp) h.mp -= fury_cost;
-
-    const e2_dmg = if (emp) e_emp_dmg[ri] + 1.35 * st.ad else e_base_dmg[ri] + 0.90 * st.ad;
-    const start = pos.p;
-    if (c.effect.dashUnit(g, e, .{ .cursor = cursor, .range = e_range, .speed = e_speed, .wall_mode = .cross_if_landable })) {
-        const end = start.add(m.dash_vel.mul(m.dash_t));
-        const delta = end.sub(start);
-        const targets = c.effect.queryRect(g, e, c.teamOf(g, e), start, delta.angle(), delta.len(), e_width, .{});
-        var fury_gain: f32 = 0;
-        for (targets.slice()) |dst| {
-            if (emp) {
-                if (g.w.get(dst, .stats)) |dst_st| {
-                    if (g.w.get(dst, .buffs)) |db| {
-                        db.add(.{ .kind = .stats, .stats = .{ .armor = -dst_st.armor * e_shred_frac }, .time = e_shred_dur, .src = e });
-                    }
-                }
-            } else {
-                const tu = g.w.get(dst, .unit);
-                fury_gain += if (tu != null and tu.?.kind == .hero) 5.0 else 2.0;
-            }
-            g.hit(.{ .src = e, .dst = dst, .amount = e2_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style, .variant = if (emp) 1 else 0 });
-        }
-        if (!emp and fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
-    }
-
-    pos.face = c.dirTo(pos.p, cursor).angle();
+    const emp = h.mp >= K.fury_cost;
+    if (emp) h.mp -= K.fury_cost;
+    const dmg = if (emp) ([5]f32{ 70, 95, 120, 145, 170 })[c.rankIdx(@max(1, h.rank[2]), 5)] + 1.35 * st.ad else a.damage(h.rank[2], st);
+    _ = runEDash(g, e, h, cursor, dmg, emp, a.style, true);
+    ps.face = c.dirTo(ps.p, cursor).angle();
     h.cast_lock = a.recover;
-    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a, .variant = if (emp) 1 else 0 } });
+    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = ps.p, .dir = ps.face, .a = a, .variant = @intFromBool(emp) } });
     return true;
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
     const h = ctx.h;
     const d = c.dyn(h);
-    const pos = g.w.get(e, .pos) orelse return;
-    const rank = @max(1, ctx.spell.rank);
-
+    const ps = c.pos(g, e) orelse return;
     switch (ctx.spell.origin_slot) {
         0 => {
-            const ri = c.rankIdx(rank, 5);
-            const emp = h.mp >= fury_cost;
-            if (emp) h.mp -= fury_cost;
-            const vfx_var: u8 = if (emp) 1 else 0;
-            const rad = if (emp) q_emp_radius else q_radius;
-            const base_dmg = if (emp) q_emp_dmg[ri] + 0.90 * ctx.stats.ad else q_base_dmg[ri] + 0.60 * ctx.stats.ad;
-            const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, rad, .{});
-            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = rad, .a = ctx.spell.def, .src = e, .variant = vfx_var } });
-
+            const ri = c.rankIdx(ctx.spell.rank, 5);
+            const emp = h.mp >= K.fury_cost;
+            if (emp) h.mp -= K.fury_cost;
+            const vfx_var: u8 = @intFromBool(emp);
+            const rad: f32 = if (emp) 375.0 else K.q_rad;
+            const base_dmg = if (emp) ([5]f32{ 95, 135, 175, 215, 255 })[ri] + 0.90 * ctx.stats.ad else ctx.dmg;
+            g.emit(.{ .area = .{ .p = ps.p, .dir = ps.face, .radius = rad, .a = ctx.spell.def, .src = e, .variant = vfx_var } });
             var heal_total: f32 = 0;
             var fury_gain: f32 = 0;
-            for (targets.slice()) |dst| {
-                const tu = g.w.get(dst, .unit) orelse continue;
-                const minion = isMinion(tu.kind);
-                const dealt_dmg = if (minion) base_dmg * 0.5 else base_dmg;
-                g.hit(.{ .src = e, .dst = dst, .amount = dealt_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = vfx_var });
-
-                if (tu.kind == .hero or tu.kind.wild()) {
-                    const h_amt = if (emp) q_emp_minion_heal[ri] * 4.0 else q_minion_heal[ri] * 4.0;
-                    heal_total += h_amt;
+            const h_base = if (emp) ([5]f32{ 7.0, 10.0, 13.0, 16.0, 19.0 })[ri] else ([5]f32{ 2.5, 4.0, 5.5, 7.0, 8.5 })[ri];
+            for (c.effect.queryCircle(g, e, c.teamOf(g, e), ps.p, rad, .{}).slice()) |dst| {
+                const tu = c.unit(g, dst) orelse continue;
+                const minion = tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege;
+                g.hit(.{ .src = e, .dst = dst, .amount = if (minion) base_dmg * 0.5 else base_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = vfx_var });
+                if (tu.kind == .hero or tu.kind.wild() or minion) {
+                    heal_total += if (minion) h_base else h_base * 4.0;
                     if (!emp) fury_gain += if (tu.kind == .hero) 10.0 else 2.5;
-                } else if (minion) {
-                    heal_total += if (emp) q_emp_minion_heal[ri] else q_minion_heal[ri];
-                    if (!emp) fury_gain += 2.5;
                 }
             }
-            if (heal_total > 0) _ = c.effect.healUnit(g, e, e, heal_total);
+            if (heal_total > 0) _ = c.healUnit(g, e, e, heal_total);
             if (!emp and fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
         },
         1 => {
-            d.f[1] = w_prime_dur;
-            if (g.w.get(e, .attack)) |at| {
+            d.f[1] = 4.0;
+            if (c.atk(g, e)) |at| {
                 at.cd = 0;
                 at.windup = 0;
             }
         },
-        2 => {
-            const ri = c.rankIdx(rank, 5);
-            const e1_dmg = e_base_dmg[ri] + 0.90 * ctx.stats.ad;
-            const start = pos.p;
-            if (c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = e_range, .speed = e_speed, .wall_mode = .cross_if_landable })) {
-                const m = g.w.get(e, .mover) orelse return;
-                const end = start.add(m.dash_vel.mul(m.dash_t));
-                const delta = end.sub(start);
-                const targets = c.effect.queryRect(g, e, c.teamOf(g, e), start, delta.angle(), delta.len(), e_width, .{});
-                var fury_gain: f32 = 0;
-                for (targets.slice()) |dst| {
-                    const tu = g.w.get(dst, .unit);
-                    fury_gain += if (tu != null and tu.?.kind == .hero) 5.0 else 2.0;
-                    g.hit(.{ .src = e, .dst = dst, .amount = e1_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                }
-                if (fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
-                if (targets.len > 0) {
-                    d.recast.arm(h.cd_max[2], e_recast_win, 2);
-                }
-            }
-        },
+        2 => if (runEDash(g, e, h, ctx.cursor, ctx.dmg, false, ctx.spell.def.style, false) > 0) d.recast.arm(h.cd_max[2], 6.0, 2),
         3 => {
-            d.u[1] = @min(3, rank);
+            d.u[1] = @min(3, @max(1, ctx.spell.rank));
             d.u[2] = 1;
-            d.f[2] = r_dur;
-            d.f[3] = r_tick_interval * 0.5;
-            gainFury(g, e, h, r_cast_fury);
+            d.f[2..4].* = .{ 12.0, 0.25 };
+            gainFury(g, e, h, 20.0);
             g.fields.clearSlot(g, e, 3);
-            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), pos.p, r_radius, r_dur, 0, 0, .magic)) |fi| {
-                g.fields.list[fi].follow_owner = true;
-                g.fields.list[fi].slot = 3;
-            }
-            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = r_radius, .a = ctx.spell.def, .src = e } });
+            _ = c.spawnZone(g, e, ps.p, K.r_rad, 12.0, .{ .slot = 3, .follow_owner = true });
+            g.emit(.{ .area = .{ .p = ps.p, .dir = ps.face, .radius = K.r_rad, .a = ctx.spell.def, .src = e } });
         },
         else => {},
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        3 => if (dist < 450 and (my_hp.hp < my_hp.max * 0.85 or ctx.ehp.hp > my_hp.max * 0.30)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
-            return true;
-        },
-        2 => if (c.dynConst(ctx.h).recast.active()) {
-            if (dist < e_range + 80) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(ctx.vel.mul(0.1)) } });
-                return true;
-            }
-        } else if (dist > ctx.st.range + 40 and dist <= e_range + 80) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-            return true;
-        },
-        1 => if (dist <= ctx.st.range + 120) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
-            return true;
-        },
-        0 => if (dist <= q_radius) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
-            return true;
-        },
-        else => {},
-    }
-    return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        3 => if (ctx.dist < 450 and (my_hp.hp < my_hp.max * 0.85 or ctx.ehp.hp > my_hp.max * 0.30)) ctx.cast(ctx.tp) else false,
+        2 => if (c.dynConst(ctx.h).recast.active()) (if (ctx.dist < K.e_range + 80) ctx.cast(ctx.tp.add(ctx.vel.mul(0.1))) else false) else if (ctx.dist > ctx.st.range + 40 and ctx.dist <= K.e_range + 80) ctx.cast(ctx.tp) else false,
+        1 => c.aiTarget(ctx, ctx.st.range + 120),
+        0 => c.aiTarget(ctx, K.q_rad),
+        else => false,
+    };
+}
+
+fn rigAt(dx: f32, dy: f32) !c.Rig {
+    var r = try c.Rig.init(.renekton);
+    r.maxFoe();
+    r.foeAt(r.myPos().x + dx, r.myPos().y + dy);
+    r.run(0.05);
+    return r;
+}
+fn go(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) void {
+    r.cast(slot, at);
+    r.run(sec);
+}
+fn atkRun(r: *c.Rig, sec: f32) void {
+    r.attack(r.foe);
+    r.run(sec);
+    r.stop();
+}
+
+fn exp(ok: bool) !void {
+    return c.std.testing.expect(ok);
 }
 
 test "renekton passive fury gain and low-hp doubling" {
-    const g = try c.testDuel(.renekton);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const spot = c.posOf(g, p);
-    g.teleport(foe, spot.add(.{ .x = 120, .y = 0 }));
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    try std.testing.expectEqual(@as(f32, 0), h.mp);
-
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.45);
-    g.command(p, .stop);
-    try std.testing.expect(h.mp >= 4.9 and h.mp <= 5.5);
-
-    const hp = g.w.get(p, .health).?;
-    hp.hp = hp.max * 0.4;
+    var r = try rigAt(120, 0);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    try exp(h.mp == 0);
+    atkRun(&r, 0.45);
+    try exp(h.mp >= 4.9 and h.mp <= 5.5);
+    c.hp(r.g, r.me).?.hp = c.hp(r.g, r.me).?.max * 0.4;
     h.mp = 0;
-    c.runSim(g, 1.5);
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.45);
-    g.command(p, .stop);
-    try std.testing.expect(h.mp >= 9.9 and h.mp <= 10.5);
+    r.run(1.5);
+    atkRun(&r, 0.45);
+    try exp(h.mp >= 9.9 and h.mp <= 10.5);
 }
-
 test "renekton Q damages, heals, and empowers at 50 fury" {
-    const g = try c.testDuel(.renekton);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const spot = c.posOf(g, p);
-    g.teleport(foe, spot.add(.{ .x = 220, .y = 0 }));
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    const php = g.w.get(p, .health).?;
-    const fhp = g.w.get(foe, .health).?;
+    var r = try rigAt(220, 0);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const php = c.hp(r.g, r.me).?;
     php.hp = php.max * 0.6;
-    const hp_before = php.hp;
-    const foe_before = fhp.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.35);
-    try std.testing.expect(fhp.hp < foe_before);
-    try std.testing.expect(php.hp > hp_before);
-    try std.testing.expect(h.mp >= 9.9);
-
+    const hp0 = php.hp;
+    const foe0 = r.foeHp(r.foe);
+    go(&r, 0, r.foePos(), 0.35);
+    try exp(r.foeHp(r.foe) < foe0 and php.hp > hp0 and h.mp >= 9.9);
     h.cd[0] = 0;
     h.mp = 60;
-    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
+    try exp(castVariant(h, 0) == 1);
     php.hp = php.max * 0.5;
-    const hp_before_emp = php.hp;
-    const foe_before_emp = fhp.hp;
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.35);
-    try std.testing.expect(h.mp <= 10.1);
-    try std.testing.expect(fhp.hp < foe_before_emp);
-    try std.testing.expect(php.hp - hp_before_emp > 45);
+    const hp_emp = php.hp;
+    const foe_emp = r.foeHp(r.foe);
+    go(&r, 0, r.foePos(), 0.35);
+    try exp(h.mp <= 10.1 and r.foeHp(r.foe) < foe_emp and php.hp - hp_emp > 45);
 }
-
 test "renekton W stuns and empowered W breaks shields" {
-    const g = try c.testDuel(.renekton);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const spot = c.posOf(g, p);
-    g.teleport(foe, spot.add(.{ .x = 120, .y = 0 }));
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    const fhp = g.w.get(foe, .health).?;
-    const fb = g.w.get(foe, .buffs).?;
-
-    c.effect.shieldUnit(g, foe, 2000, 5.0);
-    try std.testing.expect(fhp.shield > 1500);
+    var r = try rigAt(120, 0);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const fhp = c.hp(r.g, r.foe).?;
+    c.shieldUnit(r.g, r.foe, 2000, 5.0);
+    try exp(fhp.shield > 1500);
     h.mp = 60;
-
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    const w_mod = modifyBasicAttack(g, p, h, foe);
-    try std.testing.expect(w_mod.instant);
-    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
-    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_variant);
-    try std.testing.expectEqual(c.data.Style.buff_haste, w_mod.hit_style.?);
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.40);
-    g.command(p, .stop);
-
-    try std.testing.expect(h.mp <= 10.1);
-    try std.testing.expectEqual(@as(f32, 0), fhp.shield);
-    try std.testing.expect(fb.has(.stun));
+    r.cast(1, r.foePos());
+    const m = modifyBasicAttack(r.g, r.me, h, r.foe);
+    try exp(m.instant and m.vfx_slot == 1 and m.vfx_variant == 1 and m.hit_style.? == .buff_haste);
+    atkRun(&r, 0.40);
+    try exp(h.mp <= 10.1 and fhp.shield == 0 and r.hasBuff(r.foe, .stun));
 }
-
 test "renekton E dashes, unlocks recast on hit, and empowered E2 shreds armor" {
-    const g = try c.testDuel(.renekton);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const spot = c.posOf(g, p);
-    g.teleport(foe, spot.add(.{ .x = 160, .y = 160 }));
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    const armor_before = g.w.get(foe, .stats).?.armor;
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = spot.add(.{ .x = 320, .y = 320 }) } });
-    c.runSim(g, 0.45);
-    try std.testing.expect(c.dynConst(h).recast.active());
-    try std.testing.expect(h.mp >= 4.9);
-
+    var r = try rigAt(160, 160);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const armor0 = c.st(r.g, r.foe).?.armor;
+    go(&r, 2, r.myPos().add(.{ .x = 320, .y = 320 }), 0.45);
+    try exp(c.dynConst(h).recast.active() and h.mp >= 4.9);
     h.mp = 60;
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.45);
-    try std.testing.expect(!c.dynConst(h).recast.active());
-    try std.testing.expect(h.mp <= 10.1);
-
-    const armor_after = g.w.get(foe, .stats).?.armor;
-    try std.testing.expect(armor_after < armor_before * 0.80);
+    go(&r, 2, r.foePos(), 0.45);
+    try exp(!c.dynConst(h).recast.active() and h.mp <= 10.1 and c.st(r.g, r.foe).?.armor < armor0 * 0.80);
 }
-
 test "renekton R grants bonus max HP, fury, and magic aura damage" {
-    const g = try c.testDuel(.renekton);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const spot = c.posOf(g, p);
-    g.teleport(foe, spot.add(.{ .x = 180, .y = 0 }));
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    const php = g.w.get(p, .health).?;
-    const fhp = g.w.get(foe, .health).?;
-    const max_before = php.max;
-    const foe_before = fhp.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = spot } });
-    c.runSim(g, 1.2);
-
-    try std.testing.expect(php.max > max_before + 600);
-    try std.testing.expect(h.mp > 30);
-    try std.testing.expect(fhp.hp < foe_before);
-
-    var saw_r_field = false;
-    for (g.fields.list) |fld| {
-        if (fld.kind == .ground_zone and fld.owner.eql(p) and fld.slot == 3 and fld.follow_owner and fld.left > 0) {
-            saw_r_field = true;
-        }
-    }
-    try std.testing.expect(saw_r_field);
+    var r = try rigAt(180, 0);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const php = c.hp(r.g, r.me).?;
+    const max0 = php.max;
+    const foe0 = r.foeHp(r.foe);
+    go(&r, 3, r.myPos(), 1.2);
+    try exp(php.max > max0 + 600 and h.mp > 30 and r.foeHp(r.foe) < foe0 and for (r.g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.owner.eql(r.me) and fld.slot == 3 and fld.follow_owner and fld.left > 0) break true;
+    } else false);
 }

@@ -1,250 +1,120 @@
 const c = @import("common.zig");
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
 
-const passive_range: f32 = 2000;
-const tumble_range: f32 = 300;
-const tumble_speed: f32 = 1100;
-const tumble_buff_dur: f32 = 7.0;
-const silver_bolts_dur: f32 = 3.5;
-const condemn_range: f32 = 550;
-const condemn_speed: f32 = 2200;
-const condemn_knockback: f32 = 475;
-const condemn_stun_dur: f32 = 1.5;
+const K = .{ .q_rng = @as(f32, 300), .w_dur = @as(f32, 3.5), .e_rng = @as(f32, 550), .e_kb = @as(f32, 475) };
 
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "薇恩",
     .title = "暗夜猎手",
     .role = "射手 / 刺客",
     .lore = "猎魔孤影，翻滚穿行于月夜，银弩破甲，恶魔审判将猎物钉死在石壁之上。",
     .passive = .{ "暗夜猎手", "朝附近可见敌方英雄移动时获得30/45移速；终极时刻期间变为三倍。" },
-    .base = .{
-        .hp = 550,
-        .mp = 232,
-        .hp_regen = 3.5,
-        .mp_regen = 7.0,
-        .ad = 60,
-        .armor = 23,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 330,
-        .range = 550,
-    },
-    .per = .{
-        .hp = 103,
-        .mp = 35,
-        .hp_regen = 0.55,
-        .mp_regen = 0.4,
-        .ad = 3.2,
-        .armor = 4.2,
-        .mr = 1.3,
-        .as_pct = 0.035,
-    },
+    .base = .{ .hp = 550, .mp = 232, .hp_regen = 3.5, .mp_regen = 7.0, .ad = 60, .armor = 23, .mr = 30, .attack_speed = 0.658, .ms = 330, .range = 550 },
+    .per = .{ .hp = 103, .mp = 35, .hp_regen = 0.55, .mp_regen = 0.4, .ad = 3.2, .armor = 4.2, .mr = 1.3, .as_pct = 0.035 },
     .projectile_speed = 2000,
-    .abilities = .{
-        .{
-            .name = "翻滚",
-            .desc = "向目标方向翻滚300码并重置普攻，强化下次普攻造成75/85/95/105/115%攻击力物理伤害。终极时刻期间额外获得1秒隐身并缩短冷却。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 6,
-            .cd_per = 1,
-            .mana = 30,
-            .range = tumble_range,
-            .speed = tumble_speed,
-        },
-        .{
-            .name = "银弹",
-            .desc = "被动：连续3次普攻或恶魔审判命中同一目标时，造成目标最大生命值6/7/8/9/10%真实伤害（最低50/65/80/95/110）。",
-            .kind = .self_buff,
-            .style = .buff_haste,
-            .cd = 0,
-            .mana = 0,
-            .dtype = .true_damage,
-        },
-        .{
-            .name = "恶魔审判",
-            .desc = "发射巨箭击退目标475码并造成50/85/120/155/190(+50%额外AD)物理伤害；撞击地形额外造成75/127.5/180/232.5/285(+75%额外AD)物理伤害并眩晕1.5秒。",
-            .kind = .special,
-            .style = .bolt_phys,
-            .cd = 20,
-            .cd_per = 2,
-            .mana = 90,
-            .dmg = 50,
-            .dmg_per = 35,
-            .range = condemn_range,
-            .radius = 50,
-            .speed = condemn_speed,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "终极时刻",
-            .desc = "持续8/10/12秒获得35/50/65攻击力，暗夜猎手移速三倍，翻滚冷却缩短30/40/50%并附带1秒隐身；参与击杀延长4秒。",
-            .kind = .special,
-            .style = .ult_burst,
-            .cd = 100,
-            .cd_per = 15,
-            .mana = 80,
-            .buff_dur = 8,
-        },
-    },
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .botrk, .trinity_force, .infinity_edge, .bloodthirster },
+    .abilities = .{
+        .{ .name = "翻滚", .desc = "向目标方向翻滚300码并重置普攻，强化下次普攻造成75/85/95/105/115%攻击力物理伤害。终极时刻期间额外获得1秒隐身并缩短冷却。", .kind = .special, .style = .dash_strike, .cd = 6, .cd_per = 1, .mana = 30, .range = K.q_rng, .speed = 1100 },
+        .{ .name = "银弹", .desc = "被动：连续3次普攻或恶魔审判命中同一目标时，造成目标最大生命值6/7/8/9/10%真实伤害（最低50/65/80/95/110）。", .kind = .self_buff, .style = .buff_haste, .cd = 0, .mana = 0, .dtype = .true_damage },
+        .{ .name = "恶魔审判", .desc = "发射巨箭击退目标475码并造成50/85/120/155/190(+50%额外AD)物理伤害；撞击地形额外造成75/127.5/180/232.5/285(+75%额外AD)物理伤害并眩晕1.5秒。", .kind = .special, .style = .bolt_phys, .cd = 20, .cd_per = 2, .mana = 90, .dmg = 50, .dmg_per = 35, .range = K.e_rng, .radius = 50, .speed = 2200, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "终极时刻", .desc = "持续8/10/12秒获得35/50/65攻击力，暗夜猎手移速三倍，翻滚冷却缩短30/40/50%并附带1秒隐身；参与击杀延长4秒。", .kind = .special, .style = .ult_burst, .cd = 100, .cd_per = 15, .mana = 80, .buff_dur = 8 },
+    },
 };
 
-fn bonusAd(st: data.Stats, level: u8) f32 {
-    const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(level -| 1));
-    return @max(0.0, st.ad - base_ad);
+fn bonusAd(st: c.data.Stats, level: u8) f32 {
+    return @max(0.0, st.ad - (def.base.ad + def.per.ad * @as(f32, @floatFromInt(level -| 1))));
 }
-
-fn facingVisibleEnemyHero(g: *Game, e: Entity, pos: Vec2, dir: Vec2) bool {
-    const u = g.w.get(e, .unit) orelse return false;
+fn facingVisibleEnemyHero(g: *c.Game, e: c.Entity, pos: c.Vec2, dir: c.Vec2) bool {
+    const u = c.unit(g, e) orelse return false;
     if (!u.alive or u.team >= 2) return false;
     for (g.heroes[1 - u.team]) |fe| {
-        if (g.aliveUnit(fe) == null) continue;
-        if (!g.seen(fe, u.team) or c.kits.realmIsolated(g, e, fe)) continue;
-        const fp = c.posOf(g, fe);
-        const delta = fp.sub(pos);
+        if (g.aliveUnit(fe) == null or !g.seen(fe, u.team) or c.kits.realmIsolated(g, e, fe)) continue;
+        const delta = c.posOf(g, fe).sub(pos);
         const dist = delta.len();
-        if (dist <= 1.0 or dist > passive_range) continue;
-        if (dir.dot(delta.mul(1.0 / dist)) >= 0.5) return true;
+        if (dist > 1.0 and dist <= 2000 and dir.dot(delta.mul(1.0 / dist)) >= 0.5) return true;
     }
     return false;
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    const u = g.w.get(e, .unit).?;
-    const pos = g.w.get(e, .pos).?;
-
-    if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
-    if (d.f[1] > 0) d.f[1] = @max(0.0, d.f[1] - c.dt);
-    if (d.f[3] > 0) {
-        d.f[3] -= c.dt;
-        if (d.f[3] <= 0) {
-            clearSilverBoltsBuff(g, e, d.ent[0]);
-            d.f[3] = 0;
-            d.u[1] = 0;
-            d.ent[0] = .none;
-        }
+    const u = c.unit(g, e).?;
+    const pos = c.pos(g, e).?;
+    c.tickDown(&d.f[0], c.dt);
+    c.tickDown(&d.f[1], c.dt);
+    if (c.tickWindow(&d.f[3])) {
+        setSilverBoltsBuff(g, e, d.ent[0], 0);
+        d.u[1] = 0;
+        d.ent[0] = .none;
     }
-
     if (d.f[2] > 0) {
+        if (u.stealth == .invisible and c.tickWindow(&d.f[2])) u.stealth = .none;
         if (u.stealth != .invisible) {
             d.f[2] = 0;
-            if (g.w.get(e, .buffs)) |b| b.remove(.stealth);
-        } else {
-            d.f[2] -= c.dt;
-            if (d.f[2] <= 0) {
-                d.f[2] = 0;
-                u.stealth = .none;
-                if (g.w.get(e, .buffs)) |b| b.remove(.stealth);
-            }
+            if (c.buf(g, e)) |b| b.remove(.stealth);
         }
     }
-
-    const dir = Vec2.fromAngle(pos.face);
-    d.u[0] = if (facingVisibleEnemyHero(g, e, pos.p, dir)) 1 else 0;
-    d.u[5] = if (d.f[0] > 0 and d.f[2] <= 0) 1 else 0;
+    d.u[0] = @intFromBool(facingVisibleEnemyHero(g, e, pos.p, c.Vec2.fromAngle(pos.face)));
+    d.u[5] = @intFromBool(d.f[0] > 0 and d.f[2] <= 0);
 }
-
-pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
-    if (g.w.get(e, .hero)) |h| {
+pub fn onMoveOrder(g: *c.Game, e: c.Entity, p: c.Vec2) bool {
+    if (c.hero(g, e)) |h| {
         const pos = c.posOf(g, e);
-        const dir = c.dirTo(pos, p);
-        c.dyn(h).u[0] = if (facingVisibleEnemyHero(g, e, pos, dir)) 1 else 0;
+        c.dyn(h).u[0] = @intFromBool(facingVisibleEnemyHero(g, e, pos, c.dirTo(pos, p)));
     }
     return false;
 }
-
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     const d = c.dynConst(h);
-    if (d.f[0] > 0) {
-        const r_rank: u8 = @max(@as(u8, 1), d.u[2]);
-        const bonus_ad: f32 = 35.0 + 15.0 * @as(f32, @floatFromInt(r_rank -| 1));
-        s.ad += bonus_ad;
-    }
+    if (d.f[0] > 0) s.ad += 35.0 + 15.0 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[2]) -| 1));
     if (d.u[0] != 0) {
         const base_ms: f32 = if (h.level >= 11) 45.0 else 30.0;
         s.ms += if (d.f[0] > 0) base_ms * 3.0 else base_ms;
     }
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    _ = g;
-    _ = e;
-    _ = h;
-    _ = cursor;
+pub fn canCast(_: *c.Game, _: c.Entity, _: *const c.comp.Hero, slot: u8, _: ?c.Vec2) bool {
     return slot != 1;
 }
-
-pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
-    if (slot == 0 and c.dynConst(h).f[0] > 0) return 1;
-    return 0;
+pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
+    return @intFromBool(slot == 0 and c.dynConst(h).f[0] > 0);
 }
-
-pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
-    _ = g;
-    _ = e;
+pub fn onAbilityCast(_: *c.Game, _: c.Entity, h: *c.comp.Hero, slot: u8) void {
     const d = c.dyn(h);
     if (slot == 0 and d.f[0] > 0) {
-        const r_rank: u8 = @max(@as(u8, 1), d.u[2]);
-        const cdr: f32 = 0.20 + 0.10 * @as(f32, @floatFromInt(r_rank));
-        h.cd[0] *= (1.0 - cdr);
+        h.cd[0] *= (1.0 - (0.20 + 0.10 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[2])))));
         h.cd_max[0] = h.cd[0];
     }
 }
-
-pub fn empoweredAttack(h: *const comp.Hero) bool {
+pub fn empoweredAttack(h: *const c.comp.Hero) bool {
     return c.dynConst(h).f[1] > 0;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    _ = target;
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
     const d = c.dyn(h);
     if (d.f[1] <= 0) return .{ .vfx_slot = 1, .vfx_variant = 0 };
-    const q_rank: u8 = @max(@as(u8, 1), d.u[3]);
-    const ad_ratio: f32 = 0.75 + 0.10 * @as(f32, @floatFromInt(q_rank -| 1));
-    const st = g.w.get(e, .stats).?.*;
+    const ad_ratio: f32 = 0.75 + 0.10 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[3]) -| 1));
+    const st = c.st(g, e).?.*;
     const r_active = d.f[0] > 0;
     d.f[1] = 0;
-    return .{
-        .bonus = ad_ratio * st.ad + 0.50 * st.ap,
-        .hit_style = .dash_strike,
-        .vfx_slot = 0,
-        .vfx_variant = if (r_active) 1 else 0,
-    };
+    return .{ .bonus = ad_ratio * st.ad + 0.50 * st.ap, .hit_style = .dash_strike, .vfx_slot = 0, .vfx_variant = @intFromBool(r_active) };
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const d = c.dyn(ctx.h);
-    const u = ctx.g.w.get(ctx.e, .unit).?;
-    const pos = ctx.g.w.get(ctx.e, .pos).?;
-
+    const u = c.unit(ctx.g, ctx.e).?;
+    const pos = c.pos(ctx.g, ctx.e).?;
     switch (ctx.slot) {
         0 => {
-            _ = c.effect.dashUnit(ctx.g, ctx.e, .{
-                .cursor = ctx.cursor,
-                .range = tumble_range,
-                .speed = tumble_speed,
-                .wall_mode = .stop_at_wall,
-            });
-            if (ctx.g.w.get(ctx.e, .attack)) |at| {
+            _ = c.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = K.q_rng, .speed = 1100, .wall_mode = .stop_at_wall });
+            if (c.atk(ctx.g, ctx.e)) |at| {
                 at.cd = 0;
                 at.windup = 0;
             }
-            d.f[1] = tumble_buff_dur;
+            d.f[1] = 7.0;
             d.u[3] = ctx.spell.rank;
             if (d.f[0] > 0) {
                 u.stealth = .invisible;
                 u.reveal = 0;
                 d.f[2] = 1.0;
                 d.u[5] = 0;
-                if (ctx.g.w.get(ctx.e, .buffs)) |b| b.add(.{ .kind = .stealth, .time = 1.0 });
+                c.addBuff(ctx.g, ctx.e, .{ .kind = .stealth, .time = 1.0 });
             }
         },
         2 => {
@@ -252,49 +122,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[4] = ctx.spell.rank;
             const dmg = ctx.dmg + 0.50 * bonusAd(ctx.stats, ctx.h.level);
             const near = c.effect.nearestTarget(ctx.g, ctx.e, u.team, ctx.cursor, 150.0, .{});
-            const in_cast_range = if (!near.isNone()) blk: {
-                const tu = ctx.g.w.get(near, .unit).?;
-                const tp = c.posOf(ctx.g, near);
-                break :blk tp.dist(pos.p) <= condemn_range + u.radius + tu.radius;
-            } else false;
-            if (in_cast_range) {
-                const tp = c.posOf(ctx.g, near);
-                const dir = c.dirTo(pos.p, tp);
-                _ = c.projectile.spawnHoming(ctx.g, .{
-                    .src = ctx.e,
-                    .team = u.team,
-                    .start = pos.p.add(dir.mul(u.radius)),
-                    .target = near,
-                    .speed = condemn_speed,
-                    .dmg = dmg,
-                    .dtype = .physical,
-                    .flags = .{ .ability = true },
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .size = 32,
-                    .vfx_slot = 2,
-                    .hit_style = .bolt_phys,
-                });
-            } else {
-                const dir = c.dirTo(pos.p, ctx.cursor);
-                _ = c.projectile.spawnLinear(ctx.g, .{
-                    .src = ctx.e,
-                    .team = u.team,
-                    .start = pos.p.add(dir.mul(u.radius)),
-                    .dir = dir,
-                    .speed = condemn_speed,
-                    .range = condemn_range + 80.0,
-                    .width = 50.0,
-                    .dmg = dmg,
-                    .dtype = .physical,
-                    .flags = .{ .ability = true },
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .size = 40,
-                    .vfx_slot = 2,
-                    .hit_style = .bolt_phys,
-                });
-            }
+            const tgt = if (!near.isNone() and c.posOf(ctx.g, near).dist(pos.p) <= K.e_rng + u.radius + c.unit(ctx.g, near).?.radius) near else c.Entity.none;
+            const dir = c.dirTo(pos.p, if (tgt.isNone()) ctx.cursor else c.posOf(ctx.g, tgt));
+            const start = pos.p.add(dir.mul(u.radius));
+            if (!tgt.isNone()) {
+                _ = c.spawnHoming(ctx.g, ctx.e, tgt, ctx.spell.def, dmg, .{ .start = start, .speed = 2200, .dtype = .physical, .flags = .{ .ability = true }, .size = 32, .vfx_slot = 2, .hit_style = .bolt_phys });
+            } else _ = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, dmg, .{ .start = start, .dir = dir, .speed = 2200, .range = K.e_rng + 80.0, .width = 50.0, .dtype = .physical, .size = 40, .vfx_slot = 2, .hit_style = .bolt_phys });
         },
         3 => {
             const r_rank: u8 = @max(@as(u8, 1), ctx.spell.rank);
@@ -305,336 +138,180 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         else => {},
     }
 }
-
-fn syncSilverBoltsBuff(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    const val: f32 = @floatFromInt(@min(stacks, 2));
-    for (&b.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src)) {
-            bx.value = val;
-            bx.time = silver_bolts_dur;
-            bx.dur = silver_bolts_dur;
-            return;
-        }
-    }
-    b.add(.{ .kind = .stats, .value = val, .time = silver_bolts_dur, .dur = silver_bolts_dur, .src = src });
-}
-
-fn clearSilverBoltsBuff(g: *Game, src: Entity, dst: Entity) void {
+fn setSilverBoltsBuff(g: *c.Game, src: c.Entity, dst: c.Entity, stacks: u8) void {
     if (dst.isNone()) return;
-    const b = g.w.get(dst, .buffs) orelse return;
+    const b = c.buf(g, dst) orelse return;
     var removed = false;
-    for (&b.list) |*bx| {
-        if (bx.kind == .stats and bx.src.eql(src)) {
+    for (&b.list) |*bx| if (bx.kind == .stats and bx.src.eql(src)) {
+        if (stacks == 0) {
             bx.* = .{};
             removed = true;
+        } else {
+            bx.value = @floatFromInt(@min(stacks, 2));
+            bx.time = K.w_dur;
+            bx.dur = K.w_dur;
+            return;
         }
-    }
-    if (removed) b.settle();
+    };
+    if (stacks == 0) {
+        if (removed) b.settle();
+    } else b.add(.{ .kind = .stats, .value = @floatFromInt(@min(stacks, 2)), .time = K.w_dur, .dur = K.w_dur, .src = src });
 }
-
-fn applySilverBolts(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit) void {
+fn applySilverBolts(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit) void {
     if (h.rank[1] == 0 or tu.kind.structure()) return;
     const d = c.dyn(h);
     if (!d.ent[0].eql(dst)) {
-        clearSilverBoltsBuff(g, src, d.ent[0]);
+        setSilverBoltsBuff(g, src, d.ent[0], 0);
         d.ent[0] = dst;
         d.u[1] = 0;
     }
     d.u[1] += 1;
-    d.f[3] = silver_bolts_dur;
-    if (d.u[1] >= 3) {
-        clearSilverBoltsBuff(g, src, dst);
-        d.u[1] = 0;
-        d.f[3] = 0;
-        d.ent[0] = .none;
-        const dst_hp = g.w.get(dst, .health) orelse return;
-        const idx = c.rankIdx(h.rank[1], 5);
-        const pct = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
-        const min_dmg = [5]f32{ 50, 65, 80, 95, 110 };
-        const dmg = @max(min_dmg[idx], dst_hp.max * pct[idx]);
-        g.hit(.{
-            .src = src,
-            .dst = dst,
-            .amount = dmg,
-            .dtype = .true_damage,
-            .flags = .{ .proc = true },
-            .style = .buff_haste,
-        });
-        const tp = c.posOf(g, dst);
-        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(c.posOf(g, src), tp).angle(), .radius = 120, .a = &def.abilities[1], .src = src } });
-    } else {
-        syncSilverBoltsBuff(g, src, dst, d.u[1]);
-    }
+    d.f[3] = K.w_dur;
+    if (d.u[1] < 3) return setSilverBoltsBuff(g, src, dst, d.u[1]);
+    setSilverBoltsBuff(g, src, dst, 0);
+    d.u[1] = 0;
+    d.f[3] = 0;
+    d.ent[0] = .none;
+    const dst_hp = c.hp(g, dst) orelse return;
+    const idx = c.rankIdx(h.rank[1], 5);
+    const dmg = @max(([5]f32{ 50, 65, 80, 95, 110 })[idx], dst_hp.max * ([5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 })[idx]);
+    g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = .true_damage, .flags = .{ .proc = true }, .style = .buff_haste });
+    const tp = c.posOf(g, dst);
+    g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(c.posOf(g, src), tp).angle(), .radius = 120, .a = &def.abilities[1], .src = src } });
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = dealt;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (flags.proc) return;
-
     if (flags.ability) {
         const d = c.dyn(h);
         const origin = if (d.pt[0].len() > 1.0) d.pt[0] else c.posOf(g, src);
         const tp = c.posOf(g, dst);
         const dir = c.dirTo(origin, tp);
-
-        var wall_dist: ?f32 = null;
         var dist: f32 = 25.0;
-        while (dist <= condemn_knockback) : (dist += 25.0) {
-            if (!g.nav.walkable(tp.add(dir.mul(dist)))) {
-                wall_dist = dist;
-                break;
-            }
-        }
-
-        if (g.w.get(dst, .health).?.hp > 0) {
-            const push_dist: f32 = if (wall_dist) |wd| @max(35.0, wd - 25.0) else condemn_knockback;
-            c.effect.displaceUnit(g, dst, origin, push_dist);
+        const wall_dist: ?f32 = while (dist <= K.e_kb) : (dist += 25.0) {
+            if (!g.nav.walkable(tp.add(dir.mul(dist)))) break dist;
+        } else null;
+        if (c.hp(g, dst).?.hp > 0) {
+            const push_dist: f32 = if (wall_dist) |wd| @max(35.0, wd - 25.0) else K.e_kb;
+            c.displaceUnit(g, dst, origin, push_dist);
             if (wall_dist != null) {
-                const e_rank: u8 = @max(@as(u8, 1), d.u[4]);
-                const st = g.w.get(src, .stats).?.*;
-                const extra = 75.0 + 52.5 * @as(f32, @floatFromInt(e_rank -| 1)) + 0.75 * bonusAd(st, h.level);
-                g.hit(.{
-                    .src = src,
-                    .dst = dst,
-                    .amount = extra,
-                    .dtype = .physical,
-                    .flags = .{ .ability = true, .proc = true },
-                    .style = .bolt_phys,
-                });
-                _ = c.effect.applyCc(g, src, dst, .stun, condemn_stun_dur, 0);
+                const extra = 75.0 + 52.5 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[4]) -| 1)) + 0.75 * bonusAd(c.st(g, src).?.*, h.level);
+                g.hit(.{ .src = src, .dst = dst, .amount = extra, .dtype = .physical, .flags = .{ .ability = true, .proc = true }, .style = .bolt_phys });
+                _ = c.applyCc(g, src, dst, .stun, 1.5, 0);
                 g.emit(.{ .area = .{ .p = tp.add(dir.mul(push_dist)), .dir = dir.angle(), .radius = 120, .a = &def.abilities[2], .src = src } });
             }
         }
         applySilverBolts(g, src, dst, h, tu);
-    } else if (flags.basic) {
-        applySilverBolts(g, src, dst, h, tu);
-    }
+    } else if (flags.basic) applySilverBolts(g, src, dst, h, tu);
 }
-
-pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
-    _ = victim;
-    const h = g.w.get(killer, .hero) orelse return;
+pub fn onHeroTakedown(g: *c.Game, killer: c.Entity, _: c.Entity) void {
+    const h = c.hero(g, killer) orelse return;
     const d = c.dyn(h);
-    if (d.f[0] <= 0) return;
-    const r_rank: u8 = @max(@as(u8, 1), d.u[2]);
-    const cap: f32 = 8.0 + 2.0 * @as(f32, @floatFromInt(r_rank -| 1));
-    d.f[0] = @min(cap, d.f[0] + 4.0);
+    if (d.f[0] > 0) d.f[0] = @min(8.0 + 2.0 * @as(f32, @floatFromInt(@max(@as(u8, 1), d.u[2]) -| 1)), d.f[0] + 4.0);
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const p = ctx.p;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
-    const ehp = ctx.ehp;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        0 => if (dist <= ctx.st.range + 220.0) {
-            const away = p.add(c.dirTo(tp, p).mul(tumble_range));
-            const tgt = if (dist < 260.0) away else tp;
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tgt } });
-            return true;
-        },
-        2 => if (dist <= condemn_range) {
-            const dir = c.dirTo(p, tp);
-            var near_wall = false;
-            var d_step: f32 = 50.0;
-            while (d_step <= condemn_knockback) : (d_step += 50.0) {
-                if (!g.nav.walkable(tp.add(dir.mul(d_step)))) {
-                    near_wall = true;
-                    break;
-                }
-            }
-            if (near_wall or dist < 240.0 or ehp.hp < ehp.max * 0.25) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-                return true;
-            }
-        },
-        3 => if (c.dynConst(ctx.h).f[0] <= 0 and dist <= ctx.st.range + 200.0 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
-            return true;
-        },
-        else => {},
-    }
-    return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        0 => ctx.dist <= ctx.st.range + 220.0 and ctx.cast(if (ctx.dist < 260.0) ctx.p.add(c.dirTo(ctx.tp, ctx.p).mul(K.q_rng)) else ctx.tp),
+        2 => ctx.dist <= K.e_rng and ((for (1..10) |i| {
+            if (!ctx.g.nav.walkable(ctx.tp.add(c.dirTo(ctx.p, ctx.tp).mul(@as(f32, @floatFromInt(i)) * 50.0)))) break true;
+        } else false) or ctx.dist < 240.0 or ctx.ehp.hp < ctx.ehp.max * 0.25) and ctx.cast(ctx.tp),
+        3 => c.dynConst(ctx.h).f[0] <= 0 and ctx.dist <= ctx.st.range + 200.0 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85) and ctx.cast(ctx.p),
+        else => false,
+    };
 }
 
+const t = c.std.testing;
+fn rigVayne(fx: f32) !c.Rig {
+    var r = try c.Rig.init(.vayne);
+    r.maxFoe();
+    r.g.teleport(r.me, .{ .x = 6400, .y = 7000 });
+    r.foeAt(fx, 7000);
+    return r;
+}
+fn go(r: *c.Rig, slot: u8, x: f32, sec: f32) void {
+    r.cast(slot, .{ .x = x, .y = 7000 });
+    r.run(sec);
+}
+fn silverVal(r: *const c.Rig) ?f32 {
+    for (c.buf(r.g, r.foe).?.list) |bx| if (bx.kind == .stats and bx.src.eql(r.me)) return bx.value;
+    return null;
+}
 test "vayne passive night hunter grants ms toward enemy hero and triples in R" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 7000, .y = 7000 });
-
-    g.command(p, .{ .move = .{ .x = 5800, .y = 7000 } });
-    c.runSim(g, 0.2);
-    const ms_away = g.w.get(p, .stats).?.ms;
-
-    g.command(p, .{ .move = .{ .x = 7000, .y = 7000 } });
-    c.runSim(g, 0.2);
-    const ms_toward = g.w.get(p, .stats).?.ms;
-    try c.std.testing.expect(ms_toward > ms_away + 35.0);
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    const ms_r = g.w.get(p, .stats).?.ms;
-    try c.std.testing.expect(ms_r > ms_toward + 70.0);
+    var r = try rigVayne(7000);
+    defer r.deinit();
+    r.g.command(r.me, .{ .move = .{ .x = 5800, .y = 7000 } });
+    r.run(0.2);
+    const ms_away = c.st(r.g, r.me).?.ms;
+    r.g.command(r.me, .{ .move = .{ .x = 7000, .y = 7000 } });
+    r.run(0.2);
+    const ms_toward = c.st(r.g, r.me).?.ms;
+    try t.expect(ms_toward > ms_away + 35.0);
+    go(&r, 3, 7000, 0.15);
+    try t.expect(c.st(r.g, r.me).?.ms > ms_toward + 70.0);
 }
-
 test "vayne Q tumbles, empowers attack, and grants stealth during R" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 7100, .y = 7000 });
-    g.tick();
-
-    const p0 = c.posOf(g, p);
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.35);
-    const p1 = c.posOf(g, p);
-    try c.std.testing.expect(p1.dist(p0) > 250.0);
-    try c.std.testing.expect(c.kits.empoweredAttack(g, p));
-
-    const hp0 = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
-    try c.std.testing.expect(!c.kits.empoweredAttack(g, p));
-
-    g.command(p, .{ .stop = {} });
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 1.2);
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
+    var r = try rigVayne(7100);
+    defer r.deinit();
+    const p0 = r.myPos();
+    go(&r, 0, 6800, 0.35);
+    try t.expect(r.myPos().dist(p0) > 250.0 and c.kits.empoweredAttack(r.g, r.me));
+    const hp0 = r.foeHp(r.foe);
+    r.attack(r.foe);
+    r.run(0.6);
+    try t.expect(r.foeHp(r.foe) < hp0 and !c.kits.empoweredAttack(r.g, r.me));
+    r.stop();
+    go(&r, 3, r.myPos().x, 1.2);
+    go(&r, 0, 6400, 0.15);
+    try t.expectEqual(c.comp.Stealth.invisible, c.unit(r.g, r.me).?.stealth);
 }
-
 test "vayne W silver bolts triggers true damage on 3rd hit" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6800, .y = 7000 });
-    g.tick();
-    g.w.get(foe, .buffs).?.add(.{ .kind = .stats, .stats = .{ .armor = 500 }, .time = 10.0 });
-
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 3.6);
-    const foe_hp = g.w.get(foe, .health).?;
-    try c.std.testing.expect(foe_hp.hp < foe_hp.max * 0.90);
+    var r = try rigVayne(6800);
+    defer r.deinit();
+    c.addBuff(r.g, r.foe, .{ .kind = .stats, .stats = .{ .armor = 500 }, .time = 10.0 });
+    r.attack(r.foe);
+    r.run(3.6);
+    const foe_hp = c.hp(r.g, r.foe).?;
+    try t.expect(foe_hp.hp < foe_hp.max * 0.90);
 }
-
 test "vayne E condemns target back and stuns on terrain collision" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-    const foe_start = c.posOf(g, foe);
-    g.command(p, .{ .cast = .{ .slot = 2, .at = foe_start } });
-    c.runSim(g, 0.9);
-    try c.std.testing.expect(c.posOf(g, foe).dist(foe_start) > 350.0);
-
-    g.w.get(p, .hero).?.cd[2] = 0;
-    g.w.get(p, .hero).?.mp = 500;
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-    _ = g.fields.spawnTerrainWall(g, p, 0, .{ .x = 6900, .y = 7000 }, 80, 10.0);
-    const hp_before = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.5);
-    try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-    try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before - 200.0);
+    var r = try rigVayne(6700);
+    defer r.deinit();
+    const foe_start = r.foePos();
+    go(&r, 2, foe_start.x, 0.9);
+    try t.expect(r.foePos().dist(foe_start) > 350.0);
+    const h = c.hero(r.g, r.me).?;
+    h.cd[2] = 0;
+    h.mp = 500;
+    r.g.teleport(r.me, .{ .x = 6400, .y = 7000 });
+    r.g.teleport(r.foe, .{ .x = 6700, .y = 7000 });
+    _ = r.g.fields.spawnTerrainWall(r.g, r.me, 0, .{ .x = 6900, .y = 7000 }, 80, 10.0);
+    const hp0 = r.foeHp(r.foe);
+    go(&r, 2, 6700, 0.5);
+    try t.expect(r.hasBuff(r.foe, .stun) and r.foeHp(r.foe) < hp0 - 200.0);
 }
-
 test "vayne R extends duration on champion takedown" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 3.0);
-    const rem_before = c.dynConst(g.w.get(p, .hero).?).f[0];
-
-    g.w.get(foe, .health).?.hp = 5;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    const rem_after = c.dynConst(g.w.get(p, .hero).?).f[0];
-    try c.std.testing.expect(rem_after > rem_before + 2.0);
+    var r = try rigVayne(6700);
+    defer r.deinit();
+    go(&r, 3, r.myPos().x, 3.0);
+    const rem0 = c.dynConst(c.hero(r.g, r.me).?).f[0];
+    c.hp(r.g, r.foe).?.hp = 5;
+    r.attack(r.foe);
+    r.run(0.6);
+    try t.expect(c.dynConst(c.hero(r.g, r.me).?).f[0] > rem0 + 2.0);
 }
-
 test "vayne VFX state syncs W silver bolts mark buff and Q/R attack variants" {
-    const g = try c.testDuel(.vayne);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.tick();
-
-    const h = g.w.get(p, .hero).?;
-    const tu = g.w.get(foe, .unit).?;
-    try c.std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
-    try c.std.testing.expectEqual(@as(u8, 1), modifyBasicAttack(g, p, h, foe).vfx_slot);
-
-    applySilverBolts(g, p, foe, h, tu);
-    const b1 = for (g.w.get(foe, .buffs).?.list) |bx| {
-        if (bx.kind == .stats and bx.src.eql(p)) break bx.value;
-    } else 0;
-    try c.std.testing.expectApproxEqAbs(@as(f32, 1.0), b1, 0.01);
-
-    applySilverBolts(g, p, foe, h, tu);
-    const b2 = for (g.w.get(foe, .buffs).?.list) |bx| {
-        if (bx.kind == .stats and bx.src.eql(p)) break bx.value;
-    } else 0;
-    try c.std.testing.expectApproxEqAbs(@as(f32, 2.0), b2, 0.01);
-
-    applySilverBolts(g, p, foe, h, tu);
-    const cleared = for (g.w.get(foe, .buffs).?.list) |bx| {
-        if (bx.kind == .stats and bx.src.eql(p)) break false;
-    } else true;
-    try c.std.testing.expect(cleared);
-
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 7000, .y = 7000 });
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.1);
-    try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);
-    try c.std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
-    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.1);
-    try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[5]);
-    const mod_rq = modifyBasicAttack(g, p, h, foe);
-    try c.std.testing.expectEqual(@as(u8, 0), mod_rq.vfx_slot);
-    try c.std.testing.expectEqual(@as(u8, 1), mod_rq.vfx_variant);
+    var r = try rigVayne(7000);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const tu = c.unit(r.g, r.foe).?;
+    try t.expect(castVariant(h, 0) == 0 and modifyBasicAttack(r.g, r.me, h, r.foe).vfx_slot == 1);
+    for ([3]?f32{ 1.0, 2.0, null }) |exp| {
+        applySilverBolts(r.g, r.me, r.foe, h, tu);
+        try t.expect(if (exp) |ev| @abs((silverVal(&r) orelse 0) - ev) < 0.01 else silverVal(&r) == null);
+    }
+    go(&r, 3, r.myPos().x, 0.1);
+    try t.expect(c.dynConst(h).u[5] == 1 and castVariant(h, 0) == 1);
+    go(&r, 0, 6700, 0.1);
+    const mod_rq = modifyBasicAttack(r.g, r.me, h, r.foe);
+    try t.expect(c.dynConst(h).u[5] == 0 and mod_rq.vfx_slot == 0 and mod_rq.vfx_variant == 1);
 }

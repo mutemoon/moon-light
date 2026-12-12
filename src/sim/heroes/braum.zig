@@ -1,23 +1,9 @@
 const c = @import("common.zig");
-const style = @import("../../style.zig");
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
 
-const max_mark_slots = 3;
-const stack_duration: f32 = 4.0;
-const concussive_mark_tag: f32 = 4.17;
-const bastion_mark_val: f32 = 88.0;
-const q_base = [_]f32{ 75, 120, 165, 210, 255 };
-const w_flat = [_]f32{ 20, 25, 30, 35, 40 };
-const e_dur = [_]f32{ 3.0, 3.25, 3.5, 3.75, 4.0 };
-const e_red = [_]f32{ 0.35, 0.40, 0.45, 0.50, 0.55 };
-const r_base = [_]f32{ 150, 250, 350 };
-const r_slow = [_]f32{ 0.40, 0.50, 0.60 };
+const concussive_tag: f32 = 4.17;
+const bastion_val: f32 = 88.0;
 
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "布隆",
     .title = "弗雷尔卓德之心",
     .role = "守护辅助",
@@ -27,338 +13,169 @@ pub const def: data.HeroDef = .{
     .per = .{ .hp = 129.6, .mp = 52.0, .hp_regen = 0.23, .mp_regen = 0.19, .armor = 5.78, .mr = 2.37, .ad = 3.70, .as_pct = 0.035 },
     .projectile_speed = 0,
     .visual_base = .warden,
-    .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_shield, .steelcaps, .heartsteel, .thornmail, .jaksho, .spirit_visage },
     .abilities = .{
-        .{
-            .name = "寒冬之咬",
-            .desc = "发射冰块造成附带最大生命值的魔法伤害、高额减速并叠加1层震荡猛击。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 8,
-            .cd_per = 0.5,
-            .mana = 45,
-            .dmg = 75,
-            .dmg_per = 45,
-            .range = 1050,
-            .radius = 60,
-            .speed = 1700,
-            .dtype = .magic,
-            .windup = 0.25,
-            .recover = 0.10,
-            .cc = .slow,
-            .cc_amt = 0.70,
-            .cc_dur = 2.0,
-        },
-        .{
-            .name = "挺身而出",
-            .desc = "跃向目标友军旁，为双方提供基于布隆双抗的护甲与魔抗加成。",
-            .kind = .special,
-            .style = .buff_shield,
-            .cd = 12,
-            .cd_per = 1.0,
-            .mana = 40,
-            .range = 650,
-            .radius = 220,
-            .speed = 1600,
-            .windup = 0.05,
-            .recover = 0.05,
-        },
-        .{
-            .name = "坚不可摧",
-            .desc = "举起寒冰巨盾面向目标方向，格挡首枚敌方飞行物并减少后续所受伤害。",
-            .kind = .special,
-            .style = .wall_field,
-            .cd = 16,
-            .cd_per = 1.5,
-            .mana = 30,
-            .range = 400,
-            .radius = 160,
-            .windup = 0.05,
-        },
-        .{
-            .name = "冰川裂隙",
-            .desc = "重击地面击飞直线敌人，并留下持续减速的冰霜裂隙。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 150,
-            .dmg_per = 100,
-            .ap = 0.60,
-            .range = 1200,
-            .radius = 115,
-            .speed = 2200,
-            .dtype = .magic,
-            .windup = 0.50,
-            .recover = 0.15,
-            .cc = .knockup,
-            .cc_dur = 1.2,
-        },
+        .{ .name = "寒冬之咬", .desc = "发射冰块造成附带最大生命值的魔法伤害、高额减速并叠加1层震荡猛击。", .kind = .special, .style = .bolt_magic, .cd = 8, .cd_per = 0.5, .mana = 45, .dmg = 75, .dmg_per = 45, .range = 1050, .radius = 60, .speed = 1700, .dtype = .magic, .windup = 0.25, .recover = 0.10, .cc = .slow, .cc_amt = 0.70, .cc_dur = 2.0 },
+        .{ .name = "挺身而出", .desc = "跃向目标友军旁，为双方提供基于布隆双抗的护甲与魔抗加成。", .kind = .special, .style = .buff_shield, .cd = 12, .cd_per = 1.0, .mana = 40, .range = 650, .radius = 220, .speed = 1600, .windup = 0.05, .recover = 0.05 },
+        .{ .name = "坚不可摧", .desc = "举起寒冰巨盾面向目标方向，格挡首枚敌方飞行物并减少后续所受伤害。", .kind = .special, .style = .wall_field, .cd = 16, .cd_per = 1.5, .mana = 30, .range = 400, .radius = 160, .windup = 0.05 },
+        .{ .name = "冰川裂隙", .desc = "重击地面击飞直线敌人，并留下持续减速的冰霜裂隙。", .kind = .special, .style = .ult_control, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 100, .ap = 0.60, .range = 1200, .radius = 115, .speed = 2200, .dtype = .magic, .windup = 0.50, .recover = 0.15, .cc = .knockup, .cc_dur = 1.2 },
     },
 };
 
-fn procDmg(level: u8) f32 {
-    return c.effect.levelLerp(level, 26.0, 216.0);
-}
-
-fn immuneDur(level: u8) f32 {
-    return if (level >= 13) 4.0 else if (level >= 7) 6.0 else 8.0;
-}
-
-fn findMarkSlot(d: *const c.kits.DynState, target: Entity) ?usize {
-    for (0..max_mark_slots) |i| {
-        if (d.u[i] != 0 and d.ent[i].eql(target)) return i;
-    }
+fn findMarkSlot(d: *const c.kits.DynState, target: c.Entity) ?usize {
+    for (0..3) |i| if (d.u[i] != 0 and d.ent[i].eql(target)) return i;
     return null;
 }
 
-fn allocMarkSlot(d: *c.kits.DynState, target: Entity) usize {
-    if (findMarkSlot(d, target)) |i| return i;
-    var best: usize = 0;
-    var best_t: f32 = c.std.math.floatMax(f32);
-    for (0..max_mark_slots) |i| {
-        if (d.u[i] == 0 or d.ent[i].isNone()) {
-            d.ent[i] = target;
-            d.u[i] = 0;
-            d.f[i] = 0;
-            d.f[8 + i] = -100;
-            return i;
-        }
-        const score = if (d.u[i] == 255) d.f[i] + 100.0 else d.f[i];
-        if (score < best_t) {
-            best_t = score;
-            best = i;
-        }
-    }
-    d.ent[best] = target;
-    d.u[best] = 0;
-    d.f[best] = 0;
-    d.f[8 + best] = -100;
-    return best;
+fn resetSlot(d: *c.kits.DynState, i: usize, target: c.Entity) usize {
+    d.ent[i] = target;
+    d.u[i] = 0;
+    d.f[i] = 0;
+    d.f[8 + i] = -100;
+    return i;
 }
 
-fn setConcussiveMark(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    const val: f32 = @floatFromInt(stacks);
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.dur - concussive_mark_tag) < 0.01) {
-            x.value = val;
-            x.time = stack_duration;
-            return;
-        }
-    }
-    b.add(.{ .kind = .stats, .value = val, .time = stack_duration, .dur = concussive_mark_tag, .src = src });
-}
-
-fn clearConcussiveMark(g: *Game, src: Entity, dst: Entity) void {
-    const b = g.w.get(dst, .buffs) orelse return;
+fn setStat(g: *c.Game, src: c.Entity, dst: c.Entity, tag: f32, by_dur: bool, entry: ?c.comp.Buff) void {
+    const b = c.buf(g, dst) orelse return;
     var changed = false;
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.dur - concussive_mark_tag) < 0.01) {
-            x.* = .{};
-            changed = true;
-        }
-    }
-    if (changed) b.settle();
-}
-
-fn addBastionBuff(g: *Game, src: Entity, dst: Entity, armor: f32, mr: f32) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - bastion_mark_val) < 0.01) {
-            x.stats = .{ .armor = armor, .mr = mr };
-            x.time = 3.0;
+    for (&b.list) |*x| if (x.kind == .stats and x.src.eql(src) and @abs((if (by_dur) x.dur else x.value) - tag) < 0.01) {
+        if (entry) |en| {
+            x.value = en.value;
+            x.stats = en.stats;
+            x.time = en.time;
             return;
         }
-    }
-    b.add(.{
-        .kind = .stats,
-        .value = bastion_mark_val,
-        .stats = .{ .armor = armor, .mr = mr },
-        .time = 3.0,
-        .src = src,
-    });
+        x.* = .{};
+        changed = true;
+    };
+    if (entry) |en| b.add(en) else if (changed) b.settle();
 }
 
-fn applyConcussiveStack(g: *Game, src: Entity, h: *comp.Hero, target: Entity) void {
+fn applyConcussiveStack(g: *c.Game, src: c.Entity, h: *c.comp.Hero, target: c.Entity) void {
     const tu = g.aliveUnit(target) orelse return;
     if (tu.kind.structure()) return;
     const d = c.dyn(h);
-    const slot = allocMarkSlot(d, target);
+    const slot = findMarkSlot(d, target) orelse blk: {
+        var best: usize = 0;
+        var best_t: f32 = c.std.math.floatMax(f32);
+        for (0..3) |i| {
+            if (d.u[i] == 0 or d.ent[i].isNone()) break :blk resetSlot(d, i, target);
+            const score = if (d.u[i] == 255) d.f[i] + 100.0 else d.f[i];
+            if (score < best_t) {
+                best_t = score;
+                best = i;
+            }
+        }
+        break :blk resetSlot(d, best, target);
+    };
     if (d.u[slot] == 255) return;
-
     d.u[slot] += 1;
     if (d.u[slot] >= 4) {
         d.u[slot] = 255;
-        d.f[slot] = immuneDur(h.level);
-        clearConcussiveMark(g, src, target);
-        const stun_dur = c.effect.levelLerp(h.level, 1.25, 1.75);
-        g.hit(.{ .src = src, .dst = target, .amount = procDmg(h.level), .dtype = .magic, .flags = .{ .proc = true } });
-        _ = c.effect.applyCc(g, src, target, .stun, stun_dur, 0);
+        d.f[slot] = if (h.level >= 13) 4.0 else if (h.level >= 7) 6.0 else 8.0;
+        setStat(g, src, target, concussive_tag, true, null);
+        g.hit(.{ .src = src, .dst = target, .amount = c.effect.levelLerp(h.level, 26.0, 216.0), .dtype = .magic, .flags = .{ .proc = true } });
+        _ = c.applyCc(g, src, target, .stun, c.effect.levelLerp(h.level, 1.25, 1.75), 0);
     } else {
-        d.f[slot] = stack_duration;
-        setConcussiveMark(g, src, target, d.u[slot]);
+        d.f[slot] = 4.0;
+        setStat(g, src, target, concussive_tag, true, .{ .kind = .stats, .value = @floatFromInt(d.u[slot]), .time = 4.0, .dur = concussive_tag, .src = src });
     }
 }
 
-pub fn onAbilityCast(_: *Game, _: Entity, h: *comp.Hero, slot: u8) void {
-    if (slot == 0 or slot == 3) {
-        c.dyn(h).u[3] = slot + 1;
-    }
+pub fn onAbilityCast(_: *c.Game, _: c.Entity, h: *c.comp.Hero, slot: u8) void {
+    if (slot == 0 or slot == 3) c.dyn(h).u[3] = slot + 1;
 }
 
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const my_team = c.teamOf(g, e);
-
     if (d.u[3] != 0) {
-        const cast_slot = d.u[3] - 1;
+        const cs = d.u[3] - 1;
         d.u[3] = 0;
-        if ((cast_slot == 0 or cast_slot == 3) and h.cast.slot == cast_slot and h.cast.t > 0) {
-            const pos = c.posOf(g, e);
-            const dir = c.dirTo(pos, h.cast.at);
-            const ab = def.abilities[cast_slot];
-            g.fx(pos, .{
-                .kind = .telegraph_rect,
-                .dur = h.cast.t + c.dt,
-                .radius = ab.range,
-                .width = ab.radius,
-                .dir = dir.angle(),
-                .to = pos.add(dir.mul(ab.range)),
-                .team = my_team,
-                .color = style.vfx_pal.ice,
-            });
+        if (h.cast.slot == cs and h.cast.t > 0) {
+            const p = c.posOf(g, e);
+            const dir = c.dirTo(p, h.cast.at);
+            const ab = def.abilities[cs];
+            g.fx(p, .{ .kind = .telegraph_rect, .dur = h.cast.t + c.dt, .radius = ab.range, .width = ab.radius, .dir = dir.angle(), .to = p.add(dir.mul(ab.range)), .team = my_team, .color = c.style.vfx_pal.ice });
         }
     }
-
-    if (d.u[4] == 1) {
-        const dash_done = if (g.w.get(e, .mover)) |m| (m.dash_t <= 0 or m.dash_slot != 1) else true;
-        if (dash_done) {
-            d.u[4] = 0;
-            const pos = c.posOf(g, e);
-            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
-            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = def.abilities[1].radius, .a = &def.abilities[1], .src = e } });
-        }
+    if (d.u[4] == 1 and (if (c.mov(g, e)) |m| (m.dash_t <= 0 or m.dash_slot != 1) else true)) {
+        d.u[4] = 0;
+        g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = if (c.pos(g, e)) |ps| ps.face else 0, .radius = def.abilities[1].radius, .a = &def.abilities[1], .src = e } });
     }
-
-    for (0..max_mark_slots) |i| {
+    for (0..3) |i| {
         if (d.u[i] == 0) continue;
         d.f[i] -= c.dt;
         if (d.f[i] <= 0 or g.aliveUnit(d.ent[i]) == null) {
-            if (!d.ent[i].isNone()) clearConcussiveMark(g, e, d.ent[i]);
-            d.u[i] = 0;
-            d.f[i] = 0;
-            d.ent[i] = .none;
-            d.f[8 + i] = -100;
+            if (!d.ent[i].isNone()) setStat(g, e, d.ent[i], concussive_tag, true, null);
+            _ = resetSlot(d, i, .none);
             continue;
         }
-        if (d.u[i] >= 1 and d.u[i] < 4) {
-            if (g.w.get(d.ent[i], .health)) |thp| {
-                const src = thp.last_src;
-                if (!src.isNone() and !src.eql(e) and thp.last_hit > d.f[8 + i] and g.time - thp.last_hit <= c.dt * 1.5) {
-                    if (g.w.get(src, .unit)) |su| if (su.team == my_team and su.kind == .hero) {
-                        if (g.w.get(src, .attack)) |sat| if (sat.anim > 0.5) {
-                            d.f[8 + i] = thp.last_hit;
-                            applyConcussiveStack(g, e, h, d.ent[i]);
-                        };
-                    };
-                }
-            }
-        }
+        if (d.u[i] >= 4) continue;
+        const thp = c.hp(g, d.ent[i]) orelse continue;
+        const src = thp.last_src;
+        if (src.isNone() or src.eql(e) or thp.last_hit <= d.f[8 + i] or g.time - thp.last_hit > c.dt * 1.5) continue;
+        if (c.unit(g, src)) |su| if (c.atk(g, src)) |sat| if (su.team == my_team and su.kind == .hero and sat.anim > 0.5) {
+            d.f[8 + i] = thp.last_hit;
+            applyConcussiveStack(g, e, h, d.ent[i]);
+        };
     }
-
     if (!d.ent[3].isNone()) {
-        if (g.w.get(d.ent[3], .pos)) |ppos| {
-            d.pt[0] = ppos.p;
-        } else {
-            d.ent[3] = .none;
-        }
+        if (c.pos(g, d.ent[3])) |pp| d.pt[0] = pp.p else d.ent[3] = .none;
     }
-
     if (d.f[4] > 0) {
-        d.f[4] = @max(0.0, d.f[4] - c.dt);
-        for (g.fields.list) |f| {
-            if (f.kind != .intercept_first_proj or f.left <= 0 or !f.owner.eql(e) or f.slot != 2) continue;
+        c.tickDown(&d.f[4], c.dt);
+        for (g.fields.list) |f| if (f.kind == .intercept_first_proj and f.left > 0 and f.owner.eql(e) and f.slot == 2) {
             if (f.intercepted > d.u[5]) {
                 d.u[5] = @intCast(@min(f.intercepted, 255));
-                const mid = f.p.lerp(f.p2, 0.5);
-                g.emit(.{ .area = .{ .p = mid, .dir = d.f[5], .radius = f.half_width, .a = &def.abilities[2], .src = e } });
+                g.emit(.{ .area = .{ .p = f.p.lerp(f.p2, 0.5), .dir = d.f[5], .radius = f.half_width, .a = &def.abilities[2], .src = e } });
             }
             break;
-        }
-    } else {
-        d.u[5] = 0;
-    }
-
+        };
+    } else d.u[5] = 0;
     d.f[3] += c.dt;
     if (d.f[3] >= 0.25) {
         d.f[3] -= 0.25;
-        const slow_amt = if (h.rank[3] > 0) r_slow[c.rankIdx(h.rank[3], 3)] else 0.40;
-        for (g.fields.list) |f| {
-            if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
+        const slow_amt = if (h.rank[3] > 0) ([_]f32{ 0.40, 0.50, 0.60 })[c.rankIdx(h.rank[3], 3)] else 0.40;
+        for (g.fields.list) |f| if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e)) {
             var q = g.w.query(&.{ .unit, .pos, .health });
             while (q.next()) |r| {
                 const u = r.get(.unit);
-                if (u.kind.structure() or !g.targetable(r.e, f.team)) continue;
-                if (c.kits.realmIsolated(g, e, r.e)) continue;
+                if (u.kind.structure() or !g.targetable(r.e, f.team) or c.kits.realmIsolated(g, e, r.e)) continue;
                 const rp = r.get(.pos).p;
-                const hit_zone = if (f.shape == .segment)
-                    Vec2.segDist(rp, f.p, f.p2) <= f.half_width + u.radius
-                else
-                    rp.dist(f.p) <= f.radius + u.radius;
-                if (hit_zone) {
-                    _ = c.effect.applyCc(g, e, r.e, .slow, 0.35, slow_amt);
-                }
+                if (if (f.shape == .segment) c.Vec2.segDist(rp, f.p, f.p2) <= f.half_width + u.radius else rp.dist(f.p) <= f.radius + u.radius) _ = c.applyCc(g, e, r.e, .slow, 0.35, slow_amt);
             }
-        }
+        };
     }
 }
 
-pub fn ghost(h: *const comp.Hero) bool {
+pub fn ghost(h: *const c.comp.Hero) bool {
     return c.dynConst(h).f[4] > 0;
 }
-
-pub fn canCastDuringDash(_: *const comp.Hero, slot: u8) bool {
+pub fn canCastDuringDash(_: *const c.comp.Hero, slot: u8) bool {
     return slot == 2;
 }
-
-pub fn modifyBasicAttack(_: *Game, _: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
+pub fn damageMult(h: *const c.comp.Hero, dtype: c.data.DamageType) f32 {
+    return if (c.dynConst(h).f[4] > 0 and dtype != .true_damage) 1.0 - c.dynConst(h).f[6] else 1.0;
+}
+pub fn modifyBasicAttack(_: *c.Game, _: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
     const d = c.dynConst(h);
-    if (findMarkSlot(d, target)) |i| {
-        if (d.u[i] == 255 and d.f[i] > 0) {
-            return .{ .magic_bonus = procDmg(h.level) * 0.40 };
-        }
-    }
+    if (findMarkSlot(d, target)) |i| if (d.u[i] == 255 and d.f[i] > 0) return .{ .magic_bonus = c.effect.levelLerp(h.level, 26.0, 216.0) * 0.40 };
     return .{};
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    applyConcussiveStack(g, e, h, target);
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    if (c.hero(g, e)) |h| applyConcussiveStack(g, e, h, target);
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, _: f32, flags: comp.DamageFlags) void {
-    if (!flags.ability or flags.proc or tu.kind.structure()) return;
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     const d = c.dyn(h);
-    if (!d.ent[3].isNone()) {
-        const q_pos = if (g.w.get(d.ent[3], .pos)) |p| p.p else d.pt[0];
-        if (d.f[7] != g.time and c.posOf(g, dst).dist(q_pos) <= 150) {
-            _ = c.effect.applyCc(g, src, dst, .slow, 2.0, 0.70);
-            applyConcussiveStack(g, src, h, dst);
-            d.ent[3] = .none;
-        }
+    if (!flags.ability or flags.proc or tu.kind.structure() or d.ent[3].isNone()) return;
+    const qp = if (c.pos(g, d.ent[3])) |p| p.p else d.pt[0];
+    if (d.f[7] != g.time and c.posOf(g, dst).dist(qp) <= 150) {
+        _ = c.applyCc(g, src, dst, .slow, 2.0, 0.70);
+        applyConcussiveStack(g, src, h, dst);
+        d.ent[3] = .none;
     }
-}
-
-pub fn damageMult(_: *const Game, _: Entity, h: *const comp.Hero, dtype: data.DamageType) f32 {
-    const d = c.dynConst(h);
-    if (d.f[4] > 0 and dtype != .true_damage) {
-        return 1.0 - d.f[6];
-    }
-    return 1.0;
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -366,196 +183,101 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const d = c.dyn(ctx.h);
     const my_pos = c.posOf(ctx.g, ctx.e);
     const my_team = c.teamOf(ctx.g, ctx.e);
-
     switch (ctx.slot) {
         0 => {
-            const idx = c.rankIdx(ctx.spell.rank, 5);
-            const base = if (ctx.dmg > 0) ctx.dmg else q_base[idx];
-            const total_dmg = base + ctx.stats.hp * 0.025;
-            const range = if (a.range > 0) a.range else 1050;
-            const speed = if (a.speed > 0) a.speed else 1700;
-            const width = if (a.radius > 0) a.radius else 60;
-            d.ent[3] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, total_dmg, speed, range, width, false);
+            d.ent[3] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, (if (ctx.dmg > 0) ctx.dmg else ([_]f32{ 75, 120, 165, 210, 255 })[c.rankIdx(ctx.spell.rank, 5)]) + ctx.stats.hp * 0.025, a.speed, a.range, a.radius, false);
             d.pt[0] = my_pos;
         },
         1 => {
-            const idx = c.rankIdx(ctx.spell.rank, 5);
-            const range = if (a.range > 0) a.range else 650;
-            var ally = c.nearestAlly(ctx.g, ctx.e, my_team, ctx.cursor, range, true);
-            if (ally.isNone() or c.posOf(ctx.g, ally).dist(my_pos) > range + 65) {
-                ally = c.nearestAlly(ctx.g, ctx.e, my_team, my_pos, range, true);
-            }
+            var ally = c.nearestAlly(ctx.g, ctx.e, my_team, ctx.cursor, a.range, true);
+            if (ally.isNone() or c.posOf(ctx.g, ally).dist(my_pos) > a.range + 65) ally = c.nearestAlly(ctx.g, ctx.e, my_team, my_pos, a.range, true);
             const ally_pos = c.posOf(ctx.g, ally);
             var jumped = false;
             if (!ally.isNone() and !ally.eql(ctx.e)) {
                 const enemy = c.nearestEnemy(ctx.g, ctx.e, ally_pos, 1500);
-                const dest = if (!enemy.isNone()) blk: {
-                    const to_enemy = c.dirTo(ally_pos, c.posOf(ctx.g, enemy));
-                    break :blk ally_pos.add(to_enemy.mul(65));
-                } else ally_pos;
-                jumped = c.effect.dashUnit(ctx.g, ctx.e, .{
-                    .cursor = dest,
-                    .range = range + 100,
-                    .speed = if (a.speed > 0) a.speed else 1600,
-                    .slot = 1,
-                    .wall_mode = .cross_if_landable,
-                    .arc_h = 2.1,
-                });
+                const dest = if (!enemy.isNone()) ally_pos.add(c.dirTo(ally_pos, c.posOf(ctx.g, enemy)).mul(65)) else ally_pos;
+                jumped = c.dashUnit(ctx.g, ctx.e, .{ .cursor = dest, .range = a.range + 100, .speed = a.speed, .slot = 1, .wall_mode = .cross_if_landable, .arc_h = 2.1 });
                 if (jumped) d.u[4] = 1;
             }
-            if (!jumped) {
-                const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
-                ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = a.radius, .a = a, .src = ctx.e } });
-            }
-            const hd = data.hero(ctx.h.kind);
+            if (!jumped) ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = if (c.pos(ctx.g, ctx.e)) |ps| ps.face else 0, .radius = a.radius, .a = a, .src = ctx.e } });
             const lv_f: f32 = @floatFromInt(ctx.h.level -| 1);
-            const bonus_ar = @max(0.0, ctx.stats.armor - (hd.base.armor + hd.per.armor * lv_f));
-            const bonus_mr = @max(0.0, ctx.stats.mr - (hd.base.mr + hd.per.mr * lv_f));
-            const flat = w_flat[idx];
-            addBastionBuff(ctx.g, ctx.e, ctx.e, flat + bonus_ar * 0.36, flat + bonus_mr * 0.36);
-            if (!ally.isNone() and !ally.eql(ctx.e)) {
-                addBastionBuff(ctx.g, ctx.e, ally, flat + bonus_ar * 0.12, flat + bonus_mr * 0.12);
-            }
+            const bar = @max(0.0, ctx.stats.armor - (def.base.armor + def.per.armor * lv_f));
+            const bmr = @max(0.0, ctx.stats.mr - (def.base.mr + def.per.mr * lv_f));
+            const flat = ([_]f32{ 20, 25, 30, 35, 40 })[c.rankIdx(ctx.spell.rank, 5)];
+            setStat(ctx.g, ctx.e, ctx.e, bastion_val, false, .{ .kind = .stats, .value = bastion_val, .stats = .{ .armor = flat + bar * 0.36, .mr = flat + bmr * 0.36 }, .time = 3.0, .src = ctx.e });
+            if (!ally.isNone() and !ally.eql(ctx.e)) setStat(ctx.g, ctx.e, ally, bastion_val, false, .{ .kind = .stats, .value = bastion_val, .stats = .{ .armor = flat + bar * 0.12, .mr = flat + bmr * 0.12 }, .time = 3.0, .src = ctx.e });
         },
         2 => {
             const idx = c.rankIdx(ctx.spell.rank, 5);
-            const dur = e_dur[idx];
+            const dur = ([_]f32{ 3.0, 3.25, 3.5, 3.75, 4.0 })[idx];
             const dir = c.dirTo(my_pos, ctx.cursor);
             d.f[4] = dur;
             d.f[5] = dir.angle();
-            d.f[6] = e_red[idx];
+            d.f[6] = ([_]f32{ 0.35, 0.40, 0.45, 0.50, 0.55 })[idx];
             d.u[5] = 0;
             ctx.g.fields.clearSlot(ctx.g, ctx.e, 2);
-            if (ctx.g.fields.spawnShieldWall(ctx.e, my_team, my_pos, dir.angle(), 160, dur)) |fidx| {
-                ctx.g.fields.list[fidx].slot = 2;
-            }
-            if (ctx.g.w.get(ctx.e, .buffs)) |b| {
-                b.add(.{ .kind = .ms, .value = 0.10, .time = dur, .src = ctx.e });
-            }
+            if (ctx.g.fields.spawnShieldWall(ctx.e, my_team, my_pos, dir.angle(), 160, dur)) |fidx| ctx.g.fields.list[fidx].slot = 2;
+            c.addBuff(ctx.g, ctx.e, .{ .kind = .ms, .value = 0.10, .time = dur, .src = ctx.e });
         },
         3 => {
-            const idx = c.rankIdx(ctx.spell.rank, 3);
-            const dmg = if (ctx.dmg > 0) ctx.dmg else r_base[idx] + ctx.stats.ap * 0.60;
-            const range = if (a.range > 0) a.range else 1200;
-            const half_w = if (a.radius > 0) a.radius else 115;
-            const speed = if (a.speed > 0) a.speed else 2200;
+            const dmg = if (ctx.dmg > 0) ctx.dmg else ([_]f32{ 150, 250, 350 })[c.rankIdx(ctx.spell.rank, 3)] + ctx.stats.ap * 0.60;
             const dir = c.dirTo(my_pos, ctx.cursor);
-            const angle = dir.angle();
             const slam_p = my_pos.add(dir.mul(70.0));
             d.f[7] = ctx.g.time;
-
-            ctx.g.emit(.{ .area = .{ .p = slam_p, .dir = angle, .radius = 200, .a = a, .src = ctx.e } });
-
-            _ = c.projectile.spawnLinear(ctx.g, .{
-                .src = ctx.e,
-                .team = my_team,
-                .start = my_pos.add(dir.mul(40.0)),
-                .dir = dir,
-                .speed = speed,
-                .range = range - 40.0,
-                .width = half_w,
-                .dmg = dmg,
-                .dtype = .magic,
-                .pierce = true,
-                .blockable = false,
-                .reflectable = false,
-                .ability = a,
-                .color = style.vfx_pal.ice,
-                .size = 75,
-                .vfx_slot = 3,
-            });
-
+            ctx.g.emit(.{ .area = .{ .p = slam_p, .dir = dir.angle(), .radius = 200, .a = a, .src = ctx.e } });
+            _ = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, a, dmg, .{ .start = my_pos.add(dir.mul(40.0)), .dir = dir, .speed = a.speed, .range = a.range - 40.0, .width = a.radius, .dtype = .magic, .pierce = true, .blockable = false, .reflectable = false, .color = c.style.vfx_pal.ice, .size = 75, .vfx_slot = 3 });
             ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
-            const seg_end = my_pos.add(dir.mul(range));
-            if (ctx.g.fields.spawnGroundZone(ctx.e, my_team, slam_p, half_w, 4.0, 0.25, 0, .magic)) |fidx| {
-                const f = &ctx.g.fields.list[fidx];
+            if (c.spawnZone(ctx.g, ctx.e, slam_p, a.radius, 4.0, .{ .tick_interval = 0.25, .slot = 3 })) |f| {
                 f.shape = .segment;
-                f.p = slam_p;
-                f.p2 = seg_end;
-                f.half_width = half_w;
-                f.dir = angle;
-                f.slot = 3;
+                f.p2 = my_pos.add(dir.mul(a.range));
+                f.half_width = a.radius;
+                f.dir = dir.angle();
             }
         },
         else => {},
     }
 }
 
+fn hasField(g: *c.Game, owner: c.Entity, kind: c.field.Kind, slot: u8, seg: bool) bool {
+    for (g.fields.list) |f| if (f.kind == kind and f.owner.eql(owner) and f.slot == slot and (!seg or f.shape == .segment)) return true;
+    return false;
+}
+
 test "braum kit" {
-    if (@hasField(data.HeroKind, "braum")) {
-        const g = try c.testDuel(@field(data.HeroKind, "braum"));
-        defer g.destroy();
-
-        const braum = g.player;
-        const enemy = g.heroes[1][0];
-        while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-        g.tick();
-        const bpos = c.posOf(g, braum);
-        g.teleport(enemy, bpos.add(.{ .x = 120, .y = 0 }));
-        const e_hp = g.w.get(enemy, .health).?;
-        const init_hp = e_hp.hp;
-
-        g.command(braum, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.12);
-        var saw_q_telegraph = false;
-        var fq_q = g.w.query(&.{ .fx });
-        while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
-            saw_q_telegraph = true;
-            break;
-        };
-        try c.std.testing.expect(saw_q_telegraph);
-        c.runSim(g, 0.32);
-        try c.std.testing.expect(e_hp.hp < init_hp);
-        try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
-        try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stats));
-
-        for (0..3) |_| {
-            g.command(braum, .{ .attack = enemy });
-            c.runSim(g, 1.15);
-        }
-        try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stun));
-        const mod = modifyBasicAttack(g, braum, g.w.get(braum, .hero).?, enemy);
-        try c.std.testing.expect(mod.magic_bonus > 0);
-
-        const ally = g.heroes[0][1];
-        g.teleport(ally, bpos.add(.{ .x = 0, .y = 300 }));
-        g.command(braum, .{ .cast = .{ .slot = 1, .at = c.posOf(g, ally) } });
-        c.runSim(g, 0.10);
-        try c.std.testing.expect(g.w.get(braum, .mover).?.dash_arc_h > 1.5);
-        try c.std.testing.expect(g.w.get(braum, .buffs).?.has(.stats));
-        try c.std.testing.expect(g.w.get(ally, .buffs).?.has(.stats));
-        c.runSim(g, 0.35);
-
-        g.command(braum, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.10);
-        const bh = g.w.get(braum, .hero).?;
-        try c.std.testing.expect(ghost(bh));
-        try c.std.testing.expect(g.w.get(braum, .buffs).?.has(.ms));
-        try c.std.testing.expect(damageMult(g, braum, bh, .physical) < 1.0);
-        var has_e_wall = false;
-        for (g.fields.list) |f| if (f.kind == .intercept_first_proj and f.owner.eql(braum) and f.slot == 2) {
-            has_e_wall = true;
-            break;
-        };
-        try c.std.testing.expect(has_e_wall);
-
-        g.teleport(enemy, c.posOf(g, braum).add(.{ .x = 300, .y = 0 }));
-        g.command(braum, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.20);
-        var saw_r_telegraph = false;
-        var fq_r = g.w.query(&.{ .fx });
-        while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == def.abilities[3].range) {
-            saw_r_telegraph = true;
-            break;
-        };
-        try c.std.testing.expect(saw_r_telegraph);
-        c.runSim(g, 0.55);
-        try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.knockup));
-        var has_zone = false;
-        for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(braum) and f.slot == 3 and f.shape == .segment) {
-            has_zone = true;
-            break;
-        };
-        try c.std.testing.expect(has_zone);
+    var r = try c.Rig.init(.braum);
+    defer r.deinit();
+    const expect = c.std.testing.expect;
+    const bh = c.hero(r.g, r.me).?;
+    r.maxFoe();
+    const bp = r.myPos();
+    r.foeAt(bp.x + 120, bp.y);
+    const hp0 = r.foeHp(r.foe);
+    r.cast(0, r.foePos());
+    r.run(0.12);
+    try expect(r.hasFx(.telegraph_rect));
+    r.run(0.32);
+    try expect(r.foeHp(r.foe) < hp0 and r.hasBuff(r.foe, .slow) and r.hasBuff(r.foe, .stats));
+    for (0..3) |_| {
+        r.attack(r.foe);
+        r.run(1.15);
     }
+    try expect(r.hasBuff(r.foe, .stun) and modifyBasicAttack(r.g, r.me, bh, r.foe).magic_bonus > 0);
+    r.g.teleport(r.ally, bp.add(.{ .x = 0, .y = 300 }));
+    r.cast(1, c.posOf(r.g, r.ally));
+    r.run(0.10);
+    try expect(c.mov(r.g, r.me).?.dash_arc_h > 1.5 and r.hasBuff(r.me, .stats) and r.hasBuff(r.ally, .stats));
+    r.run(0.35);
+    r.cast(2, r.foePos());
+    r.run(0.10);
+    try expect(ghost(bh) and r.hasBuff(r.me, .ms) and damageMult(bh, .physical) < 1.0 and hasField(r.g, r.me, .intercept_first_proj, 2, false));
+    r.foeAt(r.myPos().x + 300, r.myPos().y);
+    r.cast(3, r.foePos());
+    r.run(0.20);
+    try expect(blk: {
+        var fq = r.g.w.query(&.{.fx});
+        while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == def.abilities[3].range) break :blk true;
+        break :blk false;
+    });
+    r.run(0.55);
+    try expect(r.hasBuff(r.foe, .knockup) and hasField(r.g, r.me, .ground_zone, 3, true));
 }

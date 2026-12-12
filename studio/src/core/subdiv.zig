@@ -3,7 +3,6 @@ const math = @import("ui_kit").math;
 const qm = @import("quadmesh.zig");
 const Vec3 = math.Vec3;
 const Vertex = qm.Vertex;
-const Quad = qm.Quad;
 const QuadMesh = qm.QuadMesh;
 
 const EdgeKey = struct { a: u32, b: u32 };
@@ -11,35 +10,17 @@ fn makeKey(u: u32, v: u32) EdgeKey {
     return if (u < v) .{ .a = u, .b = v } else .{ .a = v, .b = u };
 }
 
-const EdgeInfo = struct {
-    f0: u32,
-    f1: ?u32 = null,
-    crease: f32 = 0,
-    edge_vert: u32 = 0,
-};
+const EdgeInfo = struct { f0: u32, f1: ?u32 = null, crease: f32 = 0, edge_vert: u32 = 0 };
 
-fn lerpVert(a: Vertex, b: Vertex, t: f32) Vertex {
-    var r: Vertex = undefined;
-    r.pos = a.pos.mul(1 - t).add(b.pos.mul(t));
-    r.uv = .{ a.uv[0] * (1 - t) + b.uv[0] * t, a.uv[1] * (1 - t) + b.uv[1] * t };
-    r.outline_w = a.outline_w * (1 - t) + b.outline_w * t;
-    r.spec = a.spec * (1 - t) + b.spec * t;
-    r.extra = a.extra * (1 - t) + b.extra * t;
-    mergeWeights(&r, &.{ a, b }, &.{ 1 - t, t });
-    return r;
-}
-
-fn avg4Vert(v0: Vertex, v1: Vertex, v2: Vertex, v3: Vertex) Vertex {
-    var r: Vertex = undefined;
-    r.pos = v0.pos.add(v1.pos).add(v2.pos).add(v3.pos).mul(0.25);
-    r.uv = .{
-        (v0.uv[0] + v1.uv[0] + v2.uv[0] + v3.uv[0]) * 0.25,
-        (v0.uv[1] + v1.uv[1] + v2.uv[1] + v3.uv[1]) * 0.25,
-    };
-    r.outline_w = (v0.outline_w + v1.outline_w + v2.outline_w + v3.outline_w) * 0.25;
-    r.spec = (v0.spec + v1.spec + v2.spec + v3.spec) * 0.25;
-    r.extra = (v0.extra + v1.extra + v2.extra + v3.extra) * 0.25;
-    mergeWeights(&r, &.{ v0, v1, v2, v3 }, &.{ 0.25, 0.25, 0.25, 0.25 });
+fn blendVerts(srcs: []const Vertex, factors: []const f32) Vertex {
+    var r: Vertex = .{ .pos = .{}, .uv = .{ 0, 0 }, .outline_w = 0, .spec = 0, .extra = 0 };
+    for (srcs, factors) |sv, f| {
+        r.pos = r.pos.add(sv.pos.mul(f));
+        r.uv[0] += sv.uv[0] * f;
+        r.uv[1] += sv.uv[1] * f;
+        inline for (.{ "outline_w", "spec", "extra" }) |fnm| @field(r, fnm) += @field(sv, fnm) * f;
+    }
+    mergeWeights(&r, srcs, factors);
     return r;
 }
 
@@ -53,13 +34,11 @@ fn mergeWeights(dst: *Vertex, srcs: []const Vertex, factors: []const f32) void {
             if (w <= 1e-5) continue;
             const b = sv.bones[k];
             var found = false;
-            for (0..n) |j| {
-                if (acc_b[j] == b) {
-                    acc_w[j] += w;
-                    found = true;
-                    break;
-                }
-            }
+            for (0..n) |j| if (acc_b[j] == b) {
+                acc_w[j] += w;
+                found = true;
+                break;
+            };
             if (!found and n < 16) {
                 acc_b[n] = b;
                 acc_w[n] = w;
@@ -85,27 +64,18 @@ fn mergeWeights(dst: *Vertex, srcs: []const Vertex, factors: []const f32) void {
     }
     if (total > 1e-6) {
         for (&dst.weights) |*w| w.* /= total;
-    } else {
-        dst.weights[0] = 1;
-    }
+    } else dst.weights[0] = 1;
 }
 
 pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
     const nv = src.verts.items.len;
     const nf = src.quads.items.len;
-
     var out = QuadMesh.init(gpa);
     errdefer out.deinit();
-
     try out.verts.resize(gpa, nv + nf);
 
     for (src.quads.items, 0..) |q, fi| {
-        out.verts.items[nv + fi] = avg4Vert(
-            src.verts.items[q.v[0]],
-            src.verts.items[q.v[1]],
-            src.verts.items[q.v[2]],
-            src.verts.items[q.v[3]],
-        );
+        out.verts.items[nv + fi] = blendVerts(&.{ src.verts.items[q.v[0]], src.verts.items[q.v[1]], src.verts.items[q.v[2]], src.verts.items[q.v[3]] }, &.{ 0.25, 0.25, 0.25, 0.25 });
     }
 
     var edges = std.AutoHashMap(EdgeKey, EdgeInfo).init(gpa);
@@ -114,8 +84,7 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
 
     for (src.quads.items, 0..) |q, fi| {
         for (0..4) |e| {
-            const key = makeKey(q.v[e], q.v[(e + 1) % 4]);
-            const gop = try edges.getOrPut(key);
+            const gop = try edges.getOrPut(makeKey(q.v[e], q.v[(e + 1) % 4]));
             if (!gop.found_existing) {
                 gop.value_ptr.* = .{ .f0 = @intCast(fi), .crease = q.crease[e] };
             } else {
@@ -125,38 +94,9 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         }
     }
 
-    var eit = edges.iterator();
-    while (eit.next()) |entry| {
-        const k = entry.key_ptr.*;
-        const info = entry.value_ptr;
-        const va = src.verts.items[k.a];
-        const vb = src.verts.items[k.b];
-        var ev = lerpVert(va, vb, 0.5);
-        if (info.f1) |f1| {
-            const fp0 = out.verts.items[nv + info.f0].pos;
-            const fp1 = out.verts.items[nv + f1].pos;
-            const smooth_pos = va.pos.add(vb.pos).add(fp0).add(fp1).mul(0.25);
-            const sharp_pos = ev.pos;
-            const cr = std.math.clamp(info.crease, 0, 1);
-            ev.pos = smooth_pos.mul(1 - cr).add(sharp_pos.mul(cr));
-        }
-        info.edge_vert = try out.addVert(ev);
-    }
-
-    const VAcc = struct {
-        f_sum: Vec3 = .{},
-        f_cnt: u32 = 0,
-        r_sum: Vec3 = .{},
-        e_cnt: u32 = 0,
-        b_sum: Vec3 = .{},
-        b_cnt: u32 = 0,
-        c_sum: Vec3 = .{},
-        c_cnt: u32 = 0,
-        c_wt: f32 = 0,
-    };
-    const acc = try gpa.alloc(VAcc, nv);
+    const VAcc = struct { f_sum: Vec3 = .{}, f_cnt: u32 = 0, r_sum: Vec3 = .{}, e_cnt: u32 = 0, b_sum: Vec3 = .{}, b_cnt: u32 = 0, c_sum: Vec3 = .{}, c_cnt: u32 = 0, c_wt: f32 = 0 };
+    const acc = try @import("jobs.zig").allocFill(VAcc, gpa, nv, .{});
     defer gpa.free(acc);
-    @memset(acc, .{});
 
     for (src.quads.items, 0..) |q, fi| {
         const fp = out.verts.items[nv + fi].pos;
@@ -166,11 +106,20 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         }
     }
 
-    var eit2 = edges.iterator();
-    while (eit2.next()) |entry| {
+    var eit = edges.iterator();
+    while (eit.next()) |entry| {
         const k = entry.key_ptr.*;
-        const info = entry.value_ptr.*;
-        const mid = src.verts.items[k.a].pos.add(src.verts.items[k.b].pos).mul(0.5);
+        const info = entry.value_ptr;
+        const va = src.verts.items[k.a];
+        const vb = src.verts.items[k.b];
+        var ev = blendVerts(&.{ va, vb }, &.{ 0.5, 0.5 });
+        if (info.f1) |f1| {
+            const smooth_pos = va.pos.add(vb.pos).add(out.verts.items[nv + info.f0].pos).add(out.verts.items[nv + f1].pos).mul(0.25);
+            const cr = std.math.clamp(info.crease, 0, 1);
+            ev.pos = smooth_pos.mul(1 - cr).add(ev.pos.mul(cr));
+        }
+        info.edge_vert = try out.addVert(ev);
+        const mid = va.pos.add(vb.pos).mul(0.5);
         for ([2]u32{ k.a, k.b }) |vi| {
             const other = if (vi == k.a) k.b else k.a;
             acc[vi].r_sum = acc[vi].r_sum.add(mid);
@@ -191,22 +140,18 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         const a = acc[vi];
         if (a.b_cnt == 2) {
             v.pos = v.pos.mul(0.75).add(a.b_sum.mul(0.125));
-        } else if (a.b_cnt > 2) {
-        } else if (a.f_cnt >= 3 and a.e_cnt == a.f_cnt) {
+        } else if (a.b_cnt <= 2 and a.f_cnt >= 3 and a.e_cnt == a.f_cnt) {
             const n: f32 = @floatFromInt(a.f_cnt);
             const F = a.f_sum.mul(1.0 / n);
             const R = a.r_sum.mul(1.0 / n);
             const smooth_pos = F.add(R.mul(2.0)).add(v.pos.mul(n - 3.0)).mul(1.0 / n);
             if (a.c_cnt == 2) {
                 const cr = std.math.clamp(a.c_wt * 0.5, 0, 1);
-                const crease_pos = v.pos.mul(0.75).add(a.c_sum.mul(0.125));
-                v.pos = smooth_pos.mul(1 - cr).add(crease_pos.mul(cr));
+                v.pos = smooth_pos.mul(1 - cr).add(v.pos.mul(0.75).add(a.c_sum.mul(0.125)).mul(cr));
             } else if (a.c_cnt >= 3) {
                 const cr = std.math.clamp(a.c_wt / @as(f32, @floatFromInt(a.c_cnt)), 0, 1);
                 v.pos = smooth_pos.mul(1 - cr).add(v.pos.mul(cr));
-            } else {
-                v.pos = smooth_pos;
-            }
+            } else v.pos = smooth_pos;
         }
         out.verts.items[vi] = v;
     }
@@ -223,11 +168,7 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         }
         for (0..4) |i| {
             const prev = (i + 3) % 4;
-            out.quads.appendAssumeCapacity(.{
-                .v = .{ q.v[i], e_idx[i], f_idx, e_idx[prev] },
-                .crease = .{ e_cr[i], 0, 0, e_cr[prev] },
-                .region = q.region,
-            });
+            out.quads.appendAssumeCapacity(.{ .v = .{ q.v[i], e_idx[i], f_idx, e_idx[prev] }, .crease = .{ e_cr[i], 0, 0, e_cr[prev] }, .region = q.region });
         }
     }
     return out;

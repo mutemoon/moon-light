@@ -1,8 +1,12 @@
 const c = @import("common.zig");
-const std = c.std;
-const Vec2 = c.Vec2;
-const Game = c.Game;
-const Entity = c.Entity;
+
+const K = .{ .q_r = @as(f32, 365.0), .w_p = @as(f32, 501.0), .w_a = @as(f32, 502.0), .e_rad = @as(f32, 375.0), .r_dur = @as(f32, 1.5) };
+const q_pct = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
+const w_as = [5]f32{ 0.70, 0.80, 0.90, 1.00, 1.10 };
+const w_ms = [5]f32{ 0.35, 0.425, 0.50, 0.575, 0.65 };
+const e_dr = [5]f32{ 0.35, 0.40, 0.45, 0.50, 0.55 };
+const r_strikes = [3]f32{ 0.25, 0.75, 1.25 };
+const r_flurry = [4]f32{ 0.28, 0.56, 0.84, 1.12 };
 
 pub const def: c.data.HeroDef = .{
     .name = "沃里克",
@@ -14,144 +18,51 @@ pub const def: c.data.HeroDef = .{
     .per = .{ .hp = 100, .mp = 35, .hp_regen = 0.15, .mp_regen = 0.12, .ad = 3.0, .armor = 4.4, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
     .abilities = .{
-        .{
-            .style = .arc_slash,
-            .windup = 0.18,
-            .recover = 0.10,
-            .name = "野兽撕咬",
-            .desc = "撕咬 365 码内敌人造成最大生命%与双加成魔伤并回复 25–75% 伤害；越过目标施放则跳至其身后",
-            .kind = .special,
-            .cd = 8,
-            .cd_per = 0.5,
-            .mana = 80,
-            .ad = 1.20,
-            .ap = 1.00,
-            .dtype = .magic,
-            .range = q_range,
-            .radius = 120,
-        },
-        .{
-            .style = .buff_haste,
-            .windup = 0.10,
-            .recover = 0.05,
-            .name = "血猎",
-            .desc = "被动感知全图低血量敌人获 70–110% 攻速与 35–65% 移速（25% 血量以下翻倍）；主动立即唤醒狩猎 8 秒",
-            .kind = .special,
-            .cd = 80,
-            .cd_per = 10,
-            .mana = 55,
-            .range = 20000,
-        },
-        .{
-            .style = .buff_shield,
-            .windup = 0,
-            .recover = 0,
-            .name = "原始咆哮",
-            .desc = "2.5 秒内获得 35–55% 伤害减免；重施或期满时恐惧并减速周围 375 码敌人",
-            .kind = .special,
-            .cd = 15,
-            .cd_per = 1,
-            .mana = 40,
-            .radius = e_radius,
-            .cc = .fear,
-            .cc_amt = 1,
-            .cc_dur = e_fear_dur,
-        },
-        .{
-            .style = .ult_control,
-            .windup = 0.10,
-            .recover = 0.10,
-            .name = "无尽撕咬",
-            .desc = "不可阻挡地飞扑 250% 移速距离，压制首位命中英雄 1.5 秒并撕咬造成魔伤与 100% 等额治疗",
-            .kind = .special,
-            .cd = 110,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 175,
-            .dmg_per = 175,
-            .dtype = .magic,
-            .range = 850,
-            .radius = 110,
-            .cc = .suppress,
-            .cc_amt = 1,
-            .cc_dur = r_suppress_dur,
-        },
+        .{ .style = .arc_slash, .windup = 0.18, .recover = 0.10, .name = "野兽撕咬", .desc = "撕咬 365 码内敌人造成最大生命%与双加成魔伤并回复 25–75% 伤害；越过目标施放则跳至其身后", .kind = .special, .cd = 8, .cd_per = 0.5, .mana = 80, .ad = 1.20, .ap = 1.00, .dtype = .magic, .range = K.q_r, .radius = 120 },
+        .{ .style = .buff_haste, .windup = 0.10, .recover = 0.05, .name = "血猎", .desc = "被动感知全图低血量敌人获 70–110% 攻速与 35–65% 移速（25% 血量以下翻倍）；主动立即唤醒狩猎 8 秒", .kind = .special, .cd = 80, .cd_per = 10, .mana = 55, .range = 20000 },
+        .{ .style = .buff_shield, .windup = 0, .recover = 0, .name = "原始咆哮", .desc = "2.5 秒内获得 35–55% 伤害减免；重施或期满时恐惧并减速周围 375 码敌人", .kind = .special, .cd = 15, .cd_per = 1, .mana = 40, .radius = K.e_rad, .cc = .fear, .cc_amt = 1, .cc_dur = 1.0 },
+        .{ .style = .ult_control, .windup = 0.10, .recover = 0.10, .name = "无尽撕咬", .desc = "不可阻挡地飞扑 250% 移速距离，压制首位命中英雄 1.5 秒并撕咬造成魔伤与 100% 等额治疗", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .dmg = 175, .dmg_per = 175, .dtype = .magic, .range = 850, .radius = 110, .cc = .suppress, .cc_amt = 1, .cc_dur = K.r_dur },
     },
     .visual_base = .sett,
-    .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .boots, .botrk, .steelcaps, .stridebreaker, .spirit_visage, .deaths_dance, .thornmail },
 };
 
-const q_range: f32 = 365.0;
-const q_pct_table = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
-const q_heal_table = [5]f32{ 0.25, 0.375, 0.50, 0.625, 0.75 };
-const w_active_dur: f32 = 8.0;
-const w_passive_tag: f32 = 501.0;
-const w_active_tag: f32 = 502.0;
-const w_as_table = [5]f32{ 0.70, 0.80, 0.90, 1.00, 1.10 };
-const w_ms_table = [5]f32{ 0.35, 0.425, 0.50, 0.575, 0.65 };
-const e_dur: f32 = 2.5;
-const e_radius: f32 = 375.0;
-const e_dr_table = [5]f32{ 0.35, 0.40, 0.45, 0.50, 0.55 };
-const e_fear_dur: f32 = 1.0;
-const e_slow_amt: f32 = 0.35;
-const e_slow_dur: f32 = 1.5;
-const r_suppress_dur: f32 = 1.5;
-const r_strike_times = [3]f32{ 0.25, 0.75, 1.25 };
-const r_flurry_times = [4]f32{ 0.28, 0.56, 0.84, 1.12 };
-
-fn findMark(b: *const c.comp.Buffs, src: Entity, tag: f32) ?usize {
-    for (b.list, 0..) |x, i| {
-        if (x.kind == .stats and x.dur == tag and x.src.eql(src) and x.time > 0) return i;
-    }
+fn findMark(b: *const c.comp.Buffs, src: c.Entity, tag: f32) ?usize {
+    for (b.list, 0..) |x, i| if (x.kind == .stats and x.dur == tag and x.src.eql(src) and x.time > 0) return i;
     return null;
 }
-
-fn setMark(b: *c.comp.Buffs, src: Entity, tag: f32, val: f32, dur: f32) void {
+fn markBuff(b: *c.comp.Buffs, src: c.Entity, tag: f32, dur: f32) void {
     if (findMark(b, src, tag)) |idx| {
-        b.list[idx].value = val;
-        b.list[idx].time = dur;
-        return;
-    }
-    b.add(.{ .kind = .stats, .value = val, .time = dur, .dur = tag, .src = src });
+        if (dur > 0) {
+            b.list[idx].value = tag;
+            b.list[idx].time = dur;
+        } else {
+            b.list[idx] = .{};
+            b.settle();
+        }
+    } else if (dur > 0) b.add(.{ .kind = .stats, .value = tag, .time = dur, .dur = tag, .src = src });
 }
-
-fn clearMark(b: *c.comp.Buffs, src: Entity, tag: f32) void {
-    if (findMark(b, src, tag)) |idx| {
-        b.list[idx] = .{};
-        b.settle();
-    }
-}
-
 fn bonusAdOf(h: *const c.comp.Hero, st: c.data.Stats) f32 {
-    const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, st.ad - base_ad);
+    return @max(0.0, st.ad - (def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1))));
 }
-
 fn passiveMagicDamage(h: *const c.comp.Hero, st: c.data.Stats) f32 {
-    const base = c.effect.levelLerp(h.level, 6.0, 50.0);
-    return base + 0.15 * bonusAdOf(h, st) + 0.10 * st.ap;
+    return c.effect.levelLerp(h.level, 6.0, 50.0) + 0.15 * bonusAdOf(h, st) + 0.10 * st.ap;
 }
-
 fn passiveHealMult(hp: *const c.comp.Health) f32 {
     if (hp.max <= 0) return 0;
     const frac = hp.hp / hp.max;
-    if (frac >= 0.50) return 0;
-    const t = std.math.clamp((0.50 - frac) / 0.25, 0.0, 1.0);
-    return 1.0 + 1.5 * t;
+    return if (frac >= 0.50) 0 else 1.0 + 1.5 * c.std.math.clamp((0.50 - frac) / 0.25, 0.0, 1.0);
 }
-
-fn findQTarget(g: *Game, e: Entity, pos: Vec2, cursor: Vec2) Entity {
+fn findQTarget(g: *c.Game, e: c.Entity, pos: c.Vec2, cursor: c.Vec2) c.Entity {
     const team = c.teamOf(g, e);
-    var best: Entity = .none;
-    var best_cd: f32 = std.math.floatMax(f32);
+    var best: c.Entity = .none;
+    var best_cd: f32 = c.std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (u.kind.structure() or !g.targetable(r.e, team) or c.kits.realmIsolated(g, e, r.e)) continue;
         const tp = r.get(.pos).p;
-        if (tp.dist(pos) - u.radius > q_range) continue;
+        if (u.kind.structure() or !g.targetable(r.e, team) or c.kits.realmIsolated(g, e, r.e) or tp.dist(pos) - u.radius > K.q_r) continue;
         const cd = tp.dist(cursor);
         if (cd < best_cd) {
             best_cd = cd;
@@ -160,560 +71,317 @@ fn findQTarget(g: *Game, e: Entity, pos: Vec2, cursor: Vec2) Entity {
     }
     return best;
 }
-
-fn releaseE(g: *Game, e: Entity, h: *c.comp.Hero) void {
+fn releaseE(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[1] == 0) return;
     const saved_cd = d.f[2];
     d.u[1] = 0;
-    d.f[1] = 0;
-    d.f[2] = 0;
+    d.f[1..3].* = .{ 0, 0 };
     h.cd[2] = saved_cd;
     h.cd_max[2] = saved_cd;
-
     const pos = c.posOf(g, e);
-    const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos, e_radius, .{});
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
-    for (targets.slice()) |dst| {
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = K.e_rad, .a = &def.abilities[2], .src = e } });
+    for (c.effect.queryCircle(g, e, c.teamOf(g, e), pos, K.e_rad, .{}).slice()) |dst| {
         if (c.kits.realmIsolated(g, e, dst)) continue;
-        _ = c.effect.applyCc(g, e, dst, .fear, e_fear_dur, 1.0);
-        _ = c.effect.applyCc(g, e, dst, .slow, e_slow_dur, e_slow_amt);
+        _ = c.applyCc(g, e, dst, .fear, 1.0, 1.0);
+        _ = c.applyCc(g, e, dst, .slow, 1.5, 0.35);
     }
 }
-
-fn startSuppress(g: *Game, e: Entity, h: *c.comp.Hero, tgt: Entity) void {
+fn startSuppress(g: *c.Game, e: c.Entity, h: *c.comp.Hero, tgt: c.Entity) void {
     const d = c.dyn(h);
-    if (g.w.get(e, .mover)) |m| {
+    if (c.mov(g, e)) |m| {
         m.dash_t = 0;
         m.dash_slot = 255;
         c.movement.stop(m);
     }
-    if (g.w.get(e, .pos)) |pos| {
+    if (c.pos(g, e)) |pos| {
         pos.p = c.kits.clampPos(g, e, g.nav.snap(pos.p));
         pos.face = c.dirTo(pos.p, c.posOf(g, tgt)).angle();
     }
     d.u[2] = 2;
-    d.ent[0] = tgt;
-    d.f[3] = r_suppress_dur;
-    d.f[5] = 0;
     d.u[4] = 0;
     d.u[6] = 0;
-    h.cast_lock = @max(h.cast_lock, r_suppress_dur);
-    _ = c.effect.applyCc(g, e, tgt, .suppress, r_suppress_dur, 1.0);
-    const dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle();
-    g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = dir, .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
+    d.ent[0] = tgt;
+    d.f[3] = K.r_dur;
+    d.f[5] = 0;
+    h.cast_lock = @max(h.cast_lock, K.r_dur);
+    _ = c.applyCc(g, e, tgt, .suppress, K.r_dur, 1.0);
+    g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle(), .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+fn stopR(d: *c.kits.DynState, h: ?*c.comp.Hero, zero_flurry: bool) void {
+    d.u[2] = 0;
+    d.u[6] = 0;
+    d.f[3] = 0;
+    if (zero_flurry) d.f[4..6].* = .{ 0, 0 };
+    d.ent[0] = .none;
+    if (h) |hp| hp.cast_lock = 0;
+}
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    const u = g.w.get(e, .unit) orelse return;
-
-    if (d.u[5] > 0) {
-        const m = g.w.get(e, .mover);
-        if (m == null or m.?.dash_t <= 0 or m.?.dash_slot != 0) d.u[5] = 0;
-    }
-
-    if (d.f[0] > 0) {
-        d.f[0] = @max(0.0, d.f[0] - c.dt);
-        if (d.f[0] <= 0) d.ent[1] = .none;
-    }
+    const u = c.unit(g, e) orelse return;
+    if (d.u[5] > 0 and (if (c.mov(g, e)) |m| m.dash_t <= 0 or m.dash_slot != 0 else true)) d.u[5] = 0;
+    if (c.tickWindow(&d.f[0])) d.ent[1] = .none;
     var tier: u8 = 0;
     if (h.rank[1] > 0) {
         if (d.f[0] > 0) tier = 1;
         for (g.heroes[1 - u.team]) |fe| {
-            const fb = g.w.get(fe, .buffs);
-            if (g.aliveUnit(fe) == null) {
-                if (fb) |b| {
-                    clearMark(b, e, w_passive_tag);
-                    clearMark(b, e, w_active_tag);
-                }
-                continue;
-            }
-            const ehp = g.w.get(fe, .health) orelse continue;
-            if (ehp.max <= 0) continue;
-            const frac = ehp.hp / ehp.max;
-            if (frac <= 0.25) {
-                tier = 2;
-            } else if (frac < 0.50) {
-                tier = @max(tier, 1);
-            }
-            if (fb) |b| {
-                if (frac < 0.50) {
-                    setMark(b, e, w_passive_tag, w_passive_tag, 0.30);
-                    clearMark(b, e, w_active_tag);
-                } else {
-                    clearMark(b, e, w_passive_tag);
-                    if (d.f[0] > 0 and d.ent[1].eql(fe)) {
-                        setMark(b, e, w_active_tag, w_active_tag, 0.30);
-                    } else {
-                        clearMark(b, e, w_active_tag);
-                    }
-                }
+            var p_dur: f32 = 0;
+            var a_dur: f32 = 0;
+            if (g.aliveUnit(fe) != null) if (c.hp(g, fe)) |ehp| {
+                if (ehp.max <= 0) continue;
+                const frac = ehp.hp / ehp.max;
+                if (frac <= 0.25) tier = 2 else if (frac < 0.50) tier = @max(tier, 1);
+                if (frac < 0.50) p_dur = 0.30 else if (d.f[0] > 0 and d.ent[1].eql(fe)) a_dur = 0.30;
+            };
+            if (c.buf(g, fe)) |b| {
+                markBuff(b, e, K.w_p, p_dur);
+                markBuff(b, e, K.w_a, a_dur);
             }
         }
     }
     d.u[0] = tier;
-
-    if (d.u[1] > 0) {
-        d.f[1] -= c.dt;
-        if (d.f[1] <= 0) releaseE(g, e, h);
-    }
-
+    if (d.u[1] > 0 and c.tickWindow(&d.f[1])) releaseE(g, e, h);
     if (d.u[2] == 1) {
         const pos = c.posOf(g, e);
         const hit = c.nearestHero(g, e, pos, 110.0);
-        if (!hit.isNone()) {
-            startSuppress(g, e, h, hit);
-        } else {
-            d.f[3] -= c.dt;
-            const m = g.w.get(e, .mover);
-            if (d.f[3] <= 0 or (m != null and m.?.dash_t <= 0)) {
-                const edge_hit = c.nearestHero(g, e, pos, 130.0);
-                if (!edge_hit.isNone()) {
-                    startSuppress(g, e, h, edge_hit);
-                } else {
-                    d.u[2] = 0;
-                    d.f[3] = 0;
-                    d.f[4] = 0;
-                }
-            }
+        if (!hit.isNone()) return startSuppress(g, e, h, hit);
+        d.f[3] -= c.dt;
+        if (d.f[3] <= 0 or (if (c.mov(g, e)) |m| m.dash_t <= 0 else false)) {
+            const edge_hit = c.nearestHero(g, e, pos, 130.0);
+            if (!edge_hit.isNone()) return startSuppress(g, e, h, edge_hit);
+            d.u[2] = 0;
+            d.f[3..5].* = .{ 0, 0 };
         }
     } else if (d.u[2] == 2) {
         const tgt = d.ent[0];
-        if (g.aliveUnit(tgt) == null or (if (g.w.get(e, .buffs)) |b| c.effect.blocksCast(b) else false)) {
-            d.u[2] = 0;
-            d.f[3] = 0;
-            d.u[6] = 0;
-            d.ent[0] = .none;
-            h.cast_lock = 0;
-            return;
-        }
+        if (g.aliveUnit(tgt) == null or (if (c.buf(g, e)) |b| c.effect.blocksCast(b) else false)) return stopR(d, h, false);
         d.f[3] -= c.dt;
         d.f[5] += c.dt;
-        const st = g.w.get(e, .stats).?.*;
-        const tst = g.w.get(tgt, .stats).?.*;
-        while (d.u[4] < 3 and d.f[5] >= r_strike_times[d.u[4]]) {
+        const st = c.st(g, e).?.*;
+        const tst = c.st(g, tgt).?.*;
+        while (d.u[4] < 3 and d.f[5] >= r_strikes[d.u[4]]) {
             d.u[4] += 1;
             const chunk = d.f[4] / 3.0;
             g.hit(.{ .src = e, .dst = tgt, .amount = chunk, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-            const mitigated = c.combat.mitigate(chunk, .magic, st, tst);
-            _ = c.effect.healUnit(g, e, e, mitigated);
+            _ = c.healUnit(g, e, e, c.combat.mitigate(chunk, .magic, st, tst));
         }
-        while (d.u[6] < r_flurry_times.len and d.f[5] >= r_flurry_times[d.u[6]]) {
+        while (d.u[6] < r_flurry.len and d.f[5] >= r_flurry[d.u[6]]) {
             d.u[6] += 1;
-            const v_idx: u8 = if (d.u[6] % 2 == 1) 1 else 2;
-            const dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle();
-            g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = dir, .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = v_idx } });
+            g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle(), .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = if (d.u[6] % 2 == 1) 1 else 2 } });
         }
-        if (d.f[3] <= 0) {
-            d.u[2] = 0;
-            d.f[3] = 0;
-            d.f[4] = 0;
-            d.f[5] = 0;
-            d.u[6] = 0;
-            d.ent[0] = .none;
-        }
+        if (d.f[3] <= 0) stopR(d, null, true);
     }
 }
-
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     const d = c.dynConst(h);
     if (d.u[0] == 0 or h.rank[1] == 0) return;
     const r_idx = c.rankIdx(h.rank[1], 5);
     const mult: f32 = if (d.u[0] >= 2) 2.0 else 1.0;
-    s.as_pct += w_as_table[r_idx] * mult;
-    s.ms *= 1.0 + w_ms_table[r_idx] * mult;
+    s.as_pct += w_as[r_idx] * mult;
+    s.ms *= 1.0 + w_ms[r_idx] * mult;
 }
-
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     return switch (slot) {
-        0 => 80.0 + 5.0 * @as(f32, @floatFromInt(h.rank[0] -| 1)),
+        0 => c.manaLinear(h.rank[0], 80.0, 5.0),
         1 => 55.0,
         2 => if (c.dynConst(h).u[1] > 0) 0.0 else 40.0,
         3 => 100.0,
         else => 0.0,
     };
 }
-
-pub fn damageMult(g: *const Game, dst: Entity, h: *const c.comp.Hero, dtype: c.data.DamageType) f32 {
-    _ = g;
-    _ = dst;
-    _ = dtype;
+pub fn damageMult(_: *const c.Game, _: c.Entity, h: *const c.comp.Hero, _: c.data.DamageType) f32 {
     const d = c.dynConst(h);
-    if (d.u[1] == 0) return 1.0;
-    return 1.0 - e_dr_table[c.rankIdx(d.u[1], 5)];
+    return if (d.u[1] == 0) 1.0 else 1.0 - e_dr[c.rankIdx(d.u[1], 5)];
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    _ = target;
-    const st = g.w.get(e, .stats) orelse return .{};
-    return .{ .magic_bonus = passiveMagicDamage(h, st.*) };
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) c.kit_api.BasicAttackMod {
+    return .{ .magic_bonus = passiveMagicDamage(h, (c.st(g, e) orelse return .{}).*) };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    const tu = g.aliveUnit(target) orelse return;
-    if (tu.kind.structure()) return;
-    const hp = g.w.get(e, .health) orelse return;
-    const mult = passiveHealMult(hp);
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    if ((g.aliveUnit(target) orelse return).kind.structure()) return;
+    const mult = passiveHealMult(c.hp(g, e) orelse return);
     if (mult <= 0) return;
-    const st = (g.w.get(e, .stats) orelse return).*;
-    const tst = (g.w.get(target, .stats) orelse return).*;
-    const dealt = c.combat.mitigate(passiveMagicDamage(h, st), .magic, st, tst);
-    _ = c.effect.healUnit(g, e, e, dealt * mult);
+    const st = (c.st(g, e) orelse return).*;
+    const tst = (c.st(g, target) orelse return).*;
+    _ = c.healUnit(g, e, e, c.combat.mitigate(passiveMagicDamage(h, st), .magic, st, tst) * mult);
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    _ = h;
-    if (slot == 0) {
-        const pos = c.posOf(g, e);
-        return !findQTarget(g, e, pos, cursor orelse pos).isNone();
-    }
-    return true;
+pub fn canCast(g: *c.Game, e: c.Entity, _: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
+    if (slot != 0) return true;
+    const pos = c.posOf(g, e);
+    return !findQTarget(g, e, pos, cursor orelse pos).isNone();
 }
-
-pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) bool {
-    _ = cursor;
-    if (slot != 2) return false;
-    const d = c.dyn(h);
-    if (d.u[1] == 0) return false;
-    if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, _: c.Vec2) bool {
+    if (slot != 2 or c.dyn(h).u[1] == 0) return false;
+    if (c.buf(g, e)) |b| if (c.effect.blocksCast(b)) return false;
     releaseE(g, e, h);
     return true;
 }
-
+fn refundSlot(h: *c.comp.Hero, slot: u8) void {
+    h.cd[slot] = 0;
+    h.mp += manaCost(h, slot);
+}
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const d = c.dyn(ctx.h);
     switch (ctx.slot) {
         0 => {
             const pos = c.posOf(ctx.g, ctx.e);
             const tgt = findQTarget(ctx.g, ctx.e, pos, ctx.cursor);
-            if (tgt.isNone()) {
-                ctx.h.cd[0] = 0;
-                ctx.h.mp += manaCost(ctx.h, 0);
-                return;
-            }
+            if (tgt.isNone()) return refundSlot(ctx.h, 0);
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
-            const thp = ctx.g.w.get(tgt, .health) orelse return;
-            const tst = ctx.g.w.get(tgt, .stats).?.*;
+            const thp = c.hp(ctx.g, tgt) orelse return;
+            const tst = c.st(ctx.g, tgt).?.*;
             const tpos = c.posOf(ctx.g, tgt);
-            const tu = ctx.g.w.get(tgt, .unit).?;
-
             const to_tgt = tpos.sub(pos);
-            const past = ctx.cursor.sub(tpos).dot(to_tgt.norm()) > 30.0 or ctx.cursor.dist(pos) > to_tgt.len() + 40.0;
+            const to_norm = to_tgt.norm();
+            const past = ctx.cursor.sub(tpos).dot(to_norm) > 30.0 or ctx.cursor.dist(pos) > to_tgt.len() + 40.0;
             if (past) {
-                const behind = tpos.add(to_tgt.norm().mul(tu.radius + 65.0 + 35.0));
-                if (c.effect.dashUnit(ctx.g, ctx.e, .{
-                    .cursor = behind,
-                    .range = pos.dist(behind),
-                    .min_dist = pos.dist(behind),
-                    .speed = 1400.0,
-                    .slot = 0,
-                    .wall_mode = .cross_if_landable,
-                    .arc_h = 0.85,
-                })) {
-                    d.u[5] = 1;
-                }
+                const behind = tpos.add(to_norm.mul(c.unit(ctx.g, tgt).?.radius + 100.0));
+                const bd = pos.dist(behind);
+                if (c.dashUnit(ctx.g, ctx.e, .{ .cursor = behind, .range = bd, .min_dist = bd, .speed = 1400.0, .slot = 0, .wall_mode = .cross_if_landable, .arc_h = 0.85 })) d.u[5] = 1;
             }
-
-            const q_dir = c.dirTo(pos, tpos).angle();
-            ctx.g.emit(.{ .area = .{ .p = tpos, .dir = q_dir, .radius = 120.0, .a = &def.abilities[0], .src = ctx.e, .variant = if (past) @as(u8, 1) else 0 } });
-
-            const raw_dmg = thp.max * q_pct_table[r_idx] + 1.20 * ctx.stats.ad + 1.00 * ctx.stats.ap;
-            const total_raw = raw_dmg + passiveMagicDamage(ctx.h, ctx.stats);
+            ctx.g.emit(.{ .area = .{ .p = tpos, .dir = c.dirTo(pos, tpos).angle(), .radius = 120.0, .a = &def.abilities[0], .src = ctx.e, .variant = @intFromBool(past) } });
+            const raw_dmg = thp.max * q_pct[r_idx] + 1.20 * ctx.stats.ad + 1.00 * ctx.stats.ap;
+            const pm = passiveMagicDamage(ctx.h, ctx.stats);
             ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = raw_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .arc_slash });
-            ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = passiveMagicDamage(ctx.h, ctx.stats), .dtype = .magic, .flags = .{ .proc = true }, .style = .arc_slash });
-
-            const mitigated = c.combat.mitigate(total_raw, .magic, ctx.stats, tst);
-            _ = c.effect.healUnit(ctx.g, ctx.e, ctx.e, mitigated * q_heal_table[r_idx]);
-            if (ctx.g.w.get(ctx.e, .health)) |my_hp| {
-                const p_mult = passiveHealMult(my_hp);
-                if (p_mult > 0) {
-                    const p_dealt = c.combat.mitigate(passiveMagicDamage(ctx.h, ctx.stats), .magic, ctx.stats, tst);
-                    _ = c.effect.healUnit(ctx.g, ctx.e, ctx.e, p_dealt * p_mult);
-                }
-            }
+            ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = pm, .dtype = .magic, .flags = .{ .proc = true }, .style = .arc_slash });
+            _ = c.healUnit(ctx.g, ctx.e, ctx.e, c.combat.mitigate(raw_dmg + pm, .magic, ctx.stats, tst) * (0.25 + 0.125 * @as(f32, @floatFromInt(r_idx))));
+            const p_mult = if (c.hp(ctx.g, ctx.e)) |mh| passiveHealMult(mh) else 0;
+            if (p_mult > 0) _ = c.healUnit(ctx.g, ctx.e, ctx.e, c.combat.mitigate(pm, .magic, ctx.stats, tst) * p_mult);
         },
         1 => {
-            d.f[0] = w_active_dur;
+            d.f[0] = 8.0;
             d.u[0] = @max(d.u[0], 1);
             const nearest = c.nearestHero(ctx.g, ctx.e, c.posOf(ctx.g, ctx.e), 20000.0);
             d.ent[1] = nearest;
             if (!nearest.isNone()) {
-                if (ctx.g.w.get(nearest, .unit)) |nu| nu.reveal = @max(nu.reveal, 4.0);
-                if (ctx.g.w.get(nearest, .buffs)) |nb| {
-                    const nhp = ctx.g.w.get(nearest, .health);
+                if (c.unit(ctx.g, nearest)) |nu| nu.reveal = @max(nu.reveal, 4.0);
+                if (c.buf(ctx.g, nearest)) |nb| {
+                    const nhp = c.hp(ctx.g, nearest);
                     const low = nhp != null and nhp.?.max > 0 and (nhp.?.hp / nhp.?.max) < 0.50;
-                    if (low) {
-                        setMark(nb, ctx.e, w_passive_tag, w_passive_tag, 0.30);
-                        clearMark(nb, ctx.e, w_active_tag);
-                    } else {
-                        setMark(nb, ctx.e, w_active_tag, w_active_tag, 0.30);
-                        clearMark(nb, ctx.e, w_passive_tag);
-                    }
+                    markBuff(nb, ctx.e, if (low) K.w_p else K.w_a, 0.30);
+                    markBuff(nb, ctx.e, if (low) K.w_a else K.w_p, 0);
                 }
             }
         },
         2 => {
             d.u[1] = @max(1, ctx.spell.rank);
-            d.f[1] = e_dur;
-            d.f[2] = ctx.h.cd[2];
+            d.f[1..3].* = .{ 2.5, ctx.h.cd[2] };
             ctx.h.cd[2] = 0;
         },
         3 => {
             const leap_range = ctx.stats.ms * 2.5;
             const speed = @max(1400.0, ctx.stats.ms * 4.0);
-            if (!c.effect.dashUnit(ctx.g, ctx.e, .{
-                .cursor = ctx.cursor,
-                .range = leap_range,
-                .min_dist = leap_range,
-                .speed = speed,
-                .slot = 3,
-                .wall_mode = .cross_if_landable,
-                .arc_h = 0.95,
-            })) {
-                ctx.h.cd[3] = 0;
-                ctx.h.mp += manaCost(ctx.h, 3);
-                return;
-            }
-            const r_idx = c.rankIdx(ctx.spell.rank, 3);
-            const base_r = 175.0 + 175.0 * @as(f32, @floatFromInt(r_idx));
-            d.u[2] = 1;
-            d.u[3] = @max(1, ctx.spell.rank);
-            d.f[3] = leap_range / speed + 0.15;
-            d.f[4] = base_r + 1.67 * bonusAdOf(ctx.h, ctx.stats);
-            if (ctx.g.w.get(ctx.e, .buffs)) |b| {
-                b.add(.{ .kind = .unstoppable, .value = 1, .time = d.f[3] });
-            }
+            if (!c.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = leap_range, .min_dist = leap_range, .speed = speed, .slot = 3, .wall_mode = .cross_if_landable, .arc_h = 0.95 })) return refundSlot(ctx.h, 3);
+            d.u[2..4].* = .{ 1, @max(1, ctx.spell.rank) };
+            d.f[3..5].* = .{ leap_range / speed + 0.15, c.manaLinear(ctx.spell.rank, 175.0, 175.0) + 1.67 * bonusAdOf(ctx.h, ctx.stats) };
+            c.addBuff(ctx.g, ctx.e, .{ .kind = .unstoppable, .value = 1, .time = d.f[3] });
         },
         else => {},
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const tp = ctx.tp;
-    const dist = ctx.dist;
-    const ehp = ctx.ehp;
     const d = c.dynConst(ctx.h);
     return switch (ctx.slot) {
-        0 => if (dist <= q_range) blk: {
-            const behind = if (ehp.hp < ehp.max * 0.50) tp.add(c.dirTo(ctx.p, tp).mul(110.0)) else tp;
-            g.command(e, .{ .cast = .{ .slot = 0, .at = behind } });
-            break :blk true;
-        } else false,
-        1 => if (dist <= 1600.0 and d.u[0] == 0) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
-            break :blk true;
-        } else false,
-        2 => if (d.u[1] > 0) blk: {
-            if (dist <= e_radius * 0.90 and d.f[1] <= 2.0) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-                break :blk true;
-            }
-            break :blk false;
-        } else if (dist <= e_radius) blk: {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
-            break :blk true;
-        } else false,
-        3 => if (dist <= ctx.st.ms * 2.5 * 0.90 and ehp.hp < ehp.max * 0.85) blk: {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.15)) } });
-            break :blk true;
-        } else false,
+        0 => if (ctx.dist <= K.q_r) ctx.cast(if (ctx.ehp.hp < ctx.ehp.max * 0.50) ctx.tp.add(c.dirTo(ctx.p, ctx.tp).mul(110.0)) else ctx.tp) else false,
+        1 => if (ctx.dist <= 1600.0 and d.u[0] == 0) ctx.cast(ctx.tp) else false,
+        2 => if (d.u[1] > 0) (if (d.f[1] <= 2.0) c.aiTarget(ctx, K.e_rad * 0.90) else false) else c.aiTarget(ctx, K.e_rad),
+        3 => if (ctx.ehp.hp < ctx.ehp.max * 0.85) c.aiLead(ctx, ctx.st.ms * 2.5 * 0.90, 0.15) else false,
         else => false,
     };
 }
 
-test "warwick P eternal hunger deals bonus magic dmg and heals scaling at <50% and <=25% HP" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
+const exp = c.std.testing.expect;
+const eq = c.std.testing.expectApproxEqAbs;
+fn go(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) void {
+    r.cast(slot, at);
+    r.run(sec);
+}
 
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6510, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const php = g.w.get(p, .health).?;
-    const st = g.w.get(p, .stats).?.*;
-    const passive_raw = passiveMagicDamage(g.w.get(p, .hero).?, st);
-    try std.testing.expectApproxEqAbs(@as(f32, 50.0), passive_raw, 0.5);
-
+test "warwick kit" {
+    var r = try c.Rig.init(.warwick);
+    defer r.deinit();
+    r.maxFoe();
+    r.fullMp();
+    r.foeAt(6510, 7000);
+    r.run(0.05);
+    const php = c.hp(r.g, r.me).?;
+    const h = c.hero(r.g, r.me).?;
+    try eq(@as(f32, 50.0), passiveMagicDamage(h, c.st(r.g, r.me).?.*), 0.5);
     php.hp = php.max * 0.48;
-    const hp_before_40 = php.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.45);
-    g.command(p, .stop);
-    const heal_40 = php.hp - hp_before_40;
-    try std.testing.expect(heal_40 > 20.0);
-
-    c.runSim(g, 1.5);
+    const hp40 = php.hp;
+    r.attack(r.foe);
+    r.run(0.45);
+    r.stop();
+    const heal40 = php.hp - hp40;
+    try exp(heal40 > 20.0);
+    r.run(1.5);
     php.hp = php.max * 0.20;
-    const hp_before_20 = php.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.45);
-    g.command(p, .stop);
-    const heal_20 = php.hp - hp_before_20;
-    try std.testing.expect(heal_20 > heal_40 * 1.6);
-}
-
-test "warwick Q jaws of the beast deals %maxHP magic dmg, heals, and hold-Q leaps behind" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
-
-    const start0 = c.posOf(g, p);
-    const foe_pos = start0.add(.{ .x = 180, .y = 0 });
-    g.teleport(foe, foe_pos);
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const php = g.w.get(p, .health).?;
+    const hp20 = php.hp;
+    r.attack(r.foe);
+    r.run(0.45);
+    r.stop();
+    try exp(php.hp - hp20 > heal40 * 1.6);
+    php.hp = php.max;
+    r.foeAt(7500, 7000);
+    r.run(0.05);
+    const b_as = c.st(r.g, r.me).?.as_pct;
+    const b_ms = c.st(r.g, r.me).?.ms;
+    const fhp = c.hp(r.g, r.foe).?;
+    for ([_]struct { frac: f32, mult: f32, tag: ?f32 }{ .{ .frac = 0.40, .mult = 1.0, .tag = K.w_p }, .{ .frac = 0.20, .mult = 2.0, .tag = K.w_p }, .{ .frac = 1.0, .mult = 0.0, .tag = null } }) |s| {
+        fhp.hp = fhp.max * s.frac;
+        r.run(0.05);
+        try eq(b_as + 1.10 * s.mult, c.st(r.g, r.me).?.as_pct, 0.02);
+        try eq(b_ms * (1.0 + 0.65 * s.mult), c.st(r.g, r.me).?.ms, 2.0);
+        try exp(if (s.tag) |tg| findMark(c.buf(r.g, r.foe).?, r.me, tg) != null else findMark(c.buf(r.g, r.foe).?, r.me, K.w_p) == null);
+    }
+    go(&r, 1, r.foePos(), 0.20);
+    try eq(b_as + 1.10, c.st(r.g, r.me).?.as_pct, 0.02);
+    try exp(findMark(c.buf(r.g, r.foe).?, r.me, K.w_a) != null);
+    r.run(8.1);
+    r.foeAt(6560, 7000);
+    try exp(aiCombo(.{ .g = r.g, .e = r.me, .h = h, .st = c.st(r.g, r.me).?, .p = r.myPos(), .slot = 0, .a = &def.abilities[0], .tp = r.foePos(), .vel = .{}, .dist = 160.0, .ehp = fhp }));
+    r.run(0.25);
+    try exp(h.cd[0] > 0);
+    h.cd = @splat(0);
+    r.fullMp();
     php.hp = php.max * 0.55;
-    const my_hp0 = php.hp;
-    const fhp0 = g.w.get(foe, .health).?.hp;
-
-    g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.35);
-
-    try std.testing.expect(g.w.get(foe, .health).?.hp < fhp0 - 150.0);
-    try std.testing.expect(php.hp > my_hp0 + 80.0);
-    try std.testing.expect(c.posOf(g, p).x < foe_pos.x);
-
-    c.runSim(g, 6.2);
-    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
-    const behind_cursor = foe_pos.add(.{ .x = 160, .y = 0 });
-    g.command(p, .{ .cast = .{ .slot = 0, .at = behind_cursor } });
-    c.runSim(g, 0.60);
-    try std.testing.expect(c.posOf(g, p).x > foe_pos.x);
-}
-
-test "warwick W blood hunt grants AS/MS below 50% HP and doubles below 25% HP" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 7500, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const base_as = g.w.get(p, .stats).?.as_pct;
-    const base_ms = g.w.get(p, .stats).?.ms;
-
-    const fhp = g.w.get(foe, .health).?;
-    fhp.hp = fhp.max * 0.40;
-    c.runSim(g, 0.05);
-    try std.testing.expectApproxEqAbs(base_as + 1.10, g.w.get(p, .stats).?.as_pct, 0.02);
-    try std.testing.expectApproxEqAbs(base_ms * 1.65, g.w.get(p, .stats).?.ms, 2.0);
-    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_passive_tag) != null);
-
-    fhp.hp = fhp.max * 0.20;
-    c.runSim(g, 0.05);
-    try std.testing.expectApproxEqAbs(base_as + 2.20, g.w.get(p, .stats).?.as_pct, 0.02);
-    try std.testing.expectApproxEqAbs(base_ms * 2.30, g.w.get(p, .stats).?.ms, 2.0);
-
     fhp.hp = fhp.max;
-    c.runSim(g, 0.05);
-    try std.testing.expectApproxEqAbs(base_as, g.w.get(p, .stats).?.as_pct, 0.02);
-    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_passive_tag) == null);
-    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.20);
-    try std.testing.expectApproxEqAbs(base_as + 1.10, g.w.get(p, .stats).?.as_pct, 0.02);
-    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_active_tag) != null);
-}
-
-test "warwick E primal howl reduces damage by 55% and recast fears enemies" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6560, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-
-    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
-    const php = g.w.get(p, .health).?;
-    const hp0 = php.hp;
-    g.hit(.{ .src = foe, .dst = p, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
-    c.runSim(g, 0.05);
-    const unmitigated = hp0 - php.hp;
-    try std.testing.expectApproxEqAbs(@as(f32, 200.0), unmitigated, 1.0);
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.05);
-    const hp1 = php.hp;
-    g.hit(.{ .src = foe, .dst = p, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
-    c.runSim(g, 0.05);
-    const reduced = hp1 - php.hp;
-    try std.testing.expectApproxEqAbs(@as(f32, 90.0), reduced, 1.0);
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.05);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.fear));
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-    try std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);
-}
-
-test "warwick R infinite duress leaps, suppresses 1.5s, deals magic dmg, and heals 100%" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6900, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const php = g.w.get(p, .health).?;
-    php.hp = php.max * 0.50;
+    r.meAt(6400, 7000);
+    r.foeAt(6580, 7000);
+    r.run(0.05);
+    const fp = r.foePos();
     const my_hp0 = php.hp;
-    const fhp0 = g.w.get(foe, .health).?.hp;
-    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
-
-    const p_st = g.w.get(p, .stats).?.*;
-    const f_st = g.w.get(foe, .stats).?.*;
-    const expected = c.combat.mitigate(525.0 + 1.67 * bonusAdOf(g.w.get(p, .hero).?, p_st), .magic, p_st, f_st);
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.45);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.suppress));
-
-    c.runSim(g, 1.55);
-    const dealt = fhp0 - g.w.get(foe, .health).?.hp;
-    const healed = php.hp - my_hp0;
-    try std.testing.expectApproxEqAbs(expected, dealt, 18.0);
-    try std.testing.expect(healed >= expected * 0.90);
-}
-
-test "warwick aiCombo engages enemy in range" {
-    const g = try c.testDuel(.warwick);
-    defer g.destroy();
-
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6560, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-
-    const h = g.w.get(p, .hero).?;
-    h.mp = g.w.get(p, .stats).?.mp;
-    var st = g.w.get(p, .stats).?.*;
-    const ehp = g.w.get(foe, .health).?;
-    const casted = aiCombo(.{ .g = g, .e = p, .h = h, .st = &st, .p = c.posOf(g, p), .slot = 0, .a = &def.abilities[0], .tp = c.posOf(g, foe), .vel = .{}, .dist = 160.0, .ehp = ehp });
-    try std.testing.expect(casted);
-    c.runSim(g, 0.25);
-    try std.testing.expect(h.cd[0] > 0);
+    const fhp0 = r.foeHp(r.foe);
+    go(&r, 0, fp, 0.35);
+    try exp(r.foeHp(r.foe) < fhp0 - 150.0 and php.hp > my_hp0 + 80.0 and r.myPos().x < fp.x);
+    r.run(6.2);
+    r.fullMp();
+    go(&r, 0, fp.add(.{ .x = 160, .y = 0 }), 0.60);
+    try exp(r.myPos().x > fp.x);
+    r.foeAt(r.myPos().x + 60, 7000);
+    r.run(0.05);
+    const hp0 = php.hp;
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
+    r.run(0.05);
+    try eq(@as(f32, 200.0), hp0 - php.hp, 1.0);
+    go(&r, 2, r.myPos(), 0.05);
+    const hp1 = php.hp;
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = 200, .dtype = .true_damage, .flags = .{ .ability = true } });
+    r.run(0.05);
+    try eq(@as(f32, 90.0), hp1 - php.hp, 1.0);
+    go(&r, 2, r.foePos(), 0.05);
+    try exp(r.hasBuff(r.foe, .fear) and r.hasBuff(r.foe, .slow) and h.cd[2] > 0);
+    r.run(2.0);
+    r.foeAt(r.myPos().x + 500, 7000);
+    fhp.hp = fhp.max;
+    php.hp = php.max * 0.50;
+    const my_hp_r = php.hp;
+    const fhp_r = r.foeHp(r.foe);
+    const p_st = c.st(r.g, r.me).?.*;
+    const expected = c.combat.mitigate(525.0 + 1.67 * bonusAdOf(h, p_st), .magic, p_st, c.st(r.g, r.foe).?.*);
+    go(&r, 3, r.foePos(), 0.45);
+    try exp(r.hasBuff(r.foe, .suppress));
+    r.run(1.55);
+    try eq(expected, fhp_r - r.foeHp(r.foe), 18.0);
+    try exp(php.hp - my_hp_r >= expected * 0.90);
 }

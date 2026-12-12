@@ -1,21 +1,6 @@
-const std = @import("std");
 const c = @import("common.zig");
-const style = @import("../../style.zig");
-const Vec2 = c.Vec2;
-const Entity = c.Entity;
 
-const q_bomb_tag: u8 = 41;
-const r_buff_tag: u8 = 42;
-const r_reviving_tag: u8 = 43;
-
-const q_bomb_delay: f32 = 3.0;
-const q_flight_dur: f32 = 0.40;
-const q_bomb_radius: f32 = 260;
-const q_attach_radius: f32 = 130;
-const q_double_radius: f32 = 220;
-
-const r_buff_dur: f32 = 5.0;
-const r_revive_delay: f32 = 2.0;
+const K = .{ .q_tag = @as(u8, 41), .r_tag = @as(u8, 42), .rev_tag = @as(u8, 43), .q_del = @as(f32, 3.0), .q_fly = @as(f32, 0.40), .q_brad = @as(f32, 260), .q_arad = @as(f32, 130), .q_drad = @as(f32, 220), .r_dur = @as(f32, 5.0), .r_rev = @as(f32, 2.0) };
 
 pub const def: c.data.HeroDef = .{
     .name = "基兰",
@@ -23,170 +8,50 @@ pub const def: c.data.HeroDef = .{
     .role = "法师 / 辅助",
     .lore = "超越时间流逝的守护者，以定时炸弹、时光倒流与加速操控战场节奏。",
     .passive = .{ "时光回溯", "脱离战斗后获得 10/15/20/25/30 移动速度加成（随等级提升）。" },
-    .base = .{
-        .hp = 574,
-        .mp = 452,
-        .hp_regen = 1.1,
-        .mp_regen = 2.27,
-        .ad = 52,
-        .armor = 24,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 335,
-        .range = 550,
-    },
-    .per = .{
-        .hp = 96,
-        .mp = 50,
-        .hp_regen = 0.1,
-        .mp_regen = 0.16,
-        .ad = 3.0,
-        .armor = 5.0,
-        .mr = 1.3,
-        .as_pct = 0.0213,
-    },
+    .base = .{ .hp = 574, .mp = 452, .hp_regen = 1.1, .mp_regen = 2.27, .ad = 52, .armor = 24, .mr = 30, .attack_speed = 0.658, .ms = 335, .range = 550 },
+    .per = .{ .hp = 96, .mp = 50, .hp_regen = 0.1, .mp_regen = 0.16, .ad = 3.0, .armor = 5.0, .mr = 1.3, .as_pct = 0.0213 },
     .projectile_speed = 1500,
     .visual_base = .fiora,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .ionian_boots, .liandrys, .zhonyas, .rylais, .rabadons, .void_staff },
     .abilities = .{
-        .{
-            .name = "定时炸弹",
-            .desc = "投掷定时炸弹，落地 3 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 6.0,
-            .mana = 40,
-            .dmg = 75,
-            .dmg_per = 40,
-            .ap = 0.60,
-            .dtype = .magic,
-            .range = 550,
-            .radius = q_bomb_radius,
-            .windup = 0.25,
-            .recover = 0.15,
-        },
-        .{
-            .name = "时光扭曲",
-            .desc = "扭曲时间，减少定时炸弹与时光发条 10 秒冷却时间。",
-            .kind = .special,
-            .style = .buff_haste,
-            .cd = 14.0,
-            .cd_per = 1.5,
-            .mana = 35,
-            .windup = 0.05,
-            .recover = 0.05,
-        },
-        .{
-            .name = "时光发条",
-            .desc = "为自己或友军施加时间加速，或对敌人施加减速，移动速度变化 30/40/50/60/70%，持续 2.5/3/3.5/4/4.5 秒。",
-            .kind = .special,
-            .style = .buff_haste,
-            .cd = 22.0,
-            .cd_per = 2.0,
-            .mana = 50,
-            .range = 550,
-            .ms_pct = 0.30,
-            .buff_dur = 2.5,
-            .windup = 0.10,
-            .recover = 0.10,
-        },
-        .{
-            .name = "时光倒流",
-            .desc = "为友军或自身施加 5 秒倒流保护；若目标期间死亡，凝滞 2 秒后以 30/50/70% 最大生命值复活。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120.0,
-            .cd_per = 30.0,
-            .mana = 100,
-            .range = 900,
-            .buff_dur = r_buff_dur,
-            .windup = 0.15,
-            .recover = 0.10,
-        },
+        .{ .name = "定时炸弹", .desc = "投掷定时炸弹，落地 3 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。", .kind = .special, .style = .zone_magic, .cd = 6.0, .mana = 40, .dmg = 75, .dmg_per = 40, .ap = 0.60, .dtype = .magic, .range = 550, .radius = K.q_brad, .windup = 0.25, .recover = 0.15 },
+        .{ .name = "时光扭曲", .desc = "扭曲时间，减少定时炸弹与时光发条 10 秒冷却时间。", .kind = .special, .style = .buff_haste, .cd = 14.0, .cd_per = 1.5, .mana = 35, .windup = 0.05, .recover = 0.05 },
+        .{ .name = "时光发条", .desc = "为自己或友军施加时间加速，或对敌人施加减速，移动速度变化 30/40/50/60/70%，持续 2.5/3/3.5/4/4.5 秒。", .kind = .special, .style = .buff_haste, .cd = 22.0, .cd_per = 2.0, .mana = 50, .range = 550, .ms_pct = 0.30, .buff_dur = 2.5, .windup = 0.10, .recover = 0.10 },
+        .{ .name = "时光倒流", .desc = "为友军或自身施加 5 秒倒流保护；若目标期间死亡，凝滞 2 秒后以 30/50/70% 最大生命值复活。", .kind = .special, .style = .ult_control, .cd = 120.0, .cd_per = 30.0, .mana = 100, .range = 900, .buff_dur = K.r_dur, .windup = 0.15, .recover = 0.10 },
     },
 };
 
-fn passiveMs(level: u8) f32 {
-    if (level >= 15) return 30;
-    if (level >= 11) return 25;
-    if (level >= 7) return 20;
-    if (level >= 4) return 15;
-    return 10;
+fn tagCombat(h: *c.comp.Hero) void {
+    const ticks: u16 = @intFromFloat(@min(65535.0, @ceil(@as(f32, 5.0) / c.dt)));
+    c.dyn(h).u[0..2].* = .{ @truncate(ticks), @truncate(ticks >> 8) };
 }
-
-fn getCombatTimer(h: *const c.comp.Hero) u16 {
-    const d = c.dynConst(h);
-    return @as(u16, d.u[0]) | (@as(u16, d.u[1]) << 8);
-}
-
-fn setCombatTimer(h: *c.comp.Hero, sec: f32) void {
-    const ticks: u16 = @intFromFloat(@min(65535.0, @ceil(@max(0.0, sec) / c.dt)));
-    const d = c.dyn(h);
-    d.u[0] = @truncate(ticks);
-    d.u[1] = @truncate(ticks >> 8);
-}
-
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
-    if (getCombatTimer(h) == 0) {
-        s.ms += passiveMs(h.level);
-    }
+    if (c.dynConst(h).u[0] == 0 and c.dynConst(h).u[1] == 0) s.ms += @as(f32, if (h.level >= 15) 30 else if (h.level >= 11) 25 else if (h.level >= 7) 20 else if (h.level >= 4) 15 else 10);
 }
-
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
-    if (slot < 4 and h.spell.overrides[slot].active) {
-        return c.spellbook.effectiveManaCost(c.spellbook.resolveSlot(h, slot));
-    }
-    const r = @max(1, h.rank[if (slot < 4) slot else 0]);
-    return switch (slot) {
-        0 => 40.0 + 5.0 * @as(f32, @floatFromInt(r - 1)),
-        1 => 35.0,
-        2 => 50.0,
-        3 => 100.0 + 50.0 * @as(f32, @floatFromInt(r - 1)),
-        else => 0,
-    };
+    if (slot >= 4) return 0;
+    if (h.spell.overrides[slot].active) return c.spellbook.effectiveManaCost(c.spellbook.resolveSlot(h, slot));
+    return ([4]f32{ 40, 35, 50, 100 })[slot] + ([4]f32{ 5, 0, 0, 50 })[slot] * @as(f32, @floatFromInt(@max(1, h.rank[slot]) - 1));
 }
-
-pub fn onBasicAttack(g: *c.Game, e: Entity, _: Entity) void {
-    if (g.w.get(e, .hero)) |h| setCombatTimer(h, 5.0);
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, _: c.Entity) void {
+    if (c.hero(g, e)) |h| tagCombat(h);
 }
-
-pub fn onHurt(g: *c.Game, e: Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.DamageType) void {
-    setCombatTimer(h, 5.0);
-    if (g.w.get(e, .health)) |hp| if (hp.hp <= 0) {
-        for (&g.fields.list) |*f| {
-            if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(e) and f.left > 0) {
-                beginChronoshiftRevive(g, f, false);
-                return;
-            }
-        }
-    };
+fn tryRevive(g: *c.Game, e: c.Entity, from_death: bool) void {
+    for (&g.fields.list) |*f| if (f.kind == .ground_zone and f.tag == K.r_tag and f.target.eql(e) and f.left > 0) return beginChronoshiftRevive(g, f, from_death);
 }
-
-pub fn onDamageDealt(_: *c.Game, _: Entity, _: Entity, h: *c.comp.Hero, _: *const c.comp.Unit, _: f32, _: c.comp.DamageFlags) void {
-    setCombatTimer(h, 5.0);
+pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.DamageType) void {
+    tagCombat(h);
+    if (c.hp(g, e)) |hp| if (hp.hp <= 0) tryRevive(g, e, false);
 }
-
-fn pickAllyNear(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor: Vec2, cast_range: f32, snap_radius: f32) Entity {
-    var best: Entity = src;
-    var best_dist: f32 = snap_radius;
-    var q = g.w.query(&.{ .hero, .unit, .pos });
-    while (q.next()) |r| {
-        const u = r.get(.unit);
-        if (!u.alive or u.team != team) continue;
-        const p = r.get(.pos).p;
-        if (p.dist(self_pos) > cast_range + u.radius) continue;
-        const dc = p.dist(cursor);
-        if (dc < best_dist) {
-            best_dist = dc;
-            best = r.e;
-        }
-    }
-    return best;
+pub fn onDamageDealt(_: *c.Game, _: c.Entity, _: c.Entity, h: *c.comp.Hero, _: *const c.comp.Unit, _: f32, _: c.comp.DamageFlags) void {
+    tagCombat(h);
 }
-
-fn pickTimeWarpTarget(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor: Vec2, cast_range: f32, snap_radius: f32) struct { e: Entity, enemy: bool } {
-    var best: Entity = src;
+pub fn onDeath(g: *c.Game, e: c.Entity, _: *c.comp.Hero) void {
+    tryRevive(g, e, true);
+}
+fn pickTarget(g: *c.Game, src: c.Entity, team: u8, self_pos: c.Vec2, cursor: c.Vec2, cast_range: f32, snap_radius: f32, allow_enemy: bool) struct { e: c.Entity, enemy: bool } {
+    var best: c.Entity = src;
     var best_enemy = false;
     var best_dist: f32 = snap_radius;
     var q = g.w.query(&.{ .unit, .pos, .health });
@@ -194,193 +59,112 @@ fn pickTimeWarpTarget(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor:
         const u = r.get(.unit);
         if (!u.alive or u.kind.structure()) continue;
         if (u.team != team) {
-            if (!g.targetable(r.e, team)) continue;
-        } else if (u.kind != .hero) {
-            continue;
-        }
+            if (!allow_enemy or !g.targetable(r.e, team)) continue;
+        } else if (u.kind != .hero) continue;
         const p = r.get(.pos).p;
-        if (p.dist(self_pos) > cast_range + u.radius) continue;
-        const dc = p.dist(cursor);
-        if (dc < best_dist) {
-            best_dist = dc;
+        if (p.dist(self_pos) <= cast_range + u.radius and p.dist(cursor) < best_dist) {
+            best_dist = p.dist(cursor);
             best = r.e;
             best_enemy = (u.team != team);
         }
     }
     return .{ .e = best, .enemy = best_enemy };
 }
-
-fn detonateBomb(g: *c.Game, src: Entity, center: Vec2, dmg: f32, stun_dur: f32) void {
+fn detonateBomb(g: *c.Game, src: c.Entity, center: c.Vec2, dmg: f32, stun_dur: f32) void {
     const cc: c.data.Cc = if (stun_dur > 0) .stun else .none;
-    _ = c.circleHit(g, src, center, q_bomb_radius, &def.abilities[0], dmg, .{ .kind = cc, .dur = stun_dur }, .{});
-    g.emit(.{ .area = .{
-        .p = center,
-        .dir = 0,
-        .radius = q_bomb_radius,
-        .a = &def.abilities[0],
-        .src = src,
-        .variant = if (stun_dur > 0) 1 else 0,
-    } });
+    _ = c.circleHit(g, src, center, K.q_brad, &def.abilities[0], dmg, .{ .kind = cc, .dur = stun_dur }, .{});
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = K.q_brad, .a = &def.abilities[0], .src = src, .variant = @intFromBool(stun_dur > 0) } });
 }
-
-fn detonateOverlappingBombs(g: *c.Game, owner: Entity, exclude_idx: usize, bp: Vec2, attach: Entity) void {
-    for (&g.fields.list, 0..) |*f, idx| {
-        if (idx == exclude_idx) continue;
-        if (f.kind != .ground_zone or !f.owner.eql(owner) or f.tag != q_bomb_tag or f.arm_t > 0) continue;
-        const same_unit = !attach.isNone() and f.target.eql(attach);
-        if (same_unit or f.p.dist(bp) <= q_double_radius) {
-            const stun_dur = 1.1 + 0.1 * @as(f32, @floatFromInt(@max(1, f.hp_ticks) - 1));
-            detonateBomb(g, owner, f.p, f.dmg, stun_dur);
-            f.* = .{};
-        }
-    }
-}
-
 fn beginChronoshiftRevive(g: *c.Game, f: *c.field.Field, from_death: bool) void {
-    f.tag = r_reviving_tag;
+    f.tag = K.rev_tag;
     f.no_vfx = true;
-    f.left = r_revive_delay;
-    f.dur = r_revive_delay;
+    f.left = K.r_rev;
+    f.dur = K.r_rev;
     f.p = c.posOf(g, f.target);
-    if (g.w.get(f.target, .unit)) |tu| tu.alive = true;
-    if (g.w.get(f.target, .health)) |thp| thp.hp = @max(1.0, thp.hp);
-    if (g.w.get(f.target, .hero)) |th| {
+    if (c.unit(g, f.target)) |tu| tu.alive = true;
+    if (c.hp(g, f.target)) |thp| thp.hp = @max(1.0, thp.hp);
+    if (c.hero(g, f.target)) |th| {
         th.respawn = 0;
         if (from_death) th.deaths -|= 1;
         th.recall = 0;
     }
-    if (g.w.get(f.target, .order)) |to| to.* = .{};
-    if (g.w.get(f.target, .mover)) |tm| c.movement.stop(tm);
-    if (g.w.get(f.target, .buffs)) |tb| tb.add(.{ .kind = .stasis, .time = r_revive_delay, .src = f.owner });
+    if (c.ord(g, f.target)) |to| to.* = .{};
+    if (c.mov(g, f.target)) |tm| c.movement.stop(tm);
+    c.addBuff(g, f.target, .{ .kind = .stasis, .time = K.r_rev, .src = f.owner });
     g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 160, .a = &def.abilities[3], .src = f.owner, .variant = 1 } });
 }
-
-pub fn onDeath(g: *c.Game, e: Entity, _: *c.comp.Hero) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(e) and f.left > 0) {
-            beginChronoshiftRevive(g, f, true);
-            return;
-        }
-    }
-}
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const team = c.teamOf(g, e);
-    const self_pos = c.posOf(g, e);
+    const team = c.teamOf(ctx.g, ctx.e);
+    const self_pos = c.posOf(ctx.g, ctx.e);
     const rank = @max(1, ctx.spell.rank);
-
     switch (ctx.slot) {
         0 => {
             const d = ctx.cursor.sub(self_pos);
             const cast_p = if (d.len() > 550.0) self_pos.add(d.norm().mul(550.0)) else ctx.cursor;
             const dir_v = cast_p.sub(self_pos);
-            const dir = if (dir_v.len() > 1.0) dir_v.norm() else if (g.w.get(e, .pos)) |ps| Vec2.fromAngle(ps.face) else Vec2.init(1, 0);
+            const dir = if (dir_v.len() > 1.0) dir_v.norm() else if (c.pos(ctx.g, ctx.e)) |ps| c.Vec2.fromAngle(ps.face) else c.Vec2.init(1, 0);
             const start_p = self_pos.add(dir.mul(20.0));
             const fly_dist = @max(10.0, cast_p.dist(start_p));
-            _ = c.projectile.spawnLinear(g, .{
-                .src = e,
-                .team = team,
-                .start = start_p,
-                .dir = dir,
-                .speed = fly_dist / q_flight_dur,
-                .range = fly_dist,
-                .width = 36,
-                .dmg = 0,
-                .dtype = .magic,
-                .ability = &def.abilities[0],
-                .color = style.gold,
-                .arc_h = 2.3,
-                .no_collide = true,
-                .vfx_slot = 0,
-            });
-            g.fx(cast_p, .{ .kind = .telegraph_ring, .dur = q_flight_dur, .radius = q_attach_radius, .team = team, .color = style.vfx_pal.ember });
-            if (g.fields.spawnGroundZone(e, team, cast_p, q_bomb_radius, q_flight_dur + q_bomb_delay, 0, ctx.dmg, .magic)) |idx| {
-                g.fields.list[idx].tag = q_bomb_tag;
-                g.fields.list[idx].slot = 0;
-                g.fields.list[idx].arm_t = q_flight_dur;
-                g.fields.list[idx].no_vfx = true;
-                g.fields.list[idx].hp_ticks = rank;
-            }
+            _ = c.spawnLinear(ctx.g, ctx.e, cast_p, &def.abilities[0], 0, .{ .start = start_p, .dir = dir, .speed = fly_dist / K.q_fly, .range = fly_dist, .width = 36, .dtype = .magic, .color = c.style.gold, .arc_h = 2.3, .no_collide = true, .vfx_slot = 0 });
+            ctx.g.fx(cast_p, .{ .kind = .telegraph_ring, .dur = K.q_fly, .radius = K.q_arad, .team = team, .color = c.style.vfx_pal.ember });
+            if (c.spawnZone(ctx.g, ctx.e, cast_p, K.q_brad, K.q_fly + K.q_del, .{ .dmg = ctx.dmg, .slot = 0, .tag = K.q_tag, .arm_t = K.q_fly, .no_vfx = true })) |f| f.hp_ticks = rank;
         },
-        1 => {
-            for ([_]u8{ 0, 2 }) |s| {
-                ctx.h.cd[s] = @max(0.0, ctx.h.cd[s] - 10.0);
-            }
-        },
+        1 => for ([_]u8{ 0, 2 }) |s| c.tickDown(&ctx.h.cd[s], 10.0),
         2 => {
-            const ms_pct = 0.30 + 0.10 * @as(f32, @floatFromInt(rank - 1));
-            const dur = 2.5 + 0.5 * @as(f32, @floatFromInt(rank - 1));
-            const pick = pickTimeWarpTarget(g, e, team, self_pos, ctx.cursor, 550.0, 220.0);
-            if (pick.enemy) {
-                _ = c.effect.applyCc(g, e, pick.e, .slow, dur, ms_pct);
-            } else if (g.w.get(pick.e, .buffs)) |tb| {
-                tb.add(.{ .kind = .ms, .value = ms_pct, .time = dur, .src = e });
-            }
-            const tgt_pos = c.posOf(g, pick.e);
-            if (!pick.e.eql(e)) {
-                if (g.fields.spawnTether(e, pick.e, team, self_pos, 1500.0, 0.22, 0, .magic)) |tidx| {
-                    g.fields.list[tidx].slot = 2;
-                    g.fields.list[tidx].resolve_pull = false;
-                }
-            }
-            g.emit(.{ .area = .{
-                .p = tgt_pos,
-                .dir = c.dirTo(self_pos, tgt_pos).angle(),
-                .radius = 100,
-                .a = &def.abilities[2],
-                .src = e,
-                .variant = if (pick.enemy) 1 else 0,
-            } });
+            const rf: f32 = @floatFromInt(rank - 1);
+            const pick = pickTarget(ctx.g, ctx.e, team, self_pos, ctx.cursor, 550.0, 220.0, true);
+            if (pick.enemy) _ = c.applyCc(ctx.g, ctx.e, pick.e, .slow, 2.5 + 0.5 * rf, 0.30 + 0.10 * rf) else c.addBuff(ctx.g, pick.e, .{ .kind = .ms, .value = 0.30 + 0.10 * rf, .time = 2.5 + 0.5 * rf, .src = ctx.e });
+            const tgt_pos = c.posOf(ctx.g, pick.e);
+            if (!pick.e.eql(ctx.e)) if (ctx.g.fields.spawnTether(ctx.e, pick.e, team, self_pos, 1500.0, 0.22, 0, .magic)) |tidx| {
+                ctx.g.fields.list[tidx].slot = 2;
+                ctx.g.fields.list[tidx].resolve_pull = false;
+            };
+            ctx.g.emit(.{ .area = .{ .p = tgt_pos, .dir = c.dirTo(self_pos, tgt_pos).angle(), .radius = 100, .a = &def.abilities[2], .src = ctx.e, .variant = @intFromBool(pick.enemy) } });
         },
         3 => {
-            const tgt = pickAllyNear(g, e, team, self_pos, ctx.cursor, 900.0, 250.0);
-            for (&g.fields.list) |*f| {
-                if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(tgt)) f.* = .{};
-            }
-            if (g.fields.spawnGroundZone(e, team, c.posOf(g, tgt), 155, r_buff_dur, 0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = r_buff_tag;
-                g.fields.list[idx].slot = 3;
-                g.fields.list[idx].target = tgt;
-                g.fields.list[idx].hp_ticks = rank;
+            const tgt = pickTarget(ctx.g, ctx.e, team, self_pos, ctx.cursor, 900.0, 250.0, false).e;
+            for (&ctx.g.fields.list) |*f| if (f.kind == .ground_zone and f.tag == K.r_tag and f.target.eql(tgt)) {
+                f.* = .{};
+            };
+            if (c.spawnZone(ctx.g, ctx.e, c.posOf(ctx.g, tgt), 155, K.r_dur, .{ .slot = 3, .tag = K.r_tag })) |f| {
+                f.target = tgt;
+                f.hp_ticks = rank;
             }
         },
         else => {},
     }
 }
-
-pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
-    if (g.w.get(e, .health)) |hp| {
-        if (hp.last_hit > g.time - c.dt * 2.0) {
-            setCombatTimer(h, 5.0);
-        } else {
-            const cur = getCombatTimer(h);
-            if (cur > 0) {
-                const next = cur - 1;
-                const d = c.dyn(h);
-                d.u[0] = @truncate(next);
-                d.u[1] = @truncate(next >> 8);
-            }
+fn attachBomb(g: *c.Game, e: c.Entity, idx: usize, f: *c.field.Field) void {
+    const pick = c.nearestEnemy(g, e, f.p, K.q_arad);
+    if (pick.isNone()) return;
+    f.target = pick;
+    f.p = c.posOf(g, pick);
+    for (&g.fields.list, 0..) |*o, oi| {
+        if (oi == idx or o.kind != .ground_zone or !o.owner.eql(e) or o.tag != K.q_tag or o.arm_t > 0) continue;
+        if ((!f.target.isNone() and o.target.eql(f.target)) or o.p.dist(f.p) <= K.q_drad) {
+            detonateBomb(g, e, o.p, o.dmg, 1.1 + 0.1 * @as(f32, @floatFromInt(@max(1, o.hp_ticks) - 1)));
+            o.* = .{};
         }
     }
-
+}
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    if (c.hp(g, e)) |hp| {
+        if (hp.last_hit > g.time - c.dt * 2.0) tagCombat(h) else {
+            const d = c.dyn(h);
+            const cur = @as(u16, d.u[0]) | (@as(u16, d.u[1]) << 8);
+            if (cur > 0) d.u[0..2].* = .{ @truncate(cur - 1), @truncate((cur - 1) >> 8) };
+        }
+    }
     for (&g.fields.list, 0..) |*f, idx| {
         if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
-        if (f.tag == q_bomb_tag) {
+        if (f.tag == K.q_tag) {
             if (f.arm_t > 0) {
-                f.arm_t = @max(0.0, f.arm_t - c.dt);
-                if (f.arm_t <= 0) {
+                if (c.tickWindow(&f.arm_t)) {
                     f.no_vfx = false;
-                    f.left = q_bomb_delay;
-                    f.dur = q_bomb_delay;
-                    f.charge_dur = q_bomb_delay;
-                    const attach = c.nearestEnemy(g, e, f.p, q_attach_radius);
-                    if (!attach.isNone()) {
-                        f.target = attach;
-                        f.p = c.posOf(g, attach);
-                    }
-                    detonateOverlappingBombs(g, e, idx, f.p, f.target);
+                    f.left = K.q_del;
+                    f.dur = K.q_del;
+                    f.charge_dur = K.q_del;
+                    attachBomb(g, e, idx, f);
                 }
                 continue;
             }
@@ -388,32 +172,22 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
                 f.p = c.posOf(g, f.target);
             } else {
                 f.target = .none;
-                const pickup = c.nearestEnemy(g, e, f.p, q_attach_radius);
-                if (!pickup.isNone()) {
-                    f.target = pickup;
-                    f.p = c.posOf(g, pickup);
-                    detonateOverlappingBombs(g, e, idx, f.p, f.target);
-                }
+                attachBomb(g, e, idx, f);
             }
             if (f.left <= c.dt * 1.5) {
                 detonateBomb(g, e, f.p, f.dmg, 0);
                 f.* = .{};
             }
-        } else if (f.tag == r_buff_tag) {
-            const tu = g.w.get(f.target, .unit) orelse continue;
-            const thp = g.w.get(f.target, .health) orelse continue;
-            if (!tu.alive or thp.hp <= 0) {
-                beginChronoshiftRevive(g, f, true);
-            } else {
-                f.p = c.posOf(g, f.target);
-            }
-        } else if (f.tag == r_reviving_tag) {
+        } else if (f.tag == K.r_tag) {
+            if (c.unit(g, f.target)) |tu| if (c.hp(g, f.target)) |thp| {
+                if (!tu.alive or thp.hp <= 0) beginChronoshiftRevive(g, f, true) else f.p = c.posOf(g, f.target);
+            };
+        } else if (f.tag == K.rev_tag) {
             f.p = c.posOf(g, f.target);
             if (f.left <= c.dt * 1.5) {
-                if (g.w.get(f.target, .unit)) |tu| tu.alive = true;
-                if (g.w.get(f.target, .health)) |thp| {
-                    const pct = 0.30 + 0.20 * @as(f32, @floatFromInt(@max(1, f.hp_ticks) - 1));
-                    const target_hp = thp.max * pct;
+                if (c.unit(g, f.target)) |tu| tu.alive = true;
+                if (c.hp(g, f.target)) |thp| {
+                    const target_hp = thp.max * (0.30 + 0.20 * @as(f32, @floatFromInt(@max(1, f.hp_ticks) - 1)));
                     if (thp.hp < target_hp) {
                         const healed = target_hp - thp.hp;
                         thp.hp = target_hp;
@@ -428,163 +202,100 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const p = ctx.p;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
     switch (ctx.slot) {
         3 => {
-            const team = c.teamOf(g, e);
-            var low: Entity = .none;
+            const team = c.teamOf(ctx.g, ctx.e);
+            var low: c.Entity = .none;
             var low_frac: f32 = 0.35;
-            var q = g.w.query(&.{ .hero, .unit, .pos, .health });
+            var q = ctx.g.w.query(&.{ .hero, .unit, .pos, .health });
             while (q.next()) |r| {
                 const u = r.get(.unit);
-                if (!u.alive or u.team != team) continue;
-                if (r.get(.pos).p.dist(p) > 900.0 + u.radius) continue;
-                const hp = r.get(.health);
-                const frac = hp.hp / @max(1.0, hp.max);
+                if (!u.alive or u.team != team or r.get(.pos).p.dist(ctx.p) > 900.0 + u.radius) continue;
+                const frac = r.get(.health).hp / @max(1.0, r.get(.health).max);
                 if (frac < low_frac) {
                     low_frac = frac;
                     low = r.e;
                 }
             }
-            if (!low.isNone()) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = c.posOf(g, low) } });
-                return true;
-            }
+            if (!low.isNone()) return ctx.cast(c.posOf(ctx.g, low));
         },
-        0 => if (dist <= 550.0) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.15)) } });
-            return true;
-        },
-        1 => if (dist <= 650.0 and (ctx.h.cd[0] > 0.5 or ctx.h.cd[2] > 0.5)) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
-            return true;
-        },
-        2 => if (dist <= 550.0) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp } });
-            return true;
-        } else if (dist <= 750.0 or my_hp.hp < my_hp.max * 0.5) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
-            return true;
-        },
+        0 => return c.aiLead(ctx, 550.0, 0.15),
+        1 => if (ctx.dist <= 650.0 and (ctx.h.cd[0] > 0.5 or ctx.h.cd[2] > 0.5)) return ctx.cast(ctx.p),
+        2 => if (ctx.dist <= 550.0) return ctx.cast(ctx.tp) else if (ctx.dist <= 750.0 or my_hp.hp < my_hp.max * 0.5) return ctx.cast(ctx.p),
         else => {},
     }
     return false;
 }
 
+const t = c.std.testing;
+fn rigZil(with_foe: bool) !c.Rig {
+    var r = try c.Rig.init(.zilean);
+    if (with_foe) {
+        r.maxFoe();
+        r.foeAt(6700, 7000);
+    }
+    r.run(0.05);
+    r.fullMp();
+    return r;
+}
+fn goZil(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) void {
+    r.cast(slot, at);
+    r.run(sec);
+}
 test "zilean passive out-of-combat MS and Q double-bomb stun + W cooldown reduction" {
-    const g = try c.testDuel(.zilean);
-    defer g.destroy();
-    const h = g.w.get(g.player, .hero).?;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-    h.mp = g.w.get(g.player, .stats).?.mp;
-    const foe_hp = g.w.get(foe, .health).?;
-    foe_hp.hp = g.w.get(foe, .stats).?.hp;
+    var r = try rigZil(true);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const foe_hp = c.hp(r.g, r.foe).?;
+    foe_hp.hp = c.st(r.g, r.foe).?.hp;
     foe_hp.max = foe_hp.hp;
-
-    const ms_ooc = g.w.get(g.player, .stats).?.ms;
-    try std.testing.expect(ms_ooc >= 364.0);
-
-    g.command(g.player, .{ .attack = foe });
-    c.runSim(g, 0.8);
-    g.command(g.player, .stop);
-    const ms_combat = g.w.get(g.player, .stats).?.ms;
-    try std.testing.expect(ms_combat < ms_ooc - 25.0);
-
-    c.runSim(g, 5.2);
-    try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_combat + 25.0);
-
+    const ms_ooc = c.st(r.g, r.me).?.ms;
+    try t.expect(ms_ooc >= 364.0);
+    r.attack(r.foe);
+    r.run(0.8);
+    r.stop();
+    const ms_combat = c.st(r.g, r.me).?.ms;
+    try t.expect(ms_combat < ms_ooc - 25.0);
+    r.run(5.2);
+    try t.expect(c.st(r.g, r.me).?.ms > ms_combat + 25.0);
     const hp_before = foe_hp.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.5);
-    try std.testing.expect(h.cd[0] > 4.5);
-    var saw_q_telegraph = false;
-    var fq = g.w.query(&.{.fx});
-    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
-        saw_q_telegraph = true;
-    };
-    try std.testing.expect(saw_q_telegraph);
-
-    const q_cd_before_w = h.cd[0];
-    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.2);
-    try std.testing.expect(h.cd[0] < q_cd_before_w - 0.8);
-
-    c.runSim(g, 3.1);
-    try std.testing.expect(foe_hp.hp < hp_before);
+    goZil(&r, 0, .{ .x = 6700, .y = 7000 }, 0.5);
+    try t.expect(h.cd[0] > 4.5 and r.hasFx(.telegraph_ring));
+    const q_cd0 = h.cd[0];
+    goZil(&r, 1, .{ .x = 6400, .y = 7000 }, 0.2);
+    try t.expect(h.cd[0] < q_cd0 - 0.8);
+    r.run(3.1);
+    try t.expect(foe_hp.hp < hp_before);
 }
-
 test "zilean E speed boost/slow and R chronoshift resurrection" {
-    const g = try c.testDuel(.zilean);
-    defer g.destroy();
-    const h = g.w.get(g.player, .hero).?;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6700, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-    h.mp = g.w.get(g.player, .stats).?.mp;
-
-    const ms_before = g.w.get(g.player, .stats).?.ms;
-    g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.3);
-    try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_before * 1.5);
-
-    const e_cd_before_w = h.cd[2];
-    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.15);
-    try std.testing.expect(h.cd[2] < e_cd_before_w - 9.0);
-    c.runSim(g, 4.0);
-    g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.25);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-
-    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.35);
-    g.hit(.{ .src = foe, .dst = g.player, .amount = 9999, .dtype = .true_damage });
-    c.runSim(g, 0.1);
-    const pu = g.w.get(g.player, .unit).?;
-    const pb = g.w.get(g.player, .buffs).?;
-    try std.testing.expect(pu.alive);
-    try std.testing.expect(pb.has(.stasis));
-
-    c.runSim(g, 2.1);
-    const php = g.w.get(g.player, .health).?;
-    try std.testing.expect(pu.alive);
-    try std.testing.expect(!pb.has(.stasis));
-    try std.testing.expect(php.hp >= php.max * 0.68);
+    var r = try rigZil(true);
+    defer r.deinit();
+    const h = c.hero(r.g, r.me).?;
+    const ms0 = c.st(r.g, r.me).?.ms;
+    goZil(&r, 2, .{ .x = 6400, .y = 7000 }, 0.3);
+    try t.expect(c.st(r.g, r.me).?.ms > ms0 * 1.5);
+    const e_cd0 = h.cd[2];
+    goZil(&r, 1, .{ .x = 6400, .y = 7000 }, 0.15);
+    try t.expect(h.cd[2] < e_cd0 - 9.0);
+    r.run(4.0);
+    goZil(&r, 2, .{ .x = 6700, .y = 7000 }, 0.25);
+    try t.expect(r.hasBuff(r.foe, .slow));
+    goZil(&r, 3, .{ .x = 6400, .y = 7000 }, 0.35);
+    r.g.hit(.{ .src = r.foe, .dst = r.me, .amount = 9999, .dtype = .true_damage });
+    r.run(0.1);
+    try t.expect(c.unit(r.g, r.me).?.alive and r.hasBuff(r.me, .stasis));
+    r.run(2.1);
+    try t.expect(c.unit(r.g, r.me).?.alive and !r.hasBuff(r.me, .stasis) and c.hp(r.g, r.me).?.hp >= c.hp(r.g, r.me).?.max * 0.68);
 }
-
 test "zilean Q double-bomb splash hits static creep dummies and stuns" {
-    const g = try c.testDuel(.zilean);
-    defer g.destroy();
-    const h = g.w.get(g.player, .hero).?;
-    const dummy = g.w.spawnWith(.{
-        .pos = c.comp.Position{ .p = .{ .x = 6650, .y = 7000 }, .prev = .{ .x = 6650, .y = 7000 } },
-        .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35.7 },
-        .health = c.comp.Health{ .hp = 2000, .max = 2000 },
-        .stats = c.data.Stats{ .hp = 2000 },
-        .buffs = c.comp.Buffs{},
-    });
-    g.tick();
-    c.runSim(g, 0.05);
-    h.mp = g.w.get(g.player, .stats).?.mp;
-
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.72);
-    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.12);
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.75);
-    try std.testing.expect(g.w.get(dummy, .buffs).?.has(.stun));
-    try std.testing.expect(g.w.get(dummy, .health).?.hp < 2000.0);
+    var r = try rigZil(false);
+    defer r.deinit();
+    const dummy = r.g.w.spawnWith(.{ .pos = c.comp.Position{ .p = .{ .x = 6650, .y = 7000 }, .prev = .{ .x = 6650, .y = 7000 } }, .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35.7 }, .health = c.comp.Health{ .hp = 2000, .max = 2000 }, .stats = c.data.Stats{ .hp = 2000 }, .buffs = c.comp.Buffs{} });
+    r.tick();
+    goZil(&r, 0, .{ .x = 6650, .y = 7000 }, 0.72);
+    goZil(&r, 1, .{ .x = 6400, .y = 7000 }, 0.12);
+    goZil(&r, 0, .{ .x = 6650, .y = 7000 }, 0.75);
+    try t.expect(r.hasBuff(dummy, .stun) and r.foeHp(dummy) < 2000.0);
 }

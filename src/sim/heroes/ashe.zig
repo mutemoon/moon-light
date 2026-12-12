@@ -1,730 +1,333 @@
 const c = @import("common.zig");
-const std = c.std;
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
-const dt = c.dt;
-const effect = c.effect;
-const projectile = c.projectile;
-const spellbook = c.spellbook;
-const kits = c.kits;
-const kit_api = c.kit_api;
 
-const hawk_tag: u8 = 42;
-const hawk_arrived_tag: u8 = 43;
-const hawk_speed: f32 = 2000;
-const hawk_reveal_radius: f32 = 1000;
-const hawk_linger_dur: f32 = 5.0;
+const K = .{ .hawk = @as(u8, 42), .arrived = @as(u8, 43), .hawk_r = @as(f32, 1000), .r_hw = @as(f32, 130), .r_splash = @as(f32, 400) };
 
-const r_min_speed: f32 = 1500;
-const r_max_speed: f32 = 2100;
-const r_half_width: f32 = 130;
-const r_splash_radius: f32 = 400;
-
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "艾希",
     .title = "寒冰射手",
     .role = "射手",
     .lore = "弗雷尔卓德的寒冰射手，以霜冻箭矢与全图视野掌控战场节奏。",
-    .passive = .{
-        "冰霜射击",
-        "普攻与技能施加2秒霜冻减速（20%–31%）；普攻对霜冻目标造成受暴击率加成的额外物理伤害，暴击不造成额外暴击伤害但使减速翻倍并在1秒内衰减。",
-    },
-    .base = .{
-        .hp = 610,
-        .mp = 280,
-        .hp_regen = 0.7,
-        .mp_regen = 1.4,
-        .ad = 59,
-        .armor = 26,
-        .mr = 30,
-        .attack_speed = 0.658,
-        .ms = 325,
-        .range = 600,
-    },
-    .per = .{
-        .hp = 105.82,
-        .mp = 36.37,
-        .hp_regen = 0.114,
-        .mp_regen = 0.136,
-        .ad = 3.61,
-        .armor = 4.78,
-        .mr = 1.35,
-        .as_pct = 0.033,
-    },
+    .passive = .{ "冰霜射击", "普攻与技能施加2秒霜冻减速（20%–31%）；普攻对霜冻目标造成受暴击率加成的额外物理伤害，暴击不造成额外暴击伤害但使减速翻倍并在1秒内衰减。" },
+    .base = .{ .hp = 610, .mp = 280, .hp_regen = 0.7, .mp_regen = 1.4, .ad = 59, .armor = 26, .mr = 30, .attack_speed = 0.658, .ms = 325, .range = 600 },
+    .per = .{ .hp = 105.82, .mp = 36.37, .hp_regen = 0.114, .mp_regen = 0.136, .ad = 3.61, .armor = 4.78, .mr = 1.35, .as_pct = 0.033 },
     .projectile_speed = 2000,
     .visual_base = .irelia,
-    .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .botrk, .bloodthirster, .bastionbreaker },
     .abilities = .{
-        .{
-            .name = "集中火力",
-            .desc = "普攻叠满4层专注后可激活，6秒内获得攻速加成并每次普攻射出5支箭矢。",
-            .kind = .special,
-            .style = .buff_haste,
-            .cd = 0.5,
-            .mana = 30,
-            .range = 600,
-            .buff_dur = 6.0,
-        },
-        .{
-            .name = "万箭齐发",
-            .desc = "向扇形区域发射7–11支箭矢，对命中敌人造成物理伤害并施加暴击霜冻减速。",
-            .kind = .special,
-            .style = .bolt_phys,
-            .cd = 18,
-            .cd_per = 3.5,
-            .mana = 75,
-            .dmg = 60,
-            .dmg_per = 35,
-            .dtype = .physical,
-            .range = 1200,
-            .radius = 20,
-            .speed = 2000,
-            .windup = 0.25,
-            .recover = 0.05,
-            .cc = .slow,
-            .cc_amt = 0.40,
-            .cc_dur = 2.0,
-        },
-        .{
-            .name = "猎鹰之眼",
-            .desc = "向全图任意地点释放猎鹰，沿途揭示区域并在终点提供5秒视野（最多2层充能）。",
-            .kind = .special,
-            .style = .summon_cast,
-            .cd = 0.5,
-            .mana = 0,
-            .range = 15000,
-            .radius = 1000,
-            .windup = 0.25,
-            .recover = 0.05,
-        },
-        .{
-            .name = "魔法水晶箭",
-            .desc = "向全图方向射出冰晶巨箭，命中首名敌方英雄时碎裂并造成1–3.5秒眩晕与范围减速伤害。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 100,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 200,
-            .dmg_per = 200,
-            .ap = 1.2,
-            .dtype = .magic,
-            .range = 15000,
-            .radius = 400,
-            .speed = 1800,
-            .windup = 0.25,
-            .recover = 0.05,
-            .cc = .stun,
-            .cc_dur = 2.0,
-        },
+        .{ .name = "集中火力", .desc = "普攻叠满4层专注后可激活，6秒内获得攻速加成并每次普攻射出5支箭矢。", .kind = .special, .style = .buff_haste, .cd = 0.5, .mana = 30, .range = 600, .buff_dur = 6.0 },
+        .{ .name = "万箭齐发", .desc = "向扇形区域发射7–11支箭矢，对命中敌人造成物理伤害并施加暴击霜冻减速。", .kind = .special, .style = .bolt_phys, .cd = 18, .cd_per = 3.5, .mana = 75, .dmg = 60, .dmg_per = 35, .dtype = .physical, .range = 1200, .radius = 20, .speed = 2000, .windup = 0.25, .recover = 0.05, .cc = .slow, .cc_amt = 0.40, .cc_dur = 2.0 },
+        .{ .name = "猎鹰之眼", .desc = "向全图任意地点释放猎鹰，沿途揭示区域并在终点提供5秒视野（最多2层充能）。", .kind = .special, .style = .summon_cast, .cd = 0.5, .mana = 0, .range = 15000, .radius = 1000, .windup = 0.25, .recover = 0.05 },
+        .{ .name = "魔法水晶箭", .desc = "向全图方向射出冰晶巨箭，命中首名敌方英雄时碎裂并造成1–3.5秒眩晕与范围减速伤害。", .kind = .special, .style = .ult_control, .cd = 100, .cd_per = 20, .mana = 100, .dmg = 200, .dmg_per = 200, .ap = 1.2, .dtype = .magic, .range = 15000, .radius = 400, .speed = 1800, .windup = 0.25, .recover = 0.05, .cc = .stun, .cc_dur = 2.0 },
     },
 };
 
-fn normalFrostSlow(level: u8) f32 {
-    return effect.levelLerp(level, 0.20, 0.3118);
+fn frostSlow(level: u8, crit: bool) f32 {
+    return if (crit) c.effect.levelLerp(level, 0.40, 0.6235) else c.effect.levelLerp(level, 0.20, 0.3118);
 }
-
-fn critFrostSlow(level: u8) f32 {
-    return effect.levelLerp(level, 0.40, 0.6235);
-}
-
-fn isFrosted(g: *const Game, ashe: Entity, target: Entity) bool {
-    const b = g.w.get(target, .buffs) orelse return false;
-    for (b.list) |x| {
-        if (x.kind == .slow and x.src.eql(ashe) and x.time > 0) return true;
-    }
-    return false;
-}
-
-fn applyFrost(g: *Game, src: Entity, dst: Entity, h: *const comp.Hero, is_crit: bool, dur_tag: f32) void {
-    const slow_amt = if (is_crit) critFrostSlow(h.level) else normalFrostSlow(h.level);
-    if (!effect.applyCc(g, src, dst, .slow, 2.0, slow_amt)) return;
-    if (is_crit or dur_tag > 0) {
-        if (g.w.get(dst, .buffs)) |b| {
-            for (&b.list) |*x| {
-                if (x.kind == .slow and x.src.eql(src)) {
-                    x.dur = if (dur_tag > 0) dur_tag else 1.0;
-                    break;
-                }
-            }
-        }
-    }
-}
-
-fn volleyWidthDeg(rank: u8) f32 {
-    return switch (rank) {
-        1 => 27.75,
-        2, 3 => 37.0,
-        else => 46.25,
+fn applyFrost(g: *c.Game, src: c.Entity, dst: c.Entity, h: *const c.comp.Hero, is_crit: bool, dur_tag: f32) void {
+    if (!c.applyCc(g, src, dst, .slow, 2.0, frostSlow(h.level, is_crit))) return;
+    if (is_crit or dur_tag > 0) if (c.buf(g, dst)) |b| for (&b.list) |*x| if (x.kind == .slow and x.src.eql(src)) {
+        x.dur = if (dur_tag > 0) dur_tag else 1.0;
+        break;
     };
 }
-
-fn bonusAd(h: *const comp.Hero, st: data.Stats) f32 {
-    const d = data.hero(h.kind);
-    const base_ad = d.base.ad + d.per.ad * @as(f32, @floatFromInt(h.level -| 1));
-    return @max(0.0, st.ad - base_ad);
-}
-
-fn syncHawkCharges(h: *comp.Hero, st: data.Stats) void {
+fn syncHawkCharges(h: *c.comp.Hero, st: c.data.Stats) void {
     if (h.rank[2] == 0) return;
-    const rank_f: f32 = @floatFromInt(h.rank[2] -| 1);
-    const recharge = (90.0 - 10.0 * rank_f) * 100.0 / (100.0 + st.haste);
-    if (h.kit.dyn.u[5] == 0) {
-        spellbook.initCharges(h, 2, 2, recharge, 2);
-        h.kit.dyn.u[5] = h.rank[2];
-    } else if (h.kit.dyn.u[5] != h.rank[2]) {
+    const recharge = (90.0 - 10.0 * @as(f32, @floatFromInt(h.rank[2] -| 1))) * 100.0 / (100.0 + st.haste);
+    if (h.kit.dyn.u[5] == 0) c.spellbook.initCharges(h, 2, 2, recharge, 2) else if (h.kit.dyn.u[5] != h.rank[2]) {
         h.spell.charges[2].recharge = @max(0.1, recharge);
         if (h.spell.charges[2].timer > recharge) h.spell.charges[2].timer = recharge;
-        h.kit.dyn.u[5] = h.rank[2];
     }
+    h.kit.dyn.u[5] = h.rank[2];
 }
-
-pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
-    const a = &data.hero(h.kind).abilities[slot];
-    if (slot == 1 and h.rank[1] > 0) {
-        return 75.0 - 5.0 * @as(f32, @floatFromInt(h.rank[1] -| 1));
-    }
-    return a.mana;
-}
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    _ = g;
-    _ = e;
-    _ = cursor;
-    if (slot == 0) return h.kit.dyn.f[0] <= 0 and h.kit.dyn.stacks.count >= 4;
-    return true;
-}
-
-pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
-    if (h.kit.dyn.f[0] > 0) {
-        const q_rank: f32 = @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0]));
-        s.as_pct += 0.10 + 0.10 * q_rank;
-    }
-}
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    const st = g.w.get(e, .stats).?.*;
-    syncHawkCharges(h, st);
-
-    if (h.kit.dyn.f[0] > 0) {
-        h.kit.dyn.f[0] = @max(0.0, h.kit.dyn.f[0] - dt);
-    } else if (h.kit.dyn.stacks.timer > 0) {
-        h.kit.dyn.stacks.timer -= dt;
-        if (h.kit.dyn.stacks.timer <= 0) {
-            if (h.kit.dyn.stacks.count > 0) {
-                h.kit.dyn.stacks.count -= 1;
-                h.kit.dyn.stacks.timer = if (h.kit.dyn.stacks.count > 0) 1.0 else 0;
-            }
-        }
-    }
-
-    if (h.kit.dyn.f[3] > 0) {
-        h.kit.dyn.f[3] = @max(0.0, h.kit.dyn.f[3] - dt);
-        if (h.kit.dyn.f[3] <= 0) {
-            h.kit.dyn.f[2] = 0;
-            h.kit.dyn.ent[1] = .none;
-            h.kit.dyn.ent[2] = .none;
-        }
-    }
-
-    if (h.kit.dyn.u[6] > 0) {
-        h.kit.dyn.f[1] -= dt;
-        while (h.kit.dyn.u[6] > 0 and h.kit.dyn.f[1] <= 0) {
-            const target = h.kit.dyn.ent[3];
-            if (g.aliveUnit(target) == null) {
-                h.kit.dyn.u[6] = 0;
-                break;
-            }
-            const u = g.w.get(e, .unit) orelse {
-                h.kit.dyn.u[6] = 0;
-                break;
-            };
-            const pos = c.posOf(g, e);
-            const tp = c.posOf(g, target);
-            const dir = c.dirTo(pos, tp);
-            const curves = [_]f32{ -26.0, 26.0, -52.0, 52.0 };
-            const idx = h.kit.dyn.u[7] & 3;
-            const q_ability = &data.hero(h.kind).abilities[0];
-            _ = projectile.spawnHoming(g, .{
-                .src = e,
-                .team = u.team,
-                .start = pos.add(dir.mul(u.radius + 8.0)),
-                .target = target,
-                .speed = def.projectile_speed,
-                .dmg = 0,
-                .dtype = .physical,
-                .flags = .{},
-                .ability = q_ability,
-                .color = q_ability.color,
-                .size = 20,
-                .blockable = false,
-                .reflectable = false,
-                .no_collide = true,
-                .vfx_variant = 0,
-                .curve = curves[idx],
-            });
-            h.kit.dyn.u[7] +%= 1;
-            h.kit.dyn.u[6] -= 1;
-            h.kit.dyn.f[1] += 0.018;
-        }
-    }
-
-    const norm_s = normalFrostSlow(h.level);
-    const crit_s = critFrostSlow(h.level);
-    var bq = g.w.query(&.{ .buffs, .unit });
-    while (bq.next()) |r| {
-        if (!r.get(.unit).alive) continue;
-        for (&r.get(.buffs).list) |*x| {
-            if (x.kind == .slow and x.src.eql(e) and x.dur > 0) {
-                if (x.time > 1.0) {
-                    const t = @min(1.0, x.time - 1.0);
-                    x.value = @min(x.value, norm_s + (crit_s - norm_s) * t);
-                } else {
-                    x.value = norm_s;
-                    x.dur = 0;
-                }
-            }
-        }
-    }
-
-    tickHawks(g, e, h);
-    tickCrystalArrow(g, e, h);
-}
-
-fn tickHawks(g: *Game, e: Entity, h: *const comp.Hero) void {
-    const team = c.teamOf(g, e);
-    const e_ability = &data.hero(h.kind).abilities[2];
-    var q = g.w.query(&.{ .summon, .pos, .order, .unit });
-    while (q.next()) |r| {
-        const s = r.get(.summon);
-        const u = r.get(.unit);
-        if (!u.alive or !s.owner.eql(e) or (s.tag != hawk_tag and s.tag != hawk_arrived_tag)) continue;
-        const pos = r.get(.pos);
-        const dest = r.get(.order).point;
-        const delta = dest.sub(pos.p);
-        const dist = delta.len();
-        if (dist > 5.0) {
-            const step = @min(dist, hawk_speed * dt);
-            pos.p = pos.p.add(delta.norm().mul(step));
-            pos.face = delta.angle();
-        }
-        if (pos.p.dist(dest) <= 5.0 and s.leash > 0) {
-            pos.p = dest;
-            s.leash = 0;
-            s.tag = hawk_arrived_tag;
-            g.emit(.{ .area = .{ .p = dest, .dir = pos.face, .radius = hawk_reveal_radius, .a = e_ability, .src = e } });
-        }
-        var eq = g.w.query(&.{ .unit, .pos });
-        while (eq.next()) |er| {
-            const eu = er.get(.unit);
-            if (!eu.alive or eu.team == team) continue;
-            if (er.get(.pos).p.dist(pos.p) <= hawk_reveal_radius) {
-                eu.reveal = @max(eu.reveal, 0.5);
-            }
-        }
-    }
-}
-
-fn killCrystalArrowProj(g: *Game, e: Entity, r_ability: *const data.Ability) void {
-    var pq = g.w.query(&.{ .proj });
-    while (pq.next()) |r| {
-        const p = r.get(.proj);
-        if (p.src.eql(e) and p.ability == r_ability) {
-            g.w.kill(r.e);
-        }
-    }
-}
-
-fn syncCrystalArrowProj(g: *Game, e: Entity, r_ability: *const data.Ability, p_pos: Vec2, dir_ang: f32) void {
+fn crystalArrowProj(g: *c.Game, e: c.Entity, r_ability: *const c.data.Ability, sync: ?struct { p: c.Vec2, ang: f32 }) void {
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |r| {
         const p = r.get(.proj);
         if (p.src.eql(e) and p.ability == r_ability) {
-            const ps = r.get(.pos);
-            ps.p = p_pos;
-            ps.face = dir_ang;
-            return;
+            if (sync) |s| {
+                const ps = r.get(.pos);
+                ps.p = s.p;
+                ps.face = s.ang;
+                return;
+            }
+            g.w.kill(r.e);
         }
     }
 }
-
-fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
-    if (h.kit.dyn.u[3] == 0) return;
-    const u = g.w.get(e, .unit) orelse {
-        h.kit.dyn.u[3] = 0;
+fn stopArrow(g: *c.Game, e: c.Entity, d: *c.kits.DynState, ra: *const c.data.Ability) void {
+    d.u[3] = 0;
+    crystalArrowProj(g, e, ra, null);
+}
+fn tickHawks(g: *c.Game, e: c.Entity, h: *const c.comp.Hero) void {
+    const team = c.teamOf(g, e);
+    const e_ability = c.abilityOf(h, 2);
+    var q = g.w.query(&.{ .summon, .pos, .order, .unit });
+    while (q.next()) |r| {
+        const s = r.get(.summon);
+        if (!r.get(.unit).alive or !s.owner.eql(e) or (s.tag != K.hawk and s.tag != K.arrived)) continue;
+        const ps = r.get(.pos);
+        const dest = r.get(.order).point;
+        const delta = dest.sub(ps.p);
+        const dist = delta.len();
+        if (dist > 5.0) {
+            ps.p = ps.p.add(delta.norm().mul(@min(dist, 2000 * c.dt)));
+            ps.face = delta.angle();
+        }
+        if (ps.p.dist(dest) <= 5.0 and s.leash > 0) {
+            ps.p = dest;
+            s.leash = 0;
+            s.tag = K.arrived;
+            g.emit(.{ .area = .{ .p = dest, .dir = ps.face, .radius = K.hawk_r, .a = e_ability, .src = e } });
+        }
+        var eq = g.w.query(&.{ .unit, .pos });
+        while (eq.next()) |er| if (er.get(.unit).alive and er.get(.unit).team != team and er.get(.pos).p.dist(ps.p) <= K.hawk_r) {
+            er.get(.unit).reveal = @max(er.get(.unit).reveal, 0.5);
+        };
+    }
+}
+fn tickCrystalArrow(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.u[3] == 0) return;
+    const u = c.unit(g, e) orelse {
+        d.u[3] = 0;
         return;
     };
-    const r_ability = &data.hero(h.kind).abilities[3];
-
-    const speed = @min(r_max_speed, r_min_speed + h.kit.dyn.f[4] * 300.0);
-    const step = speed * dt;
-    const from = h.kit.dyn.pt[1];
-    const dir = h.kit.dyn.pt[2];
+    const r_ability = c.abilityOf(h, 3);
+    const step = @min(@as(f32, 2100), 1500 + d.f[4] * 300.0) * c.dt;
+    const from = d.pt[1];
+    const dir = d.pt[2];
     const next = from.add(dir.mul(step));
-    h.kit.dyn.f[4] += dt;
-    h.kit.dyn.f[5] += step;
-    h.kit.dyn.pt[1] = next;
-
-    syncCrystalArrowProj(g, e, r_ability, next, dir.angle());
-
-    if (g.fields.checkProjectile(u.team, from, next, r_half_width)) |fhit| {
-        if (fhit.kind == .block_proj or fhit.kind == .intercept_first_proj) {
-            g.emit(.{ .proj_interact = .{ .p = from, .src = e, .dst = fhit.field_owner, .kind = if (fhit.kind == .block_proj) .block else .intercept } });
-            h.kit.dyn.u[3] = 0;
-            killCrystalArrowProj(g, e, r_ability);
-            return;
-        }
-    }
-
-    var hit_hero: Entity = .none;
-    var best_proj: f32 = std.math.floatMax(f32);
+    d.f[4] += c.dt;
+    d.f[5] += step;
+    d.pt[1] = next;
+    crystalArrowProj(g, e, r_ability, .{ .p = next, .ang = dir.angle() });
+    if (g.fields.checkProjectile(u.team, from, next, K.r_hw)) |fhit| if (fhit.kind == .block_proj or fhit.kind == .intercept_first_proj) {
+        g.emit(.{ .proj_interact = .{ .p = from, .src = e, .dst = fhit.field_owner, .kind = if (fhit.kind == .block_proj) .block else .intercept } });
+        return stopArrow(g, e, d, r_ability);
+    };
+    var hit_hero: c.Entity = .none;
+    var best_proj: f32 = c.std.math.floatMax(f32);
     var hq = g.w.query(&.{ .unit, .pos, .health });
     while (hq.next()) |r| {
         const tu = r.get(.unit);
-        if (tu.kind != .hero or !g.targetable(r.e, u.team) or kits.realmIsolated(g, e, r.e)) continue;
+        if (tu.kind != .hero or !g.targetable(r.e, u.team) or c.kits.realmIsolated(g, e, r.e)) continue;
         const tp = r.get(.pos).p;
-        if (Vec2.segDist(tp, from, next) > r_half_width + tu.radius) continue;
+        if (c.Vec2.segDist(tp, from, next) > K.r_hw + tu.radius) continue;
         const d_along = tp.sub(from).dot(dir);
         if (d_along < best_proj) {
             best_proj = d_along;
             hit_hero = r.e;
         }
     }
-
     if (!hit_hero.isNone()) {
-        h.kit.dyn.u[3] = 0;
-        killCrystalArrowProj(g, e, r_ability);
+        stopArrow(g, e, d, r_ability);
         const hit_pos = c.posOf(g, hit_hero);
-        const travel = h.kit.dyn.pt[0].dist(hit_pos);
-        const stun_dur = std.math.clamp(1.0 + travel / 1120.0, 1.0, 3.5);
-        const r_dmg = h.kit.dyn.f[6];
-
-        h.kit.dyn.ent[0] = hit_hero;
+        const r_dmg = d.f[6];
+        d.ent[0] = hit_hero;
         g.hit(.{ .src = e, .dst = hit_hero, .amount = r_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = r_ability.style });
-        _ = effect.applyCc(g, e, hit_hero, .stun, stun_dur, 1.0);
+        _ = c.applyCc(g, e, hit_hero, .stun, c.std.math.clamp(1.0 + d.pt[0].dist(hit_pos) / 1120.0, 1.0, 3.5), 1.0);
         applyFrost(g, e, hit_hero, h, false, 0);
-        if (g.w.get(hit_hero, .unit)) |hu| hu.reveal = @max(hu.reveal, 1.0);
-
-        const splash = effect.queryCircle(g, e, u.team, hit_pos, r_splash_radius, .{ .exclude = hit_hero });
-        for (splash.slice()) |sdst| {
+        if (c.unit(g, hit_hero)) |hu| hu.reveal = @max(hu.reveal, 1.0);
+        for (c.effect.queryCircle(g, e, u.team, hit_pos, K.r_splash, .{ .exclude = hit_hero }).slice()) |sdst| {
             g.hit(.{ .src = e, .dst = sdst, .amount = r_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = r_ability.style });
             applyFrost(g, e, sdst, h, false, 0);
         }
-
-        g.emit(.{ .area = .{ .p = hit_pos, .dir = dir.angle(), .radius = r_splash_radius, .a = r_ability, .src = e } });
+        g.emit(.{ .area = .{ .p = hit_pos, .dir = dir.angle(), .radius = K.r_splash, .a = r_ability, .src = e } });
         return;
     }
-
-    if (next.x < -400 or next.x > 15200 or next.y < -400 or next.y > 15200 or h.kit.dyn.f[5] > 22000) {
-        h.kit.dyn.u[3] = 0;
-        killCrystalArrowProj(g, e, r_ability);
-    }
+    if (next.x < -400 or next.x > 15200 or next.y < -400 or next.y > 15200 or d.f[5] > 22000) stopArrow(g, e, d, r_ability);
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit_api.BasicAttackMod {
-    const st = g.w.get(e, .stats).?.*;
-    const tu = g.w.get(target, .unit);
-    const is_struct = if (tu) |u| u.kind.structure() else false;
-
-    const is_crit = st.crit > 0 and g.prng.random().float(f32) < st.crit;
-    h.kit.dyn.u[2] = if (is_crit) 1 else 0;
-
-    const frost_mult: f32 = if (!is_struct and isFrosted(g, e, target))
-        1.0 + 0.20 + st.crit * (0.75 + st.crit_dmg)
-    else
-        1.0;
-
-    var bonus: f32 = (frost_mult - 1.0) * st.ad;
-    if (h.kit.dyn.f[0] > 0) {
-        const q_rank: f32 = @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0]));
-        const per_arrow = 0.205 + 0.015 * q_rank;
-        const eff_frost: f32 = if (is_struct) 1.0 else frost_mult;
-        bonus = (5.0 * per_arrow * eff_frost - 1.0) * st.ad;
-        return .{
-            .bonus = bonus,
-            .force_crit = st.crit > 0,
-            .crit_mult = if (st.crit > 0) 1.0 else 0.0,
-            .hit_style = .buff_haste,
-            .vfx_slot = 0,
-            .vfx_variant = 0,
-        };
+pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
+    if (slot == 1 and h.rank[1] > 0) return 75.0 - 5.0 * @as(f32, @floatFromInt(h.rank[1] -| 1));
+    return c.abilityOf(h, slot).mana;
+}
+pub fn canCast(_: *c.Game, _: c.Entity, h: *const c.comp.Hero, slot: u8, _: ?c.Vec2) bool {
+    return if (slot == 0) h.kit.dyn.f[0] <= 0 and h.kit.dyn.stacks.count >= 4 else true;
+}
+pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
+    if (h.kit.dyn.f[0] > 0) s.as_pct += 0.10 + 0.10 * @as(f32, @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0])));
+}
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    syncHawkCharges(h, c.st(g, e).?.*);
+    if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt) else if (c.tickWindow(&d.stacks.timer) and d.stacks.count > 0) {
+        d.stacks.count -= 1;
+        d.stacks.timer = if (d.stacks.count > 0) 1.0 else 0;
     }
-
-    return .{
-        .bonus = bonus,
-        .force_crit = st.crit > 0,
-        .crit_mult = if (st.crit > 0) 1.0 else 0.0,
-        .hit_style = .buff_haste,
-        .vfx_slot = 0,
-        .vfx_variant = 1,
+    if (c.tickWindow(&d.f[3])) {
+        d.f[2] = 0;
+        d.ent[1..3].* = .{ .none, .none };
+    }
+    if (d.u[6] > 0) {
+        d.f[1] -= c.dt;
+        while (d.u[6] > 0 and d.f[1] <= 0) {
+            const target = d.ent[3];
+            const u = if (g.aliveUnit(target) != null) c.unit(g, e) else null;
+            if (u == null) {
+                d.u[6] = 0;
+                break;
+            }
+            const p = c.posOf(g, e);
+            _ = c.spawnHoming(g, e, target, c.abilityOf(h, 0), 0, .{ .start = p.add(c.dirTo(p, c.posOf(g, target)).mul(u.?.radius + 8.0)), .speed = def.projectile_speed, .dtype = .physical, .flags = .{}, .size = 20, .blockable = false, .reflectable = false, .no_collide = true, .curve = ([4]f32{ -26.0, 26.0, -52.0, 52.0 })[d.u[7] & 3] });
+            d.u[7] +%= 1;
+            d.u[6] -= 1;
+            d.f[1] += 0.018;
+        }
+    }
+    const norm_s = frostSlow(h.level, false);
+    const crit_s = frostSlow(h.level, true);
+    var bq = g.w.query(&.{ .buffs, .unit });
+    while (bq.next()) |r| if (r.get(.unit).alive) for (&r.get(.buffs).list) |*x| if (x.kind == .slow and x.src.eql(e) and x.dur > 0) {
+        if (x.time > 1.0) x.value = @min(x.value, norm_s + (crit_s - norm_s) * @min(1.0, x.time - 1.0)) else {
+            x.value = norm_s;
+            x.dur = 0;
+        }
     };
+    tickHawks(g, e, h);
+    tickCrystalArrow(g, e, h);
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    if (h.kit.dyn.f[0] > 0) {
-        h.kit.dyn.u[6] = 4;
-        h.kit.dyn.u[7] = 0;
-        h.kit.dyn.f[1] = 0.018;
-        h.kit.dyn.ent[3] = target;
-        const pos = c.posOf(g, e);
-        const dir = c.dirTo(pos, c.posOf(g, target));
-        g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 120, .a = &data.hero(h.kind).abilities[0], .src = e } });
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
+    const st = c.st(g, e).?.*;
+    const is_struct = if (c.unit(g, target)) |u| u.kind.structure() else false;
+    const is_crit = st.crit > 0 and g.prng.random().float(f32) < st.crit;
+    h.kit.dyn.u[2] = @intFromBool(is_crit);
+    var frosted = false;
+    if (c.buf(g, target)) |b| {
+        for (b.list) |x| frosted = frosted or (x.kind == .slow and x.src.eql(e) and x.time > 0);
     }
+    const frost_mult: f32 = if (!is_struct and frosted) 1.0 + 0.20 + st.crit * (0.75 + st.crit_dmg) else 1.0;
+    var bonus: f32 = (frost_mult - 1.0) * st.ad;
+    var variant: u8 = 1;
+    if (h.kit.dyn.f[0] > 0) {
+        bonus = (5.0 * (0.205 + 0.015 * @as(f32, @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0])))) * (if (is_struct) 1.0 else frost_mult) - 1.0) * st.ad;
+        variant = 0;
+    }
+    return .{ .bonus = bonus, .force_crit = st.crit > 0, .crit_mult = if (st.crit > 0) 1.0 else 0.0, .hit_style = .buff_haste, .vfx_slot = 0, .vfx_variant = variant };
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = dealt;
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    if (h.kit.dyn.f[0] <= 0) return;
+    h.kit.dyn.u[6..8].* = .{ 4, 0 };
+    h.kit.dyn.f[1] = 0.018;
+    h.kit.dyn.ent[3] = target;
+    const ps = c.posOf(g, e);
+    g.emit(.{ .area = .{ .p = ps, .dir = c.dirTo(ps, c.posOf(g, target)).angle(), .radius = 120, .a = c.abilityOf(h, 0), .src = e } });
+}
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (tu.kind.structure()) return;
-
+    const d = c.dyn(h);
     if (flags.basic) {
-        if (!flags.proc and h.kit.dyn.f[0] <= 0) {
-            _ = h.kit.dyn.stacks.add(4, 4.0);
-        }
-        applyFrost(g, src, dst, h, h.kit.dyn.u[2] != 0, 0);
+        if (!flags.proc and d.f[0] <= 0) _ = d.stacks.add(4, 4.0);
+        return applyFrost(g, src, dst, h, d.u[2] != 0, 0);
+    }
+    if (!flags.ability or flags.proc) return;
+    if (dst.eql(d.ent[0])) {
+        d.ent[0] = .none;
         return;
     }
-
-    if (flags.ability and !flags.proc) {
-        if (dst.eql(h.kit.dyn.ent[0])) {
-            h.kit.dyn.ent[0] = .none;
-            return;
-        }
-        if (alreadyHitVolley(g, src, dst, h)) return;
-        markVolleyHit(g, src, dst, h);
-        const w_ability = &data.hero(h.kind).abilities[1];
-        if (h.kit.dyn.f[2] > 0) {
-            g.hit(.{ .src = src, .dst = dst, .amount = h.kit.dyn.f[2], .dtype = .physical, .flags = .{ .ability = true, .proc = true }, .style = w_ability.style });
-        }
-        applyFrost(g, src, dst, h, tu.kind == .hero, 1.02);
-    }
+    if (d.f[3] > 0) for (d.ent[1..3]) |he| if (he.eql(dst)) return;
+    if (c.buf(g, dst)) |b| for (b.list) |x| if (x.kind == .slow and x.src.eql(src) and x.dur > 1.01 and x.time > 1.35) return;
+    d.ent[1 + (d.u[1] % 2)] = dst;
+    d.u[1] +%= 1;
+    if (d.f[2] > 0) g.hit(.{ .src = src, .dst = dst, .amount = d.f[2], .dtype = .physical, .flags = .{ .ability = true, .proc = true }, .style = c.abilityOf(h, 1).style });
+    applyFrost(g, src, dst, h, tu.kind == .hero, 1.02);
 }
-
-fn alreadyHitVolley(g: *const Game, src: Entity, dst: Entity, h: *const comp.Hero) bool {
-    if (h.kit.dyn.f[3] > 0) {
-        for (h.kit.dyn.ent[1..3]) |he| if (he.eql(dst)) return true;
-    }
-    if (g.w.get(dst, .buffs)) |b| {
-        for (b.list) |x| {
-            if (x.kind == .slow and x.src.eql(src) and x.dur > 1.01 and x.time > 1.35) return true;
-        }
-    }
-    return false;
-}
-
-fn markVolleyHit(g: *Game, src: Entity, dst: Entity, h: *comp.Hero) void {
-    _ = g;
-    _ = src;
-    const idx = 1 + (h.kit.dyn.u[1] % 2);
-    h.kit.dyn.ent[idx] = dst;
-    h.kit.dyn.u[1] +%= 1;
-}
-
-pub fn special(ctx: kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
-    const a = ctx.spell.def;
+pub fn special(ctx: c.kit_api.CastCtx) void {
+    const d = c.dyn(ctx.h);
     const rank = ctx.spell.rank;
-    const pos = c.posOf(g, e);
-    const u = g.w.get(e, .unit).?;
+    const pos = c.posOf(ctx.g, ctx.e);
+    const u = c.unit(ctx.g, ctx.e).?;
     const dir = c.dirTo(pos, ctx.cursor);
-
     switch (ctx.slot) {
         0 => {
-            h.kit.dyn.stacks = .{};
-            h.kit.dyn.f[0] = a.buff_dur;
-            h.kit.dyn.u[0] = rank;
-            if (g.w.get(e, .attack)) |at| at.cd = 0;
+            d.stacks = .{};
+            d.f[0] = ctx.spell.def.buff_dur;
+            d.u[0] = rank;
+            if (c.atk(ctx.g, ctx.e)) |at| at.cd = 0;
         },
         1 => {
             const count: usize = 6 + @as(usize, rank);
-            const spread = std.math.degreesToRadians(volleyWidthDeg(rank));
+            const spread = c.std.math.degreesToRadians(([5]f32{ 27.75, 37.0, 37.0, 46.25, 46.25 })[c.rankIdx(rank, 5)]);
             const base_ang = dir.angle();
-            const start_off = u.radius + 44.0;
-            const w_dmg = 60.0 + 35.0 * @as(f32, @floatFromInt(rank -| 1)) + bonusAd(h, ctx.stats);
-            h.kit.dyn.f[2] = w_dmg;
-            h.kit.dyn.f[3] = 0.70;
-            h.kit.dyn.ent[1] = .none;
-            h.kit.dyn.ent[2] = .none;
-            const w_ability = &data.hero(h.kind).abilities[1];
+            d.f[2..4].* = .{ c.manaLinear(rank, 60.0, 35.0) + @max(0.0, ctx.stats.ad - (def.base.ad + def.per.ad * @as(f32, @floatFromInt(ctx.h.level -| 1)))), 0.70 };
+            d.ent[1..3].* = .{ .none, .none };
+            const w_ability = c.abilityOf(ctx.h, 1);
             for (0..count) |i| {
-                const frac = if (count > 1) @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(count - 1)) - 0.5 else 0.0;
-                const adir = Vec2.fromAngle(base_ang + frac * spread);
-                _ = projectile.spawnLinear(g, .{
-                    .src = e,
-                    .team = u.team,
-                    .start = pos.add(adir.mul(start_off)),
-                    .dir = adir,
-                    .speed = a.speed,
-                    .range = a.range,
-                    .width = a.radius,
-                    .dmg = 0,
-                    .dtype = .physical,
-                    .flags = .{ .ability = true },
-                    .pierce = false,
-                    .ability = w_ability,
-                    .color = a.color,
-                    .size = 24,
-                });
+                const adir = c.Vec2.fromAngle(base_ang + (if (count > 1) @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(count - 1)) - 0.5 else 0.0) * spread);
+                _ = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, w_ability, 0, .{ .start = pos.add(adir.mul(u.radius + 44.0)), .dir = adir, .dtype = .physical, .pierce = false, .size = 24 });
             }
         },
         2 => {
-            const dest = Vec2.init(
-                std.math.clamp(ctx.cursor.x, 100.0, 14700.0),
-                std.math.clamp(ctx.cursor.y, 100.0, 14700.0),
-            );
-            const fly_t = pos.dist(dest) / hawk_speed;
-            _ = g.w.spawnWith(.{
-                .pos = comp.Position{ .p = pos, .prev = pos, .face = dir.angle(), .prev_face = dir.angle() },
-                .unit = comp.Unit{ .kind = .summon, .team = u.team, .radius = 1 },
-                .health = comp.Health{ .hp = 1, .max = 1 },
-                .mover = comp.Mover{ .dash_t = 1e6 },
-                .order = comp.Order{ .point = dest },
-                .buffs = comp.Buffs{},
-                .summon = c.summon.Comp{
-                    .owner = e,
-                    .kind = .soldier,
-                    .ttl = fly_t + hawk_linger_dur,
-                    .untargetable = true,
-                    .tag = hawk_tag,
-                },
-            });
+            const dest = c.Vec2.init(c.std.math.clamp(ctx.cursor.x, 100.0, 14700.0), c.std.math.clamp(ctx.cursor.y, 100.0, 14700.0));
+            _ = ctx.g.w.spawnWith(.{ .pos = c.comp.Position{ .p = pos, .prev = pos, .face = dir.angle(), .prev_face = dir.angle() }, .unit = c.comp.Unit{ .kind = .summon, .team = u.team, .radius = 1 }, .health = c.comp.Health{ .hp = 1, .max = 1 }, .mover = c.comp.Mover{ .dash_t = 1e6 }, .order = c.comp.Order{ .point = dest }, .buffs = c.comp.Buffs{}, .summon = c.summon.Comp{ .owner = ctx.e, .kind = .soldier, .ttl = pos.dist(dest) / 2000 + 5.0, .untargetable = true, .tag = K.hawk } });
         },
         3 => {
             const start = pos.add(dir.mul(u.radius));
-            h.kit.dyn.u[3] = 1;
-            h.kit.dyn.u[4] = rank;
-            h.kit.dyn.pt[0] = pos;
-            h.kit.dyn.pt[1] = start;
-            h.kit.dyn.pt[2] = dir;
-            h.kit.dyn.f[4] = 0;
-            h.kit.dyn.f[5] = 0;
-            h.kit.dyn.f[6] = ctx.dmg;
-            const r_ability = &data.hero(h.kind).abilities[3];
-            killCrystalArrowProj(g, e, r_ability);
-            _ = projectile.spawnLinear(g, .{
-                .src = e,
-                .team = u.team,
-                .start = start,
-                .dir = dir,
-                .speed = 0,
-                .range = 22000,
-                .width = r_half_width,
-                .dmg = 0,
-                .dtype = .magic,
-                .flags = .{ .ability = true },
-                .pierce = true,
-                .blockable = false,
-                .reflectable = false,
-                .no_collide = true,
-                .ability = r_ability,
-                .color = a.color,
-                .size = 64,
-            });
+            d.u[3..5].* = .{ 1, rank };
+            d.pt[0..3].* = .{ pos, start, dir };
+            d.f[4..7].* = .{ 0, 0, ctx.dmg };
+            const r_ability = c.abilityOf(ctx.h, 3);
+            crystalArrowProj(ctx.g, ctx.e, r_ability, null);
+            _ = c.spawnLinear(ctx.g, ctx.e, ctx.cursor, r_ability, 0, .{ .start = start, .dir = dir, .speed = 0, .range = 22000, .width = K.r_hw, .pierce = true, .blockable = false, .reflectable = false, .no_collide = true, .size = 64 });
         },
         else => {},
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const dist = ctx.dist;
-    switch (ctx.slot) {
-        0 => if (canCast(g, e, ctx.h, 0, ctx.p) and dist <= ctx.st.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.p } });
-            return true;
-        },
-        1 => if (dist <= 1150) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
-            return true;
-        },
-        2 => return false,
-        3 => if (dist <= 2800 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or dist > 500)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp.add(ctx.vel.mul(0.25)) } });
-            return true;
-        },
-        else => {},
-    }
-    return false;
+    return switch (ctx.slot) {
+        0 => if (canCast(ctx.g, ctx.e, ctx.h, 0, ctx.p)) c.aiSelf(ctx, ctx.st.range + 150) else false,
+        1 => c.aiLead(ctx, 1150, 0.2),
+        3 => if (ctx.ehp.hp < ctx.ehp.max * 0.85 or ctx.dist > 500) c.aiLead(ctx, 2800, 0.25) else false,
+        else => false,
+    };
 }
 
 test "ashe kit" {
-    if (@hasField(data.HeroKind, "ashe")) {
-        const g = try c.testDuel(@field(data.HeroKind, "ashe"));
-        defer g.destroy();
-
-        const enemy = g.heroes[1][0];
-        while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
-        g.teleport(enemy, .{ .x = 6900, .y = 7000 });
-        g.tick();
-
-        const hp_before = g.w.get(enemy, .health).?.hp;
-        const ashe_h = g.w.get(g.player, .hero).?;
-
-        g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.7);
-        try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before);
-        try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
-
-        var attacks: usize = 0;
-        while (ashe_h.kit.dyn.stacks.count < 4 and attacks < 360) : (attacks += 1) {
-            g.command(g.player, .{ .attack = enemy });
-            g.tick();
-        }
-        try std.testing.expect(ashe_h.kit.dyn.stacks.count == 4);
-        g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, g.player) } });
-        g.tick();
-        try std.testing.expect(ashe_h.kit.dyn.f[0] > 0);
-        const q_mod = modifyBasicAttack(g, g.player, ashe_h, enemy);
-        try std.testing.expectEqual(@as(u8, 0), q_mod.vfx_slot);
-        try std.testing.expectEqual(@as(?data.Style, .buff_haste), q_mod.hit_style);
-        g.command(g.player, .{ .attack = enemy });
-        var q_flurry_projs: usize = 0;
-        var qt: usize = 0;
-        while (qt < 60) : (qt += 1) {
-            g.tick();
-            var pq = g.w.query(&.{ .proj });
-            var cur: usize = 0;
-            while (pq.next()) |pr| {
-                const p = pr.get(.proj);
-                if (p.src.eql(g.player) and p.ability == &data.hero(.ashe).abilities[0]) cur += 1;
-            }
-            q_flurry_projs = @max(q_flurry_projs, cur);
-            if (q_flurry_projs >= 4) break;
-        }
-        try std.testing.expect(q_flurry_projs >= 4);
-
-        g.command(g.player, .{ .stop = {} });
-        g.events.clearRetainingCapacity();
-        const far_pt = Vec2.init(11000, 11000);
-        g.command(g.player, .{ .cast = .{ .slot = 2, .at = far_pt } });
-        c.runSim(g, 3.8);
-        try std.testing.expect(g.inSight(0, far_pt));
-        const e_name = def.abilities[2].name;
-        var saw_e_area = false;
-        for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, e_name)) saw_e_area = true;
-        }
-        try std.testing.expect(saw_e_area);
-
-        g.events.clearRetainingCapacity();
-        g.teleport(enemy, .{ .x = 8400, .y = 7000 });
-        g.tick();
-        g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 1.8);
-        try std.testing.expect(g.w.get(enemy, .buffs).?.has(.stun));
-        const r_name = def.abilities[3].name;
-        var saw_r_area = false;
-        for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, r_name)) saw_r_area = true;
-        }
-        try std.testing.expect(saw_r_area);
+    var r = try c.Rig.init(.ashe);
+    defer r.deinit();
+    const t = c.std.testing;
+    r.maxFoe();
+    r.foeAt(6900, 7000);
+    const ashe_h = c.hero(r.g, r.me).?;
+    const hp_before = r.foeHp(r.foe);
+    r.cast(1, r.foePos());
+    r.run(0.7);
+    try t.expect(r.foeHp(r.foe) < hp_before and r.hasBuff(r.foe, .slow));
+    for (0..360) |_| {
+        if (ashe_h.kit.dyn.stacks.count >= 4) break;
+        r.attack(r.foe);
+        r.tick();
     }
+    try t.expect(ashe_h.kit.dyn.stacks.count == 4);
+    r.cast(0, r.myPos());
+    r.tick();
+    const q_mod = modifyBasicAttack(r.g, r.me, ashe_h, r.foe);
+    try t.expect(ashe_h.kit.dyn.f[0] > 0 and q_mod.vfx_slot == 0 and q_mod.hit_style == .buff_haste);
+    r.attack(r.foe);
+    var q_flurry_projs: usize = 0;
+    for (0..60) |_| {
+        r.tick();
+        var pq = r.g.w.query(&.{.proj});
+        var cur: usize = 0;
+        while (pq.next()) |pr| cur += @intFromBool(pr.get(.proj).src.eql(r.me) and pr.get(.proj).ability == c.abilityOf(ashe_h, 0));
+        q_flurry_projs = @max(q_flurry_projs, cur);
+        if (q_flurry_projs >= 4) break;
+    }
+    r.stop();
+    r.g.events.clearRetainingCapacity();
+    const far_pt = c.Vec2.init(11000, 11000);
+    r.cast(2, far_pt);
+    r.run(3.8);
+    var e_area = false;
+    for (r.g.events.items) |ev| e_area = e_area or (ev == .area and c.std.mem.eql(u8, ev.area.a.name, def.abilities[2].name));
+    try t.expect(q_flurry_projs >= 4 and r.g.inSight(0, far_pt) and e_area);
+    r.g.events.clearRetainingCapacity();
+    r.foeAt(8400, 7000);
+    r.cast(3, r.foePos());
+    r.run(1.8);
+    var r_area = false;
+    for (r.g.events.items) |ev| r_area = r_area or (ev == .area and c.std.mem.eql(u8, ev.area.a.name, def.abilities[3].name));
+    try t.expect(r.hasBuff(r.foe, .stun) and r_area);
 }

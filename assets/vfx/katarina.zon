@@ -1,174 +1,64 @@
-.{
-    .primary = .crimson,
-    .accent = .dark_red,
-    .dash_afterimage = false,
+.{ .primary = .crimson, .accent = .dark_red, .dash_afterimage = false,
     .textures = .{
-        .{ .name = "sinister_dagger", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.35, .fibres = 7, .ragged = 0.06 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.06, .head = 0.50, .tail = 0.50, .fibres = 4, .ragged = 0.04 } }, .op = .add, .rot = 1.5708, .ox = -0.35, .scale = 0.52, .weight = 0.85 },
-        } },
-        .{ .name = "dagger_spire", .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 8, .base = 0.45, .film = 0.26 } } },
-        } },
-        .{ .name = "blade_whirl", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.10, .reach = 0.92, .teeth = 0.16, .hollow = 0.28, .ragged = 0.24 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.52, .radius = 0.88, .thick = 0.22, .lead = 0.76, .fibres = 16 } }, .op = .add, .weight = 0.58 },
-        } },
-        .{ .name = "dagger_zone", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.12, .ticks = 8, .tick_len = 0.10, .inner = 0.42 } } },
-        } },
-        .{ .name = "shunpo_slash", .toon = true, .layers = .{
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.26, .gap = 0.18, .len = 0.92 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.70, .fibres = 12, .kink = 0.10 } }, .op = .add, .weight = 0.56 },
-        } },
-        .{ .name = "shunpo_streak", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.12, .tail = 0.95, .fibres = 10, .kink = 0.03, .ragged = 0.14 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.10, .tail = 0.80, .fibres = 6, .ragged = 0.05 } }, .op = .add, .weight = 0.78 },
-        } },
-        .{ .name = "death_lotus_ring", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.036, .breaks = 0.18, .ticks = 12, .tick_len = 0.12 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.32, .hole = 0.25, .fibres = 12 } }, .op = .add, .weight = 0.42 },
-        } },
-        .{ .name = "scarlet_burst", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.34, .width = 0.042, .core = 0.14, .jag = 0.28 } } },
-        } },
-        .{ .name = "dagger_spark", .grid = 2, .variants = true, .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 3, .long = 0.94, .short = 0.28, .width = 0.045, .core = 0.12, .jag = 0.18 } } },
-        } },
-        .{ .name = "assassin_mist", .grid = 2, .variants = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.54, .warp = 0.66, .lumps = 4, .thin = 0.64, .rise = 0.22 } } },
-        } },
-        .{ .name = "grievous_x", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.08, .outer = 0.94, .halo = 0.12 } }, .rot = 0.7854 },
-        } },
-        .{ .name = "kat_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.09, .outer = 0.86, .halo = 0.16 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.32, .width = 0.038, .core = 0.14, .jag = 0.25 } }, .op = .add, .rot = 0.4, .weight = 0.50 },
-        } },
-    },
-    .signature = .{},
+        .{ .name = "sinister_dagger", .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.35, .fibres = 7, .ragged = 0.06 } } }, .{ .prim = .{ .streak = .{ .width = 0.06, .head = 0.50, .tail = 0.50, .fibres = 4, .ragged = 0.04 } }, .rot = 1.5708, .ox = -0.35, .scale = 0.52, .weight = 0.85 } } },
+        .{ .name = "dagger_spire", .toon = true, .layers = .{ .{ .prim = .{ .veil = .{ .streaks = 8, .base = 0.45, .film = 0.26 } } } } },
+        .{ .name = "blade_whirl", .toon = true, .layers = .{ .{ .prim = .{ .swing = .{ .fibres = 16, .reach = 0.92, .teeth = 0.16, .hollow = 0.28, .ragged = 0.24 } } }, .{ .prim = .{ .crescent = .{ .span = 1.52, .radius = 0.88, .thick = 0.22, .lead = 0.76, .fibres = 16 } }, .weight = 0.58 } } },
+        .{ .name = "dagger_zone", .toon = true, .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.12, .ticks = 8, .tick_len = 0.10, .inner = 0.42 } } } } },
+        .{ .name = "shunpo_slash", .toon = true, .layers = .{ .{ .prim = .{ .claw_slash = .{ .curve = 0.26, .gap = 0.18, .len = 0.92 } } }, .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.70, .fibres = 12, .kink = 0.10 } }, .weight = 0.56 } } },
+        .{ .name = "shunpo_streak", .tile_u = true, .toon = true, .layers = .{ .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.12, .tail = 0.95, .fibres = 10, .kink = 0.03, .ragged = 0.14 } } }, .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.10, .tail = 0.80, .fibres = 6, .ragged = 0.05 } }, .weight = 0.78 } } },
+        .{ .name = "death_lotus_ring", .toon = true, .layers = .{ .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.036, .breaks = 0.18, .ticks = 12 } } }, .{ .prim = .{ .swirl = .{ .arms = 4, .width = 0.32, .hole = 0.25, .fibres = 12 } }, .weight = 0.42 } } },
+        .{ .name = "scarlet_burst", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.34, .width = 0.042, .core = 0.14, .jag = 0.28 } } } } },
+        .{ .name = "dagger_spark", .grid = 2, .variants = true, .toon = true, .layers = .{ .{ .prim = .{ .burst = .{ .spikes = 3, .long = 0.94, .short = 0.28, .width = 0.045, .core = 0.12, .jag = 0.18 } } } } },
+        .{ .name = "assassin_mist", .grid = 2, .variants = true, .layers = .{ .{ .prim = .{ .smoke = .{ .grow = 0.54, .warp = 0.66, .lumps = 4, .thin = 0.64, .rise = 0.22 } } } } },
+        .{ .name = "grievous_x", .toon = true, .layers = .{ .{ .prim = .{ .star_glyph = .{ .inner = 0.08, .outer = 0.94, .halo = 0.12 } }, .rot = 0.7854 } } },
+        .{ .name = "kat_hit", .toon = true, .layers = .{ .{ .prim = .{ .star_glyph = .{ .inner = 0.09, .outer = 0.86, .halo = 0.16 } } }, .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.32, .width = 0.038, .core = 0.14, .jag = 0.25 } }, .rot = 0.4, .weight = 0.50 } } } },
     .live_vfx = .{
-        // W Preparation haste & ghost wind streaks while d.f[0] > 0
-        .{ .when_dyn_f_pos = 0, .pt = .chest, .up = -0.10, .tex = "shunpo_streak", .pal = .dark_red, .pal2 = .moon, .k = 1.15, .a = 0.72, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.10, .emit_speed = 2.4, .emit_spread = 0.45, .emit_stretch = 0.07, .emit_up = 0.20, .emit_life = .{ 0.16, 0.26 }, .rot_rel = 3.1416, .face_rot = true },
-        // R Death Lotus continuous 5.5m crimson perimeter ring + tight foot swirl
-        .{ .when_channel = true, .pt = .ground, .decal_kind = .ring, .r = 5.5, .h = 0.06, .col = .a, .k = 1.05, .a = 0.80 },
-        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "death_lotus_ring", .r = 1.65, .spin = 3.5, .col = .a, .col2 = .d, .k = 0.95, .a = 0.55, .toon = true },
-        // R Death Lotus continuous spinning silver-and-crimson blade whirl around Katarina
-        .{ .when_channel = true, .pt = .chest, .up = -0.18, .shell_kind = .blade, .r = 1.88, .h = 0.42, .half = 2.6, .spin = 14.5, .tex = "blade_whirl", .ink = true, .toon = true, .pal = .moon, .col2 = .a, .k = 1.15, .a = 0.88 },
-        .{ .when_channel = true, .pt = .chest, .up = -0.04, .shell_kind = .blade, .r = 1.56, .h = 0.36, .half = 2.4, .tilt = 0.22, .rot_rel = 3.1416, .spin = -12.5, .tex = "shunpo_slash", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.18, .a = 0.86 },
-        // R Grievous Wounds crimson X mark above afflicted enemy heroes
-        .{ .on_marked_enemies = true, .when_buff = .grievous, .pt = .head, .up = 0.46, .r = 0.26, .tex = "grievous_x", .col = .a, .col2 = .d, .k = 1.30, .a = 0.94, .fixed_rot = 0.0, .toon = true },
-    },
+        .{ .when_dyn_f_pos = 0, .up = -0.10, .tex = "shunpo_streak", .pal = .dark_red, .pal2 = .moon, .k = 1.15, .a = 0.72, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.10, .emit_speed = 2.4, .emit_spread = 0.45, .emit_stretch = 0.07, .emit_up = 0.20, .emit_life = .{ 0.16, 0.26 }, .rot_rel = 3.1416, .face_rot = true },
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .ring, .r = 5.5, .h = 0.06, .k = 1.05, .a = 0.80 },
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "death_lotus_ring", .r = 1.65, .spin = 3.5, .col2 = .d, .k = 0.95, .a = 0.55, .toon = true },
+        .{ .when_channel = true, .up = -0.18, .shell_kind = .blade, .r = 1.88, .h = 0.42, .half = 2.6, .spin = 14.5, .tex = "blade_whirl", .ink = true, .toon = true, .pal = .moon, .col2 = .a, .k = 1.15, .a = 0.88 },
+        .{ .when_channel = true, .up = -0.04, .shell_kind = .blade, .r = 1.56, .h = 0.36, .half = 2.4, .tilt = 0.22, .rot_rel = 3.1416, .spin = -12.5, .tex = "shunpo_slash", .ink = true, .toon = true, .col2 = .d, .k = 1.18, .a = 0.86 },
+        .{ .on_marked_enemies = true, .when_buff = .grievous, .pt = .head, .up = 0.46, .r = 0.26, .tex = "grievous_x", .col2 = .d, .k = 1.30, .a = 0.94, .fixed_rot = 0.0, .toon = true } },
     .skills = .{
-        // Q: Bouncing Blade + arcing drop dagger + ground dagger field (slot 0) + Passive Sinister Steel whirl (variant 2)
-        .{
-            .shape = .single, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .spin } },
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.18, .tex = "sinister_dagger", .col = .a, .col2 = .b, .k = 1.18, .a = 0.88, .toon = true },
-            },
-            .proj = .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.54, .h = 0.18, .fly_h = 1.0, .spin = 0.0, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.24, .a = 0.96, .trail_w = 0.14, .trail_l = 1.6, .emit_pk = .spark, .emit_tex = "dagger_spark" },
-            .proj_variants = .{
-                .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.52, .h = 0.17, .fly_h = 0.45, .spin = 15.0, .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.24, .a = 0.96, .trail_w = 0.12, .trail_l = 1.1, .trail_strip = true, .emit_pk = .spark, .emit_tex = "dagger_spark" },
-            },
-            .field = .{
-                .tex = "sinister_dagger",
-                .shell_kind = null,
-                .ground_tex = "dagger_zone",
-                .ground_col = .a,
-                .ground_a = 0.32,
-                .ground_add = 0.0,
-                .perimeter_ring = true,
-                .ring_col = .a,
-                .ring_w = 0.055,
-                .ring_a = 0.90,
-                .center_shell = .spire,
-                .center_r = 0.13,
-                .center_h = 0.88,
-                .center_up = 0.04,
-                .center_tex = "dagger_spire",
-                .col = .a,
-                .col2 = .c,
-                .k = 1.22,
-                .spin = 5.5,
-                .ink = true,
-                .toon = true,
-                .orbit_emit = false,
-                .emit_tex = "dagger_spark",
-                .emit_col = .a,
-                .emit_size = 0.09,
-            },
-            .area = .{
-                // variant 1: Dagger landing burst after 0.65s Q air arc
-                .{ .when_variant = 1, .what = .flash, .r = 0.65, .dur = 0.14, .col = .a, .k = 1.30 },
-                .{ .when_variant = 1, .what = .shock, .r = 1.40, .dur = 0.24, .col = .a, .k = 1.18, .a = 0.80 },
-                .{ .when_variant = 1, .what = .stamp, .r = 1.40, .dur = 0.28, .tex = "dagger_zone", .col = .a, .col2 = .c, .k = 1.12, .a = 0.65, .toon = true, .ramp = .mark },
-                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
-                // variant 2: Passive Sinister Steel 3.4m 360-degree crimson-and-ink circular cleave
+        .{ .shape = .single, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .spin } },
+            .cast = .{ .{ .pt = .grip, .r = 0.34, .dur = 0.18, .tex = "sinister_dagger", .col2 = .b, .k = 1.18, .a = 0.88, .toon = true } },
+            .proj = .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.54, .h = 0.18, .fly_h = 1.0, .spin = 0.0, .ink = true, .toon = true, .col2 = .c, .k = 1.24, .a = 0.96, .trail_w = 0.14, .emit_pk = .spark, .emit_tex = "dagger_spark" },
+            .proj_variants = .{ .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.52, .h = 0.17, .fly_h = 0.45, .spin = 15.0, .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.24, .a = 0.96, .trail_w = 0.12, .trail_l = 1.1, .emit_pk = .spark, .emit_tex = "dagger_spark" } },
+            .field = .{ .tex = "sinister_dagger", .shell_kind = null, .ground_tex = "dagger_zone", .ground_col = .a, .ground_a = 0.32, .ground_add = 0.0, .perimeter_ring = true, .ring_col = .a, .ring_w = 0.055, .ring_a = 0.90, .center_shell = .spire, .center_r = 0.13, .center_h = 0.88, .center_up = 0.04, .center_tex = "dagger_spire", .col2 = .c, .k = 1.22, .spin = 5.5, .ink = true, .toon = true, .emit_tex = "dagger_spark", .emit_col = .a, .emit_size = 0.09 },
+            .area = .{ .{ .when_variant = 1, .what = .flash, .r = 0.65, .dur = 0.14, .k = 1.30 },
+                .{ .when_variant = 1, .what = .shock, .r = 1.40, .dur = 0.24, .k = 1.18, .a = 0.80 },
+                .{ .when_variant = 1, .what = .stamp, .r = 1.40, .dur = 0.28, .tex = "dagger_zone", .col2 = .c, .k = 1.12, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
                 .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 3.40, .dur = 0.30, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
-                .{ .when_variant = 2, .what = .sweep, .r = 3.40, .dur = 0.28, .tex = "blade_whirl", .col = .a, .col2 = .d, .k = 1.22, .a = 0.88, .spin = 10.0, .toon = true, .ramp = .strike },
-                .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.35, .h = 0.52, .half = 2.9, .dur = 0.26, .tex = "blade_whirl", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.25, .a = 0.92, .spin = 14.0, .ramp = .strike },
+                .{ .when_variant = 2, .what = .sweep, .r = 3.40, .dur = 0.28, .tex = "blade_whirl", .col2 = .d, .k = 1.22, .a = 0.88, .spin = 10.0, .toon = true, .ramp = .strike },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.35, .h = 0.52, .half = 2.9, .dur = 0.26, .tex = "blade_whirl", .ink = true, .toon = true, .col2 = .d, .k = 1.25, .a = 0.92, .spin = 14.0, .ramp = .strike },
                 .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .chest, .r = 3.05, .h = 0.42, .half = 2.7, .tilt = 0.22, .rot_rel = 3.1416, .dur = 0.24, .tex = "shunpo_slash", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.15, .a = 0.82, .spin = -12.0, .ramp = .strike },
-                .{ .when_variant = 2, .what = .shock, .r = 3.45, .dur = 0.24, .col = .a, .k = 1.18, .a = 0.74 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .ring_r = 2.6, .count = 12, .speed = .{ 3.2, 6.8 }, .s0 = 0.18, .tex = "dagger_spark", .col = .a, .col2 = .d, .k = 1.20, .a = 0.86 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .ring_r = 2.2, .count = 8, .speed = .{ 1.4, 3.0 }, .s0 = 0.22, .s1 = 0.40, .add = 0, .tex = "assassin_mist", .col = .d, .col2 = .d, .k = 0.55, .a = 0.45, .ramp = .smoke },
-                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .a, .k = 1.25 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.46, .dur = 0.14, .tex = "scarlet_burst", .col = .a, .col2 = .b, .k = 1.25, .a = 0.90, .toon = true },
-            },
-        },
-        // W: Preparation — instant cast tosses dagger straight up (1.25s) + haste; windup == 0 -> release = .{}
-        .{
-            .shape = .self,
-            .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .col = .a, .k = 1.22 },
-            },
-            .release = .{},
+                .{ .when_variant = 2, .what = .shock, .r = 3.45, .dur = 0.24, .k = 1.18, .a = 0.74 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .ring_r = 2.6, .count = 12, .speed = .{ 3.2, 6.8 }, .s0 = 0.18, .tex = "dagger_spark", .col2 = .d, .k = 1.20, .a = 0.86 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .ring_r = 2.2, .speed = .{ 1.4, 3.0 }, .s0 = 0.22, .s1 = 0.40, .add = 0, .tex = "assassin_mist", .col = .d, .col2 = .d, .k = 0.55, .a = 0.45, .ramp = .smoke },
+                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .k = 1.25 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.46, .dur = 0.14, .tex = "scarlet_burst", .col2 = .b, .k = 1.25, .toon = true } } },
+        .{ .shape = .self,
+            .cast = .{ .{ .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .k = 1.22 } },
             .proj = .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.50, .h = 0.16, .fly_h = 0.75, .spin = 15.0, .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "dagger_spark" },
-            .area = .{
-                .{ .what = .flash, .r = 0.65, .dur = 0.14, .col = .a, .k = 1.30 },
-                .{ .what = .stamp, .r = 1.40, .dur = 0.28, .tex = "dagger_zone", .col = .a, .col2 = .c, .k = 1.12, .a = 0.65, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
-            },
-        },
-        // E: Shunpo — origin afterimage + origin-to-destination blink streak (variant 1) + arrival slash cleave (variant 0)
-        .{
-            .shape = .single, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .line } },
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 1, .dur = 0.22, .dark_tint = true, .col = .a, .k = 1.10, .a = 0.78 },
-                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.12, .col = .a, .k = 1.15 },
-            },
-            .release = .{},
-            .area = .{
-                // variant 1: origin-to-destination crimson + dark-core blink streak
-                .{ .when_variant = 1, .what = .beam_fx, .pt = .chest, .r = 0.22, .h = 0, .h_mul = 1.0, .dur = 0.18, .count = 0, .tex = "shunpo_streak", .ink = true, .toon = true, .dark_core = true, .no_white_core = true, .ground_strip = false, .col = .a, .col2 = .d, .k = 1.30, .a = 0.92 },
-                // variant 0: arrival flash + crescent slash cleave at destination
-                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .col = .a, .k = 1.25 },
-                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.42, .half = 1.45, .dur = 0.20, .tex = "shunpo_slash", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.24, .a = 0.92, .ramp = .strike },
+            .area = .{ .{ .what = .flash, .r = 0.65, .dur = 0.14, .k = 1.30 },
+                .{ .what = .stamp, .r = 1.40, .dur = 0.28, .tex = "dagger_zone", .col2 = .c, .k = 1.12, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 } } },
+        .{ .shape = .single, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .line } },
+            .cast = .{ .{ .what = .afterimage, .after_count = 1, .dur = 0.22, .dark_tint = true, .k = 1.10, .a = 0.78 },
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.12, .k = 1.15 } },
+            .area = .{ .{ .when_variant = 1, .what = .beam_fx, .pt = .chest, .r = 0.22, .h = 0, .h_mul = 1.0, .dur = 0.18, .count = 0, .tex = "shunpo_streak", .ink = true, .toon = true, .dark_core = true, .no_white_core = true, .ground_strip = false, .col2 = .d, .k = 1.30, .a = 0.92 },
+                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .k = 1.25 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.42, .half = 1.45, .dur = 0.20, .tex = "shunpo_slash", .ink = true, .toon = true, .col2 = .d, .k = 1.24, .a = 0.92, .ramp = .strike },
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.95, .dur = 0.22, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
-                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .count = 8, .jitter = 0.30, .speed = .{ 3.0, 5.8 }, .s0 = 0.15, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.55, .dur = 0.15, .tex = "kat_hit", .col = .a, .col2 = .b, .k = 1.25, .a = 0.92, .toon = true },
-            },
-        },
-        // R: Death Lotus — windup == 0 -> release = .{}; channel ring & spin in live_vfx; rapid homing daggers + chest hit bursts
-        .{
-            .shape = .spin,
-            .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.12, .col = .a, .k = 1.20 },
-                .{ .what = .shock, .r = 1.80, .dur = 0.20, .col = .a, .k = 1.10, .a = 0.55 },
-                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.35, .col = .a, .k = 1.10 },
-            },
-            .release = .{},
-            .proj = .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.40, .h = 0.10, .fly_h = 1.05, .spin = 0.0, .ink = true, .toon = true, .pal = .moon, .col2 = .a, .k = 1.25, .a = 0.95, .trail_w = 0.12, .trail_l = 1.15 },
-            .area = .{
-                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .ring_r = 1.0, .count = 4, .speed = .{ 4.5, 7.5 }, .s0 = 0.12, .life = .{ 0.10, 0.16 }, .tex = "dagger_spark", .pal = .moon, .col2 = .a, .k = 1.18, .a = 0.82 },
-            },
-            .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.40, .dur = 0.12, .tex = "scarlet_burst", .pal = .rose, .col2 = .a, .k = 1.25, .a = 0.88, .toon = true },
-            },
-        },
-    },
-    .hit = .{ .tex = "kat_hit", .slash_tex = "sinister_dagger", .scale = 0.80, .toon = true, .col = .a },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .speed = .{ 3.0, 5.8 }, .s0 = 0.15, .tex = "dagger_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.55, .dur = 0.15, .tex = "kat_hit", .col2 = .b, .k = 1.25, .a = 0.92, .toon = true } } },
+        .{ .shape = .spin,
+            .cast = .{ .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.12, .k = 1.20 },
+                .{ .what = .shock, .r = 1.80, .dur = 0.20, .k = 1.10, .a = 0.55 },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .k = 1.10 } },
+            .proj = .{ .tex = "sinister_dagger", .shell_kind = .flat_quad, .r = 0.40, .h = 0.10, .fly_h = 1.05, .spin = 0.0, .ink = true, .toon = true, .pal = .moon, .col2 = .a, .a = 0.95, .trail_w = 0.12, .trail_l = 1.15 },
+            .area = .{ .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .ring_r = 1.0, .count = 4, .speed = .{ 4.5, 7.5 }, .s0 = 0.12, .life = .{ 0.10, 0.16 }, .tex = "dagger_spark", .pal = .moon, .col2 = .a, .k = 1.18, .a = 0.82 } },
+            .on_hit = .{ .{ .pt = .chest, .r = 0.40, .dur = 0.12, .tex = "scarlet_burst", .pal = .rose, .col2 = .a, .k = 1.25, .a = 0.88, .toon = true } } } },
+    .hit = .{ .tex = "kat_hit", .slash_tex = "sinister_dagger", .scale = 0.80, .toon = true },
 }

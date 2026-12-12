@@ -1,465 +1,238 @@
-const std = @import("std");
 const c = @import("common.zig");
 
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
-
-const tag_w_active: u8 = 33;
-const tag_q_pull_tether: u8 = 34;
-const tag_q_flight_tether: u8 = 35;
-
-const marker_passive_cd: f32 = 31.0;
-const marker_w_dot: f32 = 32.0;
-const marker_e_mark: f32 = 33.0;
-const marker_r_mark: f32 = 34.0;
-const marker_q_pull_dust: f32 = 35.0;
-const marker_r_lock: f32 = 36.0;
-
-const u_q_state: usize = 0;
-const u_r_state: usize = 1;
-const u_e_waves: usize = 2;
-const u_cast_tele: usize = 3;
-const u_w_shields: usize = 4;
-const u_q_pull: usize = 5;
-
-const passive_cd_dur: f32 = 6.0;
-const q_range: f32 = 1122;
-const q_speed: f32 = 1800;
-const q_width: f32 = 80;
-const q_stun_dur: f32 = 1.0;
-const w_dur: f32 = 6.0;
-const w_radius: f32 = 250;
-const w_dot_dur: f32 = 2.0;
-const e_radius: f32 = 350;
-const e_slow_dur: f32 = 1.5;
-const r_range: f32 = 825;
-const r_speed: f32 = 800;
-const r_width: f32 = 120;
-
+const K = .{ .tag_w = @as(u8, 33), .tag_qp = @as(u8, 34), .tag_qf = @as(u8, 35), .m_p = @as(f32, 31.0), .m_w = @as(f32, 32.0), .m_e = @as(f32, 33.0), .m_r = @as(f32, 34.0), .m_qd = @as(f32, 35.0), .m_rl = @as(f32, 36.0), .q_rng = @as(f32, 1122), .q_spd = @as(f32, 1800), .q_w = @as(f32, 80), .w_dur = @as(f32, 6.0), .w_rad = @as(f32, 250), .e_rad = @as(f32, 350), .r_rng = @as(f32, 825), .r_spd = @as(f32, 800), .r_w = @as(f32, 120) };
 pub const def: c.data.HeroDef = .{
     .name = "诺提勒斯",
     .title = "深海泰坦",
     .role = "坦克 / 辅助",
     .lore = "沉入深海的重装巨人，挥舞巨锚拖拽并击飞敌人。",
     .passive = .{ "猛冲重击", "普攻造成 14–128 额外物理伤害并击飞 0.75–1.5 秒（对同一目标 6 秒冷却）。" },
-    .base = .{
-        .hp = 646,
-        .mp = 400,
-        .hp_regen = 8.5,
-        .mp_regen = 8.6,
-        .ad = 61,
-        .armor = 39,
-        .mr = 32,
-        .attack_speed = 0.706,
-        .ms = 325,
-        .range = 175,
-    },
-    .per = .{
-        .hp = 100,
-        .mp = 47,
-        .hp_regen = 0.55,
-        .mp_regen = 0.5,
-        .ad = 3.3,
-        .armor = 4.95,
-        .mr = 2.05,
-        .as_pct = 0.01,
-    },
+    .base = .{ .hp = 646, .mp = 400, .hp_regen = 8.5, .mp_regen = 8.6, .ad = 61, .armor = 39, .mr = 32, .attack_speed = 0.706, .ms = 325, .range = 175 },
+    .per = .{ .hp = 100, .mp = 47, .hp_regen = 0.55, .mp_regen = 0.5, .ad = 3.3, .armor = 4.95, .mr = 2.05, .as_pct = 0.01 },
     .projectile_speed = 0,
     .visual_base = .warden,
     .skill_order = .{ 2, 1, 0 },
     .build = &.{ .dorans_shield, .merc_treads, .heartsteel, .sunfire_aegis, .thornmail, .jaksho },
     .abilities = .{
-        .{
-            .name = "疏浚之线",
-            .desc = "投掷巨锚，命中敌人造成 85/130/175/220/265 (+90% AP) 魔法伤害、眩晕 1 秒并双向拖拽；命中地形返还 50% 冷却与法力。",
-            .kind = .special,
-            .style = .bolt_magic,
-            .cd = 14,
-            .cd_per = 1,
-            .mana = 60,
-            .dmg = 85,
-            .dmg_per = 45,
-            .ap = 0.90,
-            .dtype = .magic,
-            .range = q_range,
-            .radius = q_width,
-            .speed = q_speed,
-            .windup = 0.25,
-            .recover = 0.15,
-            .cc = .stun,
-            .cc_dur = q_stun_dur,
-        },
-        .{
-            .name = "泰坦的愤怒",
-            .desc = "获得 50–90 (+8–12% 最大生命) 护盾，持续期间普攻对目标周围 250 造成 30–70 (+40% AP) 持续魔法伤害。",
-            .kind = .special,
-            .style = .buff_shield,
-            .cd = 12,
-            .mana = 60,
-            .dmg = 30,
-            .dmg_per = 10,
-            .ap = 0.40,
-            .dtype = .magic,
-            .range = w_radius,
-            .radius = w_radius,
-            .shield = 50,
-            .shield_per = 10,
-            .buff_dur = w_dur,
-            .windup = 0,
-            .recover = 0.05,
-        },
-        .{
-            .name = "潮汐",
-            .desc = "发出三波水浪爆炸，造成 55/90/125/160/195 (+50% AP) 魔法伤害并减速 30–50%，持续 1.5 秒。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 7,
-            .cd_per = 0.5,
-            .mana = 50,
-            .dmg = 55,
-            .dmg_per = 35,
-            .ap = 0.50,
-            .dtype = .magic,
-            .range = e_radius,
-            .radius = e_radius,
-            .windup = 0.25,
-            .recover = 0.15,
-            .cc = .slow,
-            .cc_amt = 0.30,
-            .cc_dur = e_slow_dur,
-        },
-        .{
-            .name = "深渊处刑",
-            .desc = "发射深渊导弹追踪敌方目标，沿途造成 125/175/225 (+40% AP) 魔法伤害，命中主目标造成 150/275/400 (+80% AP) 魔法伤害并击飞 1/1.5/2 秒。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .dmg = 150,
-            .dmg_per = 125,
-            .ap = 0.80,
-            .dtype = .magic,
-            .range = r_range,
-            .radius = r_width,
-            .speed = r_speed,
-            .windup = 0.35,
-            .recover = 0.15,
-            .cc = .knockup,
-            .cc_dur = 1.0,
-        },
+        .{ .name = "疏浚之线", .desc = "投掷巨锚，命中敌人造成 85/130/175/220/265 (+90% AP) 魔法伤害、眩晕 1 秒并双向拖拽；命中地形返还 50% 冷却与法力。", .kind = .special, .style = .bolt_magic, .cd = 14, .cd_per = 1, .mana = 60, .dmg = 85, .dmg_per = 45, .ap = 0.90, .dtype = .magic, .range = K.q_rng, .radius = K.q_w, .speed = K.q_spd, .windup = 0.25, .recover = 0.15, .cc = .stun, .cc_dur = 1.0 },
+        .{ .name = "泰坦的愤怒", .desc = "获得 50–90 (+8–12% 最大生命) 护盾，持续期间普攻对目标周围 250 造成 30–70 (+40% AP) 持续魔法伤害。", .kind = .special, .style = .buff_shield, .cd = 12, .mana = 60, .dmg = 30, .dmg_per = 10, .ap = 0.40, .dtype = .magic, .range = K.w_rad, .radius = K.w_rad, .shield = 50, .shield_per = 10, .buff_dur = K.w_dur, .windup = 0, .recover = 0.05 },
+        .{ .name = "潮汐", .desc = "发出三波水浪爆炸，造成 55/90/125/160/195 (+50% AP) 魔法伤害并减速 30–50%，持续 1.5 秒。", .kind = .special, .style = .zone_magic, .cd = 7, .cd_per = 0.5, .mana = 50, .dmg = 55, .dmg_per = 35, .ap = 0.50, .dtype = .magic, .range = K.e_rad, .radius = K.e_rad, .windup = 0.25, .recover = 0.15, .cc = .slow, .cc_amt = 0.30, .cc_dur = 1.5 },
+        .{ .name = "深渊处刑", .desc = "发射深渊导弹追踪敌方目标，沿途造成 125/175/225 (+40% AP) 魔法伤害，命中主目标造成 150/275/400 (+80% AP) 魔法伤害并击飞 1/1.5/2 秒。", .kind = .special, .style = .ult_control, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 125, .ap = 0.80, .dtype = .magic, .range = K.r_rng, .radius = K.r_w, .speed = K.r_spd, .windup = 0.35, .recover = 0.15, .cc = .knockup, .cc_dur = 1.0 },
     },
 };
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
+    if (slot >= 4) return 0;
     const sp = c.spellbook.resolveSlot(h, slot);
     if (sp.is_override) return c.spellbook.effectiveManaCost(sp);
-    const r = c.rankIdx(h.rank[slot], 5);
-    return switch (slot) {
-        0 => 60,
-        1 => 60,
-        2 => 50 + 10 * @as(f32, @floatFromInt(r)),
-        3 => 100,
-        else => 0,
-    };
+    return if (slot == 2) c.manaLinear(h.rank[2], 50, 10) else def.abilities[slot].mana;
 }
-
-fn hasBuffMarker(g: *const Game, owner: Entity, dst: Entity, marker: f32) bool {
-    const b = g.w.get(dst, .buffs) orelse return false;
-    for (b.list) |x| {
-        if (x.kind == .stats and x.time > 0 and x.src.eql(owner) and @abs(x.value - marker) < 0.25) return true;
-    }
+fn hasBuffMarker(g: *const c.Game, owner: c.Entity, dst: c.Entity, marker: f32) bool {
+    const b = c.buf(g, dst) orelse return false;
+    for (b.list) |x| if (x.kind == .stats and x.time > 0 and x.src.eql(owner) and @abs(x.value - marker) < 0.25) return true;
     return false;
 }
-
-fn addBuffMarker(g: *Game, owner: Entity, dst: Entity, marker: f32, dur: f32, payload: f32) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    b.add(.{ .kind = .stats, .value = marker, .time = dur, .dur = payload, .src = owner });
+fn addBuffMarker(g: *c.Game, owner: c.Entity, dst: c.Entity, marker: f32, dur: f32, payload: f32) void {
+    c.addBuff(g, dst, .{ .kind = .stats, .value = marker, .time = dur, .dur = payload, .src = owner });
 }
-
-fn clearBuffMarker(g: *Game, owner: Entity, dst: Entity, marker: f32) void {
-    const b = g.w.get(dst, .buffs) orelse return;
-    for (&b.list) |*x| {
-        if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - marker) < 0.25) x.* = .{};
-    }
+fn clearBuffMarker(g: *c.Game, owner: c.Entity, dst: c.Entity, marker: f32) void {
+    const b = c.buf(g, dst) orelse return;
+    for (&b.list) |*x| if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - marker) < 0.25) {
+        x.* = .{};
+    };
     b.settle();
 }
-
-fn findWActive(g: *const Game, e: Entity) ?f32 {
-    const hp = g.w.get(e, .health) orelse return null;
+fn spawnNautTether(g: *c.Game, e: c.Entity, target: c.Entity, team: u8, p: c.Vec2, max_d: f32, dur: f32, tag: u8, p2: ?c.Vec2) bool {
+    const ti = g.fields.spawnTether(e, target, team, p, max_d, dur, 0, .magic) orelse return false;
+    const tf = &g.fields.list[ti];
+    tf.slot = 0;
+    tf.tag = tag;
+    tf.resolve_pull = false;
+    tf.static_target = p2 != null;
+    if (p2) |pt| tf.p2 = pt;
+    return true;
+}
+fn findWActive(g: *const c.Game, e: c.Entity) ?f32 {
+    const hp = c.hp(g, e) orelse return null;
     if (hp.shield <= 0) return null;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.left > 0 and f.tag == tag_w_active and f.owner.eql(e)) {
-            return f.heal;
-        }
-    }
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.left > 0 and f.tag == K.tag_w and f.owner.eql(e)) return f.heal;
     return null;
 }
-
-fn findRTarget(g: *Game, src: Entity, cursor: ?Vec2, range: f32) Entity {
+fn findRTarget(g: *c.Game, src: c.Entity, cursor: ?c.Vec2, range: f32) c.Entity {
     const origin = c.posOf(g, src);
     const team = c.teamOf(g, src);
     const ref_p = cursor orelse origin;
-
-    var best_hero: Entity = .none;
-    var best_hero_d: f32 = std.math.floatMax(f32);
-    var best_unit: Entity = .none;
-    var best_unit_d: f32 = std.math.floatMax(f32);
+    var best = [2]c.Entity{ .none, .none };
+    var dist = [2]f32{ c.std.math.floatMax(f32), c.std.math.floatMax(f32) };
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (u.kind.structure() or !g.targetable(r.e, team)) continue;
-        if (c.kits.realmIsolated(g, src, r.e)) continue;
         const p = r.get(.pos).p;
-        if (p.dist(origin) - u.radius > range) continue;
+        if (u.kind.structure() or !g.targetable(r.e, team) or c.kits.realmIsolated(g, src, r.e) or p.dist(origin) - u.radius > range) continue;
+        const idx: usize = @intFromBool(u.kind != .hero);
         const d = p.dist(ref_p);
-        if (u.kind == .hero) {
-            if (d < best_hero_d) {
-                best_hero_d = d;
-                best_hero = r.e;
-            }
-        } else if (d < best_unit_d) {
-            best_unit_d = d;
-            best_unit = r.e;
+        if (d < dist[idx]) {
+            dist[idx] = d;
+            best[idx] = r.e;
         }
     }
-    return if (!best_hero.isNone()) best_hero else best_unit;
+    return if (!best[0].isNone()) best[0] else best[1];
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    if (slot == 3 and !c.spellbook.resolveSlot(h, slot).is_override) {
-        return !findRTarget(g, e, cursor, r_range).isNone();
-    }
-    return true;
+pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
+    return !(slot == 3 and !c.spellbook.resolveSlot(h, slot).is_override and findRTarget(g, e, cursor, K.r_rng).isNone());
 }
-
-pub fn empoweredAttack(g: *const Game, e: Entity, _: *const c.comp.Hero) bool {
+pub fn empoweredAttack(g: *const c.Game, e: c.Entity, _: *const c.comp.Hero) bool {
     if (findWActive(g, e) != null) return true;
-    if (g.w.get(e, .attack)) |at| {
-        if (!at.target.isNone() and !hasBuffMarker(g, e, at.target, marker_passive_cd)) return true;
-    }
-    return false;
+    return if (c.atk(g, e)) |at| !at.target.isNone() and !hasBuffMarker(g, e, at.target, K.m_p) else false;
 }
-
-fn isProjKilled(g: *const Game, proj: Entity) bool {
+fn isProjKilled(g: *const c.Game, proj: c.Entity) bool {
     if (proj.isNone()) return false;
-    for (g.w.dead.items) |de| {
-        if (de.eql(proj)) return true;
-    }
+    for (g.w.dead.items) |de| if (de.eql(proj)) return true;
     return false;
 }
-
-fn isProjGone(g: *const Game, proj: Entity) bool {
+fn isProjGone(g: *const c.Game, proj: c.Entity) bool {
     return g.w.get(proj, .proj) == null or isProjKilled(g, proj);
 }
-
-pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
+fn projNear(g: *const c.Game, proj: c.Entity, dst: c.Entity, rad: f32) bool {
+    return isProjKilled(g, proj) and if (c.pos(g, proj)) |pp| pp.p.dist(c.posOf(g, dst)) <= rad else false;
+}
+pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (flags.proc or tu.kind.structure()) return;
     if (!flags.basic) {
         if (flags.ability) {
-            if (h.kit.dyn.u[u_q_state] == 1 and isProjKilled(g, h.kit.dyn.ent[0])) {
-                if (g.w.get(h.kit.dyn.ent[0], .pos)) |ppos| {
-                    if (ppos.p.dist(c.posOf(g, dst)) <= q_width + tu.radius + q_speed * c.dt + 4.0) {
-                        h.kit.dyn.ent[3] = dst;
-                    }
-                }
-            }
-            if (h.kit.dyn.u[u_r_state] == 1 and dst.eql(h.kit.dyn.ent[2]) and isProjKilled(g, h.kit.dyn.ent[1])) {
-                if (g.w.get(h.kit.dyn.ent[1], .pos)) |ppos| {
-                    if (ppos.p.dist(c.posOf(g, dst)) <= r_speed * c.dt + 4.0) {
-                        h.kit.dyn.f[7] = 1;
-                    }
-                }
-            }
+            if (h.kit.dyn.u[0] == 1 and projNear(g, h.kit.dyn.ent[0], dst, K.q_w + tu.radius + K.q_spd * c.dt + 4.0)) h.kit.dyn.ent[3] = dst;
+            if (h.kit.dyn.u[1] == 1 and dst.eql(h.kit.dyn.ent[2]) and projNear(g, h.kit.dyn.ent[1], dst, K.r_spd * c.dt + 4.0)) h.kit.dyn.f[7] = 1;
         }
         return;
     }
-    const team = c.teamOf(g, src);
-
-    if (!hasBuffMarker(g, src, dst, marker_passive_cd)) {
-        const bonus_dmg = c.effect.levelLerp(h.level, 14.0, 128.0);
-        const knock_dur = c.effect.levelLerp(h.level, 0.75, 1.5);
-        g.hit(.{ .src = src, .dst = dst, .amount = bonus_dmg, .dtype = .physical, .flags = .{ .proc = true } });
-        _ = c.effect.applyCc(g, src, dst, .knockup, knock_dur, 0);
-        addBuffMarker(g, src, dst, marker_passive_cd, passive_cd_dur, 0);
+    if (!hasBuffMarker(g, src, dst, K.m_p)) {
+        g.hit(.{ .src = src, .dst = dst, .amount = c.effect.levelLerp(h.level, 14.0, 128.0), .dtype = .physical, .flags = .{ .proc = true } });
+        _ = c.applyCc(g, src, dst, .knockup, c.effect.levelLerp(h.level, 0.75, 1.5), 0);
+        addBuffMarker(g, src, dst, K.m_p, 6.0, 0);
         g.fx(c.posOf(g, dst), .{ .kind = .burst, .dur = 0.3, .radius = 85, .color = c.data.hero(.nautilus).color });
     }
-
     if (findWActive(g, src)) |dot_total| {
         const center = c.posOf(g, dst);
-        const hits = c.effect.queryCircle(g, src, team, center, w_radius, .{});
-        for (hits.slice()) |t| {
+        for (c.effect.queryCircle(g, src, c.teamOf(g, src), center, K.w_rad, .{}).slice()) |t| {
             g.hit(.{ .src = src, .dst = t, .amount = dot_total * 0.5, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_shield });
-            clearBuffMarker(g, src, t, marker_w_dot);
-            addBuffMarker(g, src, t, marker_w_dot, 1.0 + 2.0 * c.dt, dot_total * 0.5);
+            clearBuffMarker(g, src, t, K.m_w);
+            addBuffMarker(g, src, t, K.m_w, 1.0 + 2.0 * c.dt, dot_total * 0.5);
         }
-        const dir = c.dirTo(c.posOf(g, src), center);
-        g.emit(.{ .area = .{ .p = center, .dir = dir.angle(), .radius = w_radius, .a = &def.abilities[1], .src = src } });
+        g.emit(.{ .area = .{ .p = center, .dir = c.dirTo(c.posOf(g, src), center).angle(), .radius = K.w_rad, .a = &def.abilities[1], .src = src } });
     }
 }
-
-fn triggerEWave(g: *Game, e: Entity, team: u8, center: Vec2, inner_r: f32, outer_r: f32, dmg: f32, slow_amt: f32, variant: u8) void {
-    const hits = c.effect.queryRing(g, e, team, center, inner_r, outer_r, .{});
-    for (hits.slice()) |dst| {
-        const repeat = hasBuffMarker(g, e, dst, marker_e_mark);
-        const dealt = if (repeat) dmg * 0.5 else dmg;
-        g.hit(.{ .src = e, .dst = dst, .amount = dealt, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
-        _ = c.effect.applyCc(g, e, dst, .slow, e_slow_dur, slow_amt);
-        if (!repeat) addBuffMarker(g, e, dst, marker_e_mark, 0.75, 0);
+fn triggerEWave(g: *c.Game, e: c.Entity, team: u8, center: c.Vec2, inner_r: f32, outer_r: f32, dmg: f32, slow_amt: f32, variant: u8) void {
+    for (c.effect.queryRing(g, e, team, center, inner_r, outer_r, .{}).slice()) |dst| {
+        const repeat = hasBuffMarker(g, e, dst, K.m_e);
+        g.hit(.{ .src = e, .dst = dst, .amount = if (repeat) dmg * 0.5 else dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
+        _ = c.applyCc(g, e, dst, .slow, 1.5, slow_amt);
+        if (!repeat) addBuffMarker(g, e, dst, K.m_e, 0.75, 0);
     }
     g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = outer_r, .a = &def.abilities[2], .src = e, .variant = variant } });
 }
-
-fn hitsStructure(g: *Game, p: Vec2) bool {
+fn hitsStructure(g: *c.Game, p: c.Vec2) bool {
     var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const u = r.get(.unit);
-        if (!u.alive or !u.kind.structure()) continue;
-        if (r.get(.pos).p.dist(p) <= u.radius + 30.0) return true;
-    }
+    while (q.next()) |r| if (r.get(.unit).alive and r.get(.unit).kind.structure() and r.get(.pos).p.dist(p) <= r.get(.unit).radius + 30.0) return true;
     return false;
 }
-
-fn emitCastTelegraph(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, origin: Vec2) void {
+fn emitCastTelegraph(g: *c.Game, e: c.Entity, h: *c.comp.Hero, team: u8, origin: c.Vec2) void {
+    const d = c.dyn(h);
     if (h.cast.slot >= 4) {
-        h.kit.dyn.u[u_cast_tele] = 0;
-        if (h.kit.dyn.u[u_r_state] == 0 and !h.kit.dyn.ent[2].isNone()) {
-            clearBuffMarker(g, e, h.kit.dyn.ent[2], marker_r_lock);
-            h.kit.dyn.ent[2] = .none;
+        d.u[3] = 0;
+        if (d.u[1] == 0 and !d.ent[2].isNone()) {
+            clearBuffMarker(g, e, d.ent[2], K.m_rl);
+            d.ent[2] = .none;
         }
-        return;
-    }
-    if (h.kit.dyn.u[u_cast_tele] == h.cast.slot + 1 or h.cast.t <= 0) return;
-    h.kit.dyn.u[u_cast_tele] = h.cast.slot + 1;
-    const dur = h.cast.t + c.dt;
-    const tele_col = c.data.hero(.nautilus).color;
-    switch (h.cast.slot) {
-        0 => {
-            const dir = c.dirTo(origin, h.cast.at);
-            g.fx(origin, .{
-                .kind = .telegraph_rect,
-                .dur = dur,
-                .radius = q_range,
-                .width = q_width,
-                .dir = dir.angle(),
-                .to = origin.add(dir.mul(q_range)),
-                .team = team,
-                .color = tele_col,
-            });
-        },
-        2 => g.fx(origin, .{
-            .kind = .telegraph_ring,
-            .dur = dur,
-            .radius = e_radius,
-            .team = team,
-            .color = tele_col,
-        }),
-        3 => {
-            const tgt = findRTarget(g, e, h.cast.at, r_range + 200.0);
-            if (!tgt.isNone()) {
-                h.kit.dyn.ent[2] = tgt;
-                addBuffMarker(g, e, tgt, marker_r_lock, dur + 2.5, 0);
-                g.fx(c.posOf(g, tgt), .{
-                    .kind = .telegraph_ring,
-                    .dur = dur,
-                    .radius = 120,
-                    .inner = 58,
-                    .team = team,
-                    .color = tele_col,
-                });
-            }
-        },
-        else => {},
+    } else if (d.u[3] != h.cast.slot + 1 and h.cast.t > 0) {
+        d.u[3] = h.cast.slot + 1;
+        const dur = h.cast.t + c.dt;
+        const col = c.data.hero(.nautilus).color;
+        switch (h.cast.slot) {
+            0 => {
+                const dir = c.dirTo(origin, h.cast.at);
+                g.fx(origin, .{ .kind = .telegraph_rect, .dur = dur, .radius = K.q_rng, .width = K.q_w, .dir = dir.angle(), .to = origin.add(dir.mul(K.q_rng)), .team = team, .color = col });
+            },
+            2 => g.fx(origin, .{ .kind = .telegraph_ring, .dur = dur, .radius = K.e_rad, .team = team, .color = col }),
+            3 => {
+                const tgt = findRTarget(g, e, h.cast.at, K.r_rng + 200.0);
+                if (tgt.isNone()) return;
+                d.ent[2] = tgt;
+                addBuffMarker(g, e, tgt, K.m_rl, dur + 2.5, 0);
+                g.fx(c.posOf(g, tgt), .{ .kind = .telegraph_ring, .dur = dur, .radius = 120, .inner = 58, .team = team, .color = col });
+            },
+            else => {},
+        }
     }
 }
-
-pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+fn hitRTarget(g: *c.Game, e: c.Entity, dst: c.Entity, dmg: f32, knock: f32, mark: bool) void {
+    g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+    _ = c.applyCc(g, e, dst, .knockup, knock, 0);
+    if (mark) addBuffMarker(g, e, dst, K.m_r, 2.5, 0);
+}
+fn findDmgEventDst(g: *const c.Game, src: c.Entity, style: c.data.Style, match_dst: ?c.Entity) c.Entity {
+    for (g.events.items) |ev| if (ev == .damage and ev.damage.src.eql(src) and ev.damage.style == style and (match_dst == null or ev.damage.dst.eql(match_dst.?))) return ev.damage.dst;
+    return .none;
+}
+fn finishQ(g: *c.Game, e: c.Entity, d: *c.kits.DynState, target: c.Entity, team: u8, mid: c.Vec2, dur: f32, p2: ?c.Vec2, area_p: c.Vec2, dir: f32, rad: f32) void {
+    g.fields.clearSlot(g, e, 0);
+    if (spawnNautTether(g, e, target, team, mid, 2500.0, dur, K.tag_qp, p2)) d.u[5] = 1;
+    g.emit(.{ .area = .{ .p = area_p, .dir = dir, .radius = rad, .a = &def.abilities[0], .src = e } });
+    d.u[0] = 0;
+    d.ent[0] = .none;
+    d.ent[3] = .none;
+}
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
     const origin = c.posOf(g, e);
-    const my_hp = g.w.get(e, .health);
-
+    const my_hp = c.hp(g, e);
+    const d = c.dyn(h);
     emitCastTelegraph(g, e, h, team, origin);
-
     var has_q_tether = false;
     var has_w_field = false;
-    for (&g.fields.list) |*f| {
-        if (!f.owner.eql(e) or f.left <= 0) continue;
-        if (f.kind == .ground_zone and f.tag == tag_w_active) {
-            if (my_hp == null or my_hp.?.shield <= 0) {
-                f.* = .{};
-            } else {
-                has_w_field = true;
-            }
-        } else if (f.kind == .tether and f.tag == tag_q_pull_tether) {
-            if (f.left <= c.dt * 1.5 or (!f.static_target and g.aliveUnit(f.target) == null)) {
-                f.* = .{};
-            } else {
-                has_q_tether = true;
-            }
-        } else if (f.kind == .tether and f.tag == tag_q_flight_tether) {
-            if (f.left <= c.dt * 1.5 or h.kit.dyn.u[u_q_state] != 1 or isProjGone(g, h.kit.dyn.ent[0])) {
-                f.* = .{};
-            }
-        }
-    }
-    h.kit.dyn.u[u_w_shields] = if (has_w_field) 4 else 0;
-    h.kit.dyn.u[u_q_pull] = if (has_q_tether) 1 else 0;
-
+    for (&g.fields.list) |*f| if (f.owner.eql(e) and f.left > 0) {
+        if (f.kind == .ground_zone and f.tag == K.tag_w) {
+            if (my_hp == null or my_hp.?.shield <= 0) f.* = .{} else has_w_field = true;
+        } else if (f.kind == .tether and ((f.tag == K.tag_qp and (f.left <= c.dt * 1.5 or (!f.static_target and g.aliveUnit(f.target) == null))) or (f.tag == K.tag_qf and (f.left <= c.dt * 1.5 or d.u[0] != 1 or isProjGone(g, d.ent[0]))))) {
+            f.* = .{};
+        } else if (f.kind == .tether and f.tag == K.tag_qp) has_q_tether = true;
+    };
+    d.u[4..6].* = .{ if (has_w_field) 4 else 0, @intFromBool(has_q_tether) };
     var bq = g.w.query(&.{ .unit, .buffs });
     while (bq.next()) |br| {
         if (!br.get(.unit).alive) continue;
         const bs = br.get(.buffs);
-        var rem_dot: f32 = 0;
-        var clear_dot = false;
-        for (&bs.list) |*bx| {
-            if (bx.kind == .stats and bx.src.eql(e) and @abs(bx.value - marker_w_dot) < 0.25 and bx.time <= c.dt + 1e-4) {
-                rem_dot = bx.dur;
-                bx.* = .{};
-                clear_dot = true;
-            }
-        }
-        if (clear_dot) {
+        var rem_dot: ?f32 = null;
+        for (&bs.list) |*bx| if (bx.kind == .stats and bx.src.eql(e) and @abs(bx.value - K.m_w) < 0.25 and bx.time <= c.dt + 1e-4) {
+            rem_dot = bx.dur;
+            bx.* = .{};
+        };
+        if (rem_dot) |amt| {
             bs.settle();
-            if (rem_dot > 0) g.hit(.{ .src = e, .dst = br.e, .amount = rem_dot, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_shield });
+            if (amt > 0) g.hit(.{ .src = e, .dst = br.e, .amount = amt, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_shield });
         }
     }
-
-    if (h.kit.dyn.u[u_e_waves] != 0) {
-        const e_center = h.kit.dyn.pt[2];
-        const e_dmg = h.kit.dyn.f[3];
-        const e_slow = h.kit.dyn.f[4];
-        if ((h.kit.dyn.u[u_e_waves] & 1) != 0) {
-            h.kit.dyn.f[1] -= c.dt;
-            if (h.kit.dyn.f[1] <= 0) {
-                h.kit.dyn.u[u_e_waves] &= ~@as(u8, 1);
-                triggerEWave(g, e, team, e_center, 150, 265, e_dmg, e_slow, 2);
-            }
-        }
-        if ((h.kit.dyn.u[u_e_waves] & 2) != 0) {
-            h.kit.dyn.f[2] -= c.dt;
-            if (h.kit.dyn.f[2] <= 0) {
-                h.kit.dyn.u[u_e_waves] &= ~@as(u8, 2);
-                triggerEWave(g, e, team, e_center, 240, e_radius, e_dmg, e_slow, 3);
+    for ([2]struct { bit: u8, fi: usize, ir: f32, or_: f32, v: u8 }{ .{ .bit = 1, .fi = 1, .ir = 150, .or_ = 265, .v = 2 }, .{ .bit = 2, .fi = 2, .ir = 240, .or_ = K.e_rad, .v = 3 } }) |w| {
+        if ((d.u[2] & w.bit) != 0) {
+            d.f[w.fi] -= c.dt;
+            if (d.f[w.fi] <= 0) {
+                d.u[2] &= ~w.bit;
+                triggerEWave(g, e, team, d.pt[2], w.ir, w.or_, d.f[3], d.f[4], w.v);
             }
         }
     }
-
-    if (h.kit.dyn.u[u_q_state] == 1) {
-        const q_proj = h.kit.dyn.ent[0];
-        const dir = h.kit.dyn.pt[0];
+    if (d.u[0] == 1) {
+        const q_proj = d.ent[0];
+        const dir = d.pt[0];
         if (!isProjGone(g, q_proj)) {
-            const ppos = g.w.get(q_proj, .pos).?;
-            const from = h.kit.dyn.pt[1];
-            const to = ppos.p;
+            const to = c.posOf(g, q_proj);
+            const from = d.pt[1];
             const seg_len = to.dist(from);
             var hit_wall = false;
             var last_walkable = from;
             var s_dist: f32 = 20.0;
             while (s_dist <= seg_len + 0.1) : (s_dist += 20.0) {
                 const sample = from.add(dir.mul(@min(s_dist, seg_len)));
-                const travelled = h.kit.dyn.f[0] + @min(s_dist, seg_len);
-                if (travelled >= 75.0 and (!g.nav.walkable(sample) or hitsStructure(g, sample))) {
+                if (d.f[0] + @min(s_dist, seg_len) >= 75.0 and (!g.nav.walkable(sample) or hitsStructure(g, sample))) {
                     hit_wall = true;
                     break;
                 }
@@ -467,458 +240,223 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             }
             if (hit_wall) {
                 g.w.kill(q_proj);
-                h.kit.dyn.ent[0] = .none;
-                h.kit.dyn.u[u_q_state] = 0;
+                d.ent[0] = .none;
+                d.u[0] = 0;
                 g.fields.clearSlot(g, e, 0);
                 const pull_d = origin.dist(last_walkable);
                 if (pull_d > 30.0) {
-                    _ = c.effect.dashUnit(g, e, .{
-                        .cursor = last_walkable,
-                        .range = pull_d,
-                        .speed = 1600.0,
-                        .wall_mode = .stop_at_wall,
-                    });
-                    const pull_dur = @max(0.12, pull_d / 1600.0);
-                    if (g.fields.spawnTether(e, .none, team, origin.lerp(last_walkable, 0.5), 2500.0, pull_dur + c.dt, 0, .magic)) |tidx| {
-                        g.fields.list[tidx].slot = 0;
-                        g.fields.list[tidx].tag = tag_q_pull_tether;
-                        g.fields.list[tidx].p2 = last_walkable;
-                        g.fields.list[tidx].static_target = true;
-                        g.fields.list[tidx].resolve_pull = false;
-                        h.kit.dyn.u[u_q_pull] = 1;
-                    }
+                    _ = c.dashUnit(g, e, .{ .cursor = last_walkable, .range = pull_d, .speed = 1600.0, .wall_mode = .stop_at_wall });
+                    if (spawnNautTether(g, e, .none, team, origin.lerp(last_walkable, 0.5), 2500.0, @max(0.12, pull_d / 1600.0) + c.dt, K.tag_qp, last_walkable)) d.u[5] = 1;
                 }
                 h.cd[0] *= 0.5;
-                const max_mp: f32 = if (g.w.get(e, .stats)) |st| st.mp else h.mp + 30.0;
-                h.mp = @min(max_mp, h.mp + 30.0);
+                h.mp = @min(if (c.st(g, e)) |st| st.mp else h.mp + 30.0, h.mp + 30.0);
                 g.emit(.{ .area = .{ .p = last_walkable, .dir = dir.angle(), .radius = 90, .a = &def.abilities[0], .src = e } });
             } else {
-                h.kit.dyn.pt[1] = to;
-                h.kit.dyn.f[0] += seg_len;
-                for (&g.fields.list) |*f| {
-                    if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_flight_tether and f.left > 0) {
-                        f.p2 = to;
-                        break;
-                    }
-                }
+                d.pt[1] = to;
+                d.f[0] += seg_len;
+                for (&g.fields.list) |*f| if (f.kind == .tether and f.owner.eql(e) and f.tag == K.tag_qf and f.left > 0) {
+                    f.p2 = to;
+                    break;
+                };
             }
         } else {
             g.fields.clearSlot(g, e, 0);
-            var hooked = h.kit.dyn.ent[3];
-            if (hooked.isNone()) {
-                for (g.events.items) |ev| {
-                    if (ev == .damage and ev.damage.src.eql(e) and ev.damage.style == .bolt_magic) {
-                        hooked = ev.damage.dst;
-                        break;
-                    }
-                }
-            }
+            const hooked = if (!d.ent[3].isNone()) d.ent[3] else findDmgEventDst(g, e, .bolt_magic, null);
             if (!hooked.isNone() and g.aliveUnit(hooked) != null) {
                 const tp = c.posOf(g, hooked);
-                const dist = origin.dist(tp);
-                const half = dist * 0.5;
+                const half = origin.dist(tp) * 0.5;
                 const speed = @max(1200.0, half / 0.35);
                 if (half > 30.0) {
-                    c.effect.displaceUnit(g, hooked, origin, -half);
-                    _ = c.effect.dashUnit(g, e, .{ .cursor = tp, .range = half, .speed = speed, .wall_mode = .stop_at_wall });
+                    c.displaceUnit(g, hooked, origin, -half);
+                    _ = c.dashUnit(g, e, .{ .cursor = tp, .range = half, .speed = speed, .wall_mode = .stop_at_wall });
                     const pull_dur = @max(0.25, @min(0.45, half / @min(speed, 1500.0)));
-                    addBuffMarker(g, e, hooked, marker_q_pull_dust, pull_dur + 0.08, 0);
-                    g.fields.clearSlot(g, e, 0);
-                    if (g.fields.spawnTether(e, hooked, team, origin.lerp(tp, 0.5), 2500.0, pull_dur + c.dt, 0, .magic)) |tidx| {
-                        g.fields.list[tidx].slot = 0;
-                        g.fields.list[tidx].tag = tag_q_pull_tether;
-                        g.fields.list[tidx].resolve_pull = false;
-                        h.kit.dyn.u[u_q_pull] = 1;
-                    }
-                }
-                g.emit(.{ .area = .{ .p = tp, .dir = dir.angle(), .radius = 120, .a = &def.abilities[0], .src = e } });
+                    addBuffMarker(g, e, hooked, K.m_qd, pull_dur + 0.08, 0);
+                    finishQ(g, e, d, hooked, team, origin.lerp(tp, 0.5), pull_dur + c.dt, null, tp, dir.angle(), 120);
+                } else g.emit(.{ .area = .{ .p = tp, .dir = dir.angle(), .radius = 120, .a = &def.abilities[0], .src = e } });
             }
-            h.kit.dyn.u[u_q_state] = 0;
-            h.kit.dyn.ent[0] = .none;
-            h.kit.dyn.ent[3] = .none;
+            d.u[0] = 0;
+            d.ent[0] = .none;
+            d.ent[3] = .none;
         }
     }
-
-    if (h.kit.dyn.u[u_r_state] == 1) {
-        const r_proj = h.kit.dyn.ent[1];
-        const tgt = h.kit.dyn.ent[2];
-        const pass_dmg = h.kit.dyn.f[5];
-        const knock_dur = h.kit.dyn.f[6];
-
-        if (!isProjGone(g, r_proj)) {
-            const ppos = g.w.get(r_proj, .pos).?;
-            const prev_p = h.kit.dyn.pt[3];
-            const cur_p = ppos.p;
-            h.kit.dyn.pt[3] = cur_p;
-
+    if (d.u[1] == 1) {
+        const tgt = d.ent[2];
+        if (!isProjGone(g, d.ent[1])) {
+            const cur_p = c.posOf(g, d.ent[1]);
             var uq = g.w.query(&.{ .unit, .pos, .health });
             while (uq.next()) |ur| {
                 const u = ur.get(.unit);
-                if (ur.e.eql(tgt) or u.kind.structure() or !g.targetable(ur.e, team)) continue;
-                if (c.kits.realmIsolated(g, e, ur.e)) continue;
-                const up = ur.get(.pos).p;
-                if (Vec2.segDist(up, prev_p, cur_p) <= r_width + u.radius) {
-                    if (!hasBuffMarker(g, e, ur.e, marker_r_mark)) {
-                        g.hit(.{ .src = e, .dst = ur.e, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                        _ = c.effect.applyCc(g, e, ur.e, .knockup, knock_dur, 0);
-                        addBuffMarker(g, e, ur.e, marker_r_mark, 2.5, 0);
-                    }
-                }
+                if (ur.e.eql(tgt) or u.kind.structure() or !g.targetable(ur.e, team) or c.kits.realmIsolated(g, e, ur.e)) continue;
+                if (c.Vec2.segDist(ur.get(.pos).p, d.pt[3], cur_p) <= K.r_w + u.radius and !hasBuffMarker(g, e, ur.e, K.m_r)) hitRTarget(g, e, ur.e, d.f[5], d.f[6], true);
             }
+            d.pt[3] = cur_p;
         } else {
-            var hit_main = h.kit.dyn.f[7] > 0.5;
-            if (!hit_main) {
-                for (g.events.items) |ev| {
-                    if (ev == .damage and ev.damage.src.eql(e) and ev.damage.dst.eql(tgt) and ev.damage.style == .ult_control) {
-                        hit_main = true;
-                        break;
-                    }
-                }
-            }
+            const hit_main = d.f[7] > 0.5 or !findDmgEventDst(g, e, .ult_control, tgt).isNone();
             if (hit_main and g.w.valid(tgt) and g.w.has(tgt, .pos)) {
                 const tp = c.posOf(g, tgt);
-                if (g.aliveUnit(tgt) != null) _ = c.effect.applyCc(g, e, tgt, .knockup, knock_dur, 0);
-                const splash = c.effect.queryCircle(g, e, team, tp, 200.0, .{ .exclude = tgt });
-                for (splash.slice()) |stgt| {
-                    if (!hasBuffMarker(g, e, stgt, marker_r_mark)) {
-                        g.hit(.{ .src = e, .dst = stgt, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                        _ = c.effect.applyCc(g, e, stgt, .knockup, knock_dur, 0);
-                    }
-                }
+                if (g.aliveUnit(tgt) != null) _ = c.applyCc(g, e, tgt, .knockup, d.f[6], 0);
+                for (c.effect.queryCircle(g, e, team, tp, 200.0, .{ .exclude = tgt }).slice()) |stgt| if (!hasBuffMarker(g, e, stgt, K.m_r)) hitRTarget(g, e, stgt, d.f[5], d.f[6], false);
                 g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 200.0, .a = &def.abilities[3], .src = e } });
             }
-            if (g.w.valid(tgt)) clearBuffMarker(g, e, tgt, marker_r_lock);
-            h.kit.dyn.u[u_r_state] = 0;
-            h.kit.dyn.ent[1] = .none;
-            h.kit.dyn.ent[2] = .none;
-            h.kit.dyn.f[7] = 0;
+            if (g.w.valid(tgt)) clearBuffMarker(g, e, tgt, K.m_rl);
+            d.u[1] = 0;
+            d.ent[1..3].* = .{ .none, .none };
+            d.f[7] = 0;
         }
     }
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
-    const h = ctx.h;
+    const d = c.dyn(ctx.h);
     const team = c.teamOf(g, e);
     const origin = c.posOf(g, e);
-    const u = g.w.get(e, .unit) orelse return;
+    const u = c.unit(g, e) orelse return;
     const r_idx = c.rankIdx(ctx.spell.rank, 5);
-    const ap = ctx.stats.ap;
-
     switch (ctx.spell.origin_slot) {
         0 => {
             const dir = c.dirTo(origin, ctx.cursor);
             const start = origin.add(dir.mul(u.radius));
-            const proj = c.projectile.spawnLinear(g, .{
-                .src = e,
-                .team = team,
-                .start = start,
-                .dir = dir,
-                .speed = q_speed,
-                .range = q_range,
-                .width = q_width,
-                .dmg = ctx.dmg,
-                .dtype = .magic,
-                .pierce = false,
-                .ability = &def.abilities[0],
-                .color = ctx.spell.def.color,
-                .size = 44,
-                .stop_on_wall = false,
-            });
-            h.kit.dyn.ent[0] = proj;
-            h.kit.dyn.ent[3] = .none;
-            h.kit.dyn.u[u_q_state] = 1;
-            h.kit.dyn.pt[0] = dir;
-            h.kit.dyn.pt[1] = start;
-            h.kit.dyn.f[0] = 0;
+            d.ent[0] = c.spawnLinear(g, e, ctx.cursor, &def.abilities[0], ctx.dmg, .{ .start = start, .dir = dir, .speed = K.q_spd, .range = K.q_rng, .width = K.q_w, .dtype = .magic, .pierce = false, .color = ctx.spell.def.color, .size = 44, .stop_on_wall = false });
+            d.ent[3] = .none;
+            d.u[0] = 1;
+            d.pt[0..2].* = .{ dir, start };
+            d.f[0] = 0;
             g.fields.clearSlot(g, e, 0);
-            if (g.fields.spawnTether(e, .none, team, origin.lerp(start, 0.5), q_range + 400.0, q_range / q_speed + 0.15, 0, .magic)) |tidx| {
-                g.fields.list[tidx].slot = 0;
-                g.fields.list[tidx].tag = tag_q_flight_tether;
-                g.fields.list[tidx].p2 = start;
-                g.fields.list[tidx].static_target = true;
-                g.fields.list[tidx].resolve_pull = false;
-            }
+            _ = spawnNautTether(g, e, .none, team, origin.lerp(start, 0.5), K.q_rng + 400.0, K.q_rng / K.q_spd + 0.15, K.tag_qf, start);
         },
         1 => {
-            const max_hp = if (g.w.get(e, .health)) |hp| hp.max else ctx.stats.hp;
-            const shield_base = 50.0 + 10.0 * @as(f32, @floatFromInt(r_idx));
-            const shield_pct = 0.08 + 0.01 * @as(f32, @floatFromInt(r_idx));
-            const shield_amt = shield_base + shield_pct * max_hp;
-            const dot_dmg = ctx.dmg;
-
-            c.effect.shieldUnit(g, e, shield_amt, w_dur);
-            if (g.w.get(e, .buffs)) |bf| {
-                for (&bf.list) |*bx| {
-                    if (bx.kind == .shield and bx.src.isNone() and bx.time > 0) bx.src = e;
-                }
-            }
+            const max_hp = if (c.hp(g, e)) |hp| hp.max else ctx.stats.hp;
+            const r_f: f32 = @floatFromInt(r_idx);
+            c.shieldUnit(g, e, (50.0 + 10.0 * r_f) + (0.08 + 0.01 * r_f) * max_hp, K.w_dur);
+            if (c.buf(g, e)) |bf| for (&bf.list) |*bx| if (bx.kind == .shield and bx.src.isNone() and bx.time > 0) {
+                bx.src = e;
+            };
             g.fields.clearSlot(g, e, 1);
-            if (g.fields.spawnGroundZone(e, team, origin, 130.0, w_dur, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_w_active;
-                g.fields.list[idx].slot = 1;
-                g.fields.list[idx].follow_owner = true;
-                g.fields.list[idx].heal = dot_dmg;
-            }
-            h.kit.dyn.u[u_w_shields] = 4;
-            if (g.w.get(e, .attack)) |at| at.cd = 0;
+            if (c.spawnZone(g, e, origin, 130.0, K.w_dur, .{ .tick_interval = 999.0, .slot = 1, .tag = K.tag_w, .follow_owner = true })) |zf| zf.heal = ctx.dmg;
+            d.u[4] = 4;
+            if (c.atk(g, e)) |at| at.cd = 0;
         },
         2 => {
             const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
-            const dmg = ctx.dmg;
-            triggerEWave(g, e, team, origin, 0, 175, dmg, slow_amt, 1);
-
-            h.kit.dyn.pt[2] = origin;
-            h.kit.dyn.f[1] = 0.25;
-            h.kit.dyn.f[2] = 0.50;
-            h.kit.dyn.f[3] = dmg;
-            h.kit.dyn.f[4] = slow_amt;
-            h.kit.dyn.u[u_e_waves] = 0b11;
+            triggerEWave(g, e, team, origin, 0, 175, ctx.dmg, slow_amt, 1);
+            d.pt[2] = origin;
+            d.f[1..5].* = .{ 0.25, 0.50, ctx.dmg, slow_amt };
+            d.u[2] = 0b11;
         },
         3 => {
-            const tgt = findRTarget(g, e, ctx.cursor, r_range + 200.0);
+            const tgt = findRTarget(g, e, ctx.cursor, K.r_rng + 200.0);
             if (tgt.isNone()) return;
-            const r3 = c.rankIdx(ctx.spell.rank, 3);
-            const pass_dmg = 125.0 + 50.0 * @as(f32, @floatFromInt(r3)) + 0.40 * ap;
-            const knock_dur = 1.0 + 0.5 * @as(f32, @floatFromInt(r3));
-
-            const proj = c.projectile.spawnHoming(g, .{
-                .src = e,
-                .team = team,
-                .start = origin,
-                .target = tgt,
-                .speed = r_speed,
-                .dmg = ctx.dmg,
-                .dtype = .magic,
-                .ability = &def.abilities[3],
-                .color = ctx.spell.def.color,
-                .size = 60,
-                .blockable = false,
-                .reflectable = false,
-            });
-            h.kit.dyn.ent[1] = proj;
-            h.kit.dyn.ent[2] = tgt;
-            h.kit.dyn.u[u_r_state] = 1;
-            h.kit.dyn.pt[3] = origin;
-            h.kit.dyn.f[5] = pass_dmg;
-            h.kit.dyn.f[6] = knock_dur;
-            h.kit.dyn.f[7] = 0;
-            clearBuffMarker(g, e, tgt, marker_r_lock);
-            addBuffMarker(g, e, tgt, marker_r_lock, 4.0, 0);
+            const r3: f32 = @floatFromInt(c.rankIdx(ctx.spell.rank, 3));
+            d.ent[1..3].* = .{ c.spawnHoming(g, e, tgt, &def.abilities[3], ctx.dmg, .{ .start = origin, .speed = K.r_spd, .dtype = .magic, .flags = .{ .basic = true }, .color = ctx.spell.def.color, .size = 60, .blockable = false, .reflectable = false }), tgt };
+            d.u[1] = 1;
+            d.pt[3] = origin;
+            d.f[5..8].* = .{ 125.0 + 50.0 * r3 + 0.40 * ctx.stats.ap, 1.0 + 0.5 * r3, 0 };
+            clearBuffMarker(g, e, tgt, K.m_rl);
+            addBuffMarker(g, e, tgt, K.m_rl, 4.0, 0);
         },
         else => {},
     }
 }
-
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const a = ctx.a;
-    const dist = ctx.dist;
-    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
-    switch (ctx.slot) {
-        3 => {
-            if (dist <= a.range * 0.95 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or my_hp.hp < my_hp.max * 0.7)) {
-                return ctx.cast(ctx.tp);
-            }
-        },
-        0 => {
-            if (dist > 200 and dist <= a.range * 0.92) {
-                return ctx.cast(ctx.tp.add(ctx.vel.mul(dist / q_speed)));
-            }
-        },
-        1 => {
-            if (dist <= 350 or my_hp.hp < my_hp.max * 0.8) {
-                return ctx.cast(ctx.p);
-            }
-        },
-        2 => {
-            if (dist <= a.range * 0.9) {
-                return ctx.cast(ctx.p);
-            }
-        },
-        else => {},
-    }
-    return false;
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        3 => if (ctx.dist <= ctx.a.range * 0.95 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or my_hp.hp < my_hp.max * 0.7)) ctx.cast(ctx.tp) else false,
+        0 => if (ctx.dist > 200) c.aiLead(ctx, ctx.a.range * 0.92, ctx.dist / K.q_spd) else false,
+        1 => if (ctx.dist <= 350 or my_hp.hp < my_hp.max * 0.8) ctx.cast(ctx.p) else false,
+        2 => c.aiSelf(ctx, ctx.a.range * 0.9),
+        else => false,
+    };
 }
 
-test "nautilus passive staggers with bonus dmg and knockup on 6s CD" {
-    const g = try c.testDuel(.nautilus);
-    defer g.destroy();
-    const e = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6520, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-    const h = g.w.get(e, .hero).?;
-    h.mp = g.w.get(e, .stats).?.mp;
-
-    const hp_before = g.w.get(foe, .health).?.hp;
-    g.command(e, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    g.command(e, .stop);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
-
-    c.runSim(g, 1.7);
-    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
-
-    g.command(e, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    g.command(e, .stop);
-    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
-
-    c.runSim(g, 4.2);
-    g.command(e, .{ .attack = foe });
-    c.runSim(g, 0.6);
-    g.command(e, .stop);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
+const expect = c.std.testing.expect;
+const eq = c.std.testing.expectEqual;
+fn punch(r: *c.Rig, dur: f32) void {
+    r.attack(r.foe);
+    r.run(dur);
+    r.stop();
+}
+fn watch(r: *c.Rig, dur: f32, area_name: ?[]const u8, need_static: ?bool) usize {
+    var res: usize = 0;
+    const end = r.g.time + dur;
+    while (r.g.time < end) {
+        r.g.events.clearRetainingCapacity();
+        r.tick();
+        if (area_name) |nm| for (r.g.events.items) |ev| {
+            res += @intFromBool(ev == .area and c.std.mem.eql(u8, ev.area.a.name, nm));
+        };
+        if (need_static) |ns| res = for (r.g.fields.list) |f| {
+            if (f.kind == .tether and f.owner.eql(r.me) and f.tag == K.tag_qp and f.slot == 0 and (!ns or f.static_target) and !f.resolve_pull) break @as(usize, 1);
+        } else res;
+    }
+    return res;
 }
 
-test "nautilus Q hooks enemy with stun and pull; terrain hit refunds 50% CD and mana" {
-    const g = try c.testDuel(.nautilus);
-    defer g.destroy();
-    const e = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 7000, .y = 7000 });
-    g.tick();
-    c.runSim(g, 0.05);
-    const h = g.w.get(e, .hero).?;
-    h.mp = g.w.get(e, .stats).?.mp;
-
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
-    var saw_q_tether = false;
-    const q_end = g.time + 1.0;
-    while (g.time < q_end) {
-        g.tick();
-        for (g.fields.list) |f| {
-            if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_pull_tether and f.slot == 0 and !f.resolve_pull) {
-                saw_q_tether = true;
-            }
-        }
-    }
-    try std.testing.expect(saw_q_tether);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
-    try std.testing.expect(c.posOf(g, e).x > 6450);
-    try std.testing.expect(c.posOf(g, foe).x < 6950);
-
-    c.runSim(g, 10.5);
-    h.mp = g.w.get(e, .stats).?.mp;
-    var stand_p = Vec2.init(6400, 7000);
-    var wall_p = Vec2.init(6400, 7000);
-    var found = false;
-    var ang: usize = 0;
-    while (ang < 16 and !found) : (ang += 1) {
-        const dir = Vec2.fromAngle(@as(f32, @floatFromInt(ang)) * std.math.pi * 0.125);
+test "nautilus P Q W E R" {
+    var r = try c.Rig.init(.nautilus);
+    defer r.deinit();
+    r.maxFoe();
+    const h = c.hero(r.g, r.me).?;
+    r.foeAt(6520, 7000);
+    r.run(0.05);
+    r.fullMp();
+    const hp_p = r.foeHp(r.foe);
+    punch(&r, 0.6);
+    try expect(r.foeHp(r.foe) < hp_p and r.hasBuff(r.foe, .knockup));
+    r.run(1.7);
+    try expect(!r.hasBuff(r.foe, .knockup));
+    punch(&r, 0.6);
+    try expect(!r.hasBuff(r.foe, .knockup));
+    r.run(4.2);
+    punch(&r, 0.6);
+    try expect(r.hasBuff(r.foe, .knockup));
+    const dummy = r.g.w.spawnWith(.{ .pos = c.comp.Position{ .p = .{ .x = 6580, .y = 7080 }, .prev = .{ .x = 6580, .y = 7080 } }, .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35.7 }, .health = c.comp.Health{ .hp = 2000, .max = 2000 }, .stats = c.data.Stats{ .hp = 2000, .ms = 0 }, .buffs = c.comp.Buffs{} });
+    r.tick();
+    r.run(1.6);
+    r.fullMp();
+    try eq(@as(f32, 0), def.abilities[1].windup);
+    const dummy_hp0 = r.foeHp(dummy);
+    r.cast(1, r.myPos());
+    r.run(0.25);
+    var has_w = false;
+    for (r.g.fields.list) |f| has_w = has_w or (f.kind == .ground_zone and f.owner.eql(r.me) and f.tag == K.tag_w and f.slot == 1 and f.follow_owner);
+    try expect(c.hp(r.g, r.me).?.shield > 150 and has_w and h.kit.dyn.u[4] == 4);
+    punch(&r, 1.25);
+    try expect(r.foeHp(dummy) < dummy_hp0);
+    r.g.w.kill(dummy);
+    r.tick();
+    r.foeAt(6650, 7000);
+    const foe_hp_e = r.foeHp(r.foe);
+    r.cast(2, r.myPos());
+    try eq(@as(usize, 3), watch(&r, 0.95, def.abilities[2].name, null));
+    try expect(r.foeHp(r.foe) < foe_hp_e and r.hasBuff(r.foe, .slow));
+    r.run(2.0);
+    r.foeAt(7000, 7000);
+    const foe_hp_r = r.foeHp(r.foe);
+    r.cast(3, .{ .x = 7000, .y = 7000 });
+    try eq(@as(usize, 1), watch(&r, 1.4, def.abilities[3].name, null));
+    try expect(r.foeHp(r.foe) < foe_hp_r and r.hasBuff(r.foe, .knockup));
+    r.meAt(6400, 7000);
+    r.foeAt(7000, 7000);
+    c.hp(r.g, r.foe).?.hp = c.hp(r.g, r.foe).?.max;
+    r.fullMp();
+    h.cd[0] = 0;
+    const foe_hp_q = r.foeHp(r.foe);
+    r.cast(0, .{ .x = 7000, .y = 7000 });
+    try expect(watch(&r, 1.0, null, false) == 1 and r.foeHp(r.foe) < foe_hp_q and r.myPos().x > 6450 and r.foePos().x < 6950);
+    r.run(10.5);
+    r.fullMp();
+    const wpts = find_wall: for (0..16) |ang| {
+        const dir = c.Vec2.fromAngle(@as(f32, @floatFromInt(ang)) * c.std.math.pi * 0.125);
         var d: f32 = 150;
         while (d < 3000) : (d += 60) {
-            const p_test = Vec2.init(6400, 7000).add(dir.mul(d));
-            const s_cand = p_test.sub(dir.mul(240));
-            const m_cand = p_test.sub(dir.mul(120));
-            if (!g.nav.walkable(p_test) and g.nav.walkable(s_cand) and g.nav.walkable(m_cand)) {
-                stand_p = s_cand;
-                wall_p = p_test;
-                found = true;
-                break;
-            }
+            const wp = c.Vec2.init(6400, 7000).add(dir.mul(d));
+            const sp = wp.sub(dir.mul(240));
+            if (!r.g.nav.walkable(wp) and r.g.nav.walkable(sp) and r.g.nav.walkable(wp.sub(dir.mul(120)))) break :find_wall .{ sp, wp };
         }
-    }
-    try std.testing.expect(found);
-
-    g.teleport(e, stand_p);
-    g.tick();
-    const mp_before = h.mp;
-    g.command(e, .{ .cast = .{ .slot = 0, .at = wall_p } });
-    var saw_wall_tether = false;
-    const wq_end = g.time + 0.8;
-    while (g.time < wq_end) {
-        g.tick();
-        for (g.fields.list) |f| {
-            if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_pull_tether and f.slot == 0 and f.static_target and !f.resolve_pull) {
-                saw_wall_tether = true;
-            }
-        }
-    }
-    try std.testing.expect(saw_wall_tether);
-    try std.testing.expect(h.mp > mp_before - 45.0);
-    try std.testing.expect(h.cd[0] < 6.0);
-}
-
-test "nautilus W grants shield and AoE DoT; E slows with 3 waves; R knocks up" {
-    const g = try c.testDuel(.nautilus);
-    defer g.destroy();
-    const e = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    g.teleport(foe, .{ .x = 6520, .y = 7000 });
-    const dummy = g.w.spawnWith(.{
-        .pos = c.comp.Position{ .p = .{ .x = 6580, .y = 7080 }, .prev = .{ .x = 6580, .y = 7080 } },
-        .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35.7 },
-        .health = c.comp.Health{ .hp = 2000, .max = 2000 },
-        .stats = c.data.Stats{ .hp = 2000, .ms = 0 },
-        .buffs = c.comp.Buffs{},
-    });
-    g.tick();
-    c.runSim(g, 0.05);
-    const h = g.w.get(e, .hero).?;
-    h.mp = g.w.get(e, .stats).?.mp;
-
-    try std.testing.expectEqual(@as(f32, 0), def.abilities[1].windup);
-    const dummy_hp0 = g.w.get(dummy, .health).?.hp;
-    g.command(e, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.25);
-    try std.testing.expect(g.w.get(e, .health).?.shield > 150);
-    var has_w_field = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_w_active and f.slot == 1 and f.follow_owner) {
-            has_w_field = true;
-            break;
-        }
-    }
-    try std.testing.expect(has_w_field);
-    try std.testing.expectEqual(@as(u8, 4), h.kit.dyn.u[u_w_shields]);
-
-    g.command(e, .{ .attack = foe });
-    c.runSim(g, 1.25);
-    g.command(e, .stop);
-    try std.testing.expect(g.w.get(dummy, .health).?.hp < dummy_hp0);
-
-    g.teleport(foe, .{ .x = 6650, .y = 7000 });
-    g.tick();
-    g.events.clearRetainingCapacity();
-    const foe_hp_e = g.w.get(foe, .health).?.hp;
-    g.command(e, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
-    var e_areas: usize = 0;
-    const e_end = g.time + 0.95;
-    while (g.time < e_end) {
-        g.tick();
-        for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[2].name)) e_areas += 1;
-        }
-        g.events.clearRetainingCapacity();
-    }
-    try std.testing.expectEqual(@as(usize, 3), e_areas);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_e);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
-
-    c.runSim(g, 2.0);
-    g.teleport(foe, .{ .x = 7000, .y = 7000 });
-    g.tick();
-    g.events.clearRetainingCapacity();
-    const foe_hp_r = g.w.get(foe, .health).?.hp;
-    g.command(e, .{ .cast = .{ .slot = 3, .at = .{ .x = 7000, .y = 7000 } } });
-    var r_areas: usize = 0;
-    const r_end = g.time + 1.4;
-    while (g.time < r_end) {
-        g.tick();
-        for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[3].name)) r_areas += 1;
-        }
-        g.events.clearRetainingCapacity();
-    }
-    try std.testing.expectEqual(@as(usize, 1), r_areas);
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
+    } else return error.TestUnexpectedResult;
+    r.meAt(wpts[0].x, wpts[0].y);
+    const mp0 = h.mp;
+    r.cast(0, wpts[1]);
+    try expect(watch(&r, 0.8, null, true) == 1 and h.mp > mp0 - 45.0 and h.cd[0] < 6.0);
 }

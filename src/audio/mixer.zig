@@ -3,38 +3,11 @@ const cues = @import("cues.zig");
 const adpcm = @import("adpcm.zig");
 const Cue = cues.Cue;
 
-pub const Cmd = struct {
-    op: enum { play, loop, master, bus, clear },
-    cue: Cue = .ui_click,
-    bus: cues.Bus = .world,
-    take: u8 = 0,
-    gain: f32 = 1,
-    pan: f32 = 0,
-    pitch: f32 = 1,
-    dull: f32 = 0,
-};
+pub const Cmd = struct { op: enum { play, loop, master, bus, clear }, cue: Cue = .ui_click, bus: cues.Bus = .world, take: u8 = 0, gain: f32 = 1, pan: f32 = 0, pitch: f32 = 1, dull: f32 = 0 };
 
 const ring_size = 256;
 const max_voices = 48;
-
-const Voice = struct {
-    on: bool = false,
-    loop: bool = false,
-    stop: bool = false,
-    cue: Cue = .ui_click,
-    pos: f64 = 0,
-    pitch: f32 = 1,
-    gain: f32 = 0,
-    target: f32 = 0,
-    l: f32 = 1,
-    r: f32 = 1,
-    coef: f32 = 1,
-    lp: f32 = 0,
-    scale: f32 = 1,
-    len: u32 = 0,
-    data: []const u8 = &.{},
-    dec: adpcm.Decoder = .{},
-};
+const Voice = struct { on: bool = false, loop: bool = false, stop: bool = false, cue: Cue = .ui_click, pos: f64 = 0, pitch: f32 = 1, gain: f32 = 0, target: f32 = 0, l: f32 = 1, r: f32 = 1, coef: f32 = 1, lp: f32 = 0, scale: f32 = 1, len: u32 = 0, data: []const u8 = &.{}, dec: adpcm.Decoder = .{} };
 
 pub const Mixer = struct {
     heads: []align(4) const cues.Header = &.{},
@@ -78,7 +51,7 @@ pub const Mixer = struct {
     fn obey(m: *Mixer, c: Cmd) void {
         switch (c.op) {
             .master => m.master = c.gain,
-            .bus => m.bus_gain[@intFromEnum(c.bus)] = c.gain,
+            .bus => m.bus_gain[@backingInt(c.bus)] = c.gain,
             .clear => for (&m.voices) |*v| {
                 v.stop = true;
                 v.target = 0;
@@ -106,25 +79,11 @@ pub const Mixer = struct {
             if (b.gain > c.gain) return;
             break :blk b;
         };
-        const h = &m.heads[@intFromEnum(c.cue)];
+        const h = &m.heads[@backingInt(c.cue)];
         const t = h.takes[@min(c.take, h.n - 1)];
         const a = (c.pan + 1) * std.math.pi / 4.0;
         const nbytes: usize = @intCast(adpcm.byteCount(t.len));
-        v.* = .{
-            .on = true,
-            .loop = loop,
-            .cue = c.cue,
-            .pitch = c.pitch,
-            .gain = if (loop) 0 else c.gain,
-            .target = c.gain,
-            .l = @cos(a) * std.math.sqrt2,
-            .r = @sin(a) * std.math.sqrt2,
-            .coef = 1 - 0.85 * std.math.clamp(c.dull, 0, 1),
-            .scale = t.scale,
-            .len = t.len,
-            .data = m.data[t.first..][0..nbytes],
-            .dec = .{},
-        };
+        v.* = .{ .on = true, .loop = loop, .cue = c.cue, .pitch = c.pitch, .gain = if (loop) 0 else c.gain, .target = c.gain, .l = @cos(a) * std.math.sqrt2, .r = @sin(a) * std.math.sqrt2, .coef = 1 - 0.85 * std.math.clamp(c.dull, 0, 1), .scale = t.scale, .len = t.len, .data = m.data[t.first..][0..nbytes], .dec = .{} };
     }
 
     pub fn render(m: *Mixer, out: []i16) void {
@@ -146,7 +105,7 @@ pub const Mixer = struct {
                 const b: f32 = @as(f32, @floatFromInt(pair[1])) * v.scale;
                 v.lp += (a + (b - a) * f - v.lp) * v.coef;
                 v.gain += (v.target - v.gain) * 0.0004;
-                const bg = m.bus_gain[@intFromEnum(cues.sound(v.cue).bus)];
+                const bg = m.bus_gain[@backingInt(cues.sound(v.cue).bus)];
                 l += v.lp * v.gain * bg * v.l;
                 r += v.lp * v.gain * bg * v.r;
                 v.pos += v.pitch;

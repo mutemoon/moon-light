@@ -7,10 +7,14 @@ const trim = @import("../matgen/trim.zig");
 pub const Vec2 = math.Vec2;
 pub const Vec3 = math.Vec3;
 pub const Band = trim.Band;
-
+pub const Mat = style.Mat;
+pub fn sf(m: Mat, b: ?Band, u: f32, ao: f32) Surf {
+    return .{ .mat = m, .band = b, .u_scale = u, .ao = ao };
+}
 fn u8f(x: f32) u8 {
     return @intFromFloat(std.math.clamp(x, 0.0, 1.0) * 255.0);
 }
+const v3 = Vec3.init;
 
 pub const Surf = struct {
     mat: style.Mat,
@@ -24,12 +28,10 @@ pub const Surf = struct {
     rough_override: ?f32 = null,
     metal_override: ?f32 = null,
     glow_override: ?f32 = null,
-
     pub fn isConcrete4x1(s: Surf) bool {
         const b = s.band orelse return false;
         return b == .concrete_panel or b == .concrete_curb or b == .ruin_concrete;
     }
-
     pub fn vBounds(s: Surf) [2]f32 {
         const b = s.band orelse return .{ 0.0, 0.0 };
         const r = b.vRange();
@@ -38,39 +40,24 @@ pub const Surf = struct {
     }
 };
 
+const box_faces = [6][4]u3{ .{ 4, 5, 6, 7 }, .{ 1, 0, 3, 2 }, .{ 5, 1, 2, 6 }, .{ 0, 4, 7, 3 }, .{ 7, 6, 2, 3 }, .{ 0, 1, 5, 4 } };
+
 pub const CadMesh = struct {
     gpa: std.mem.Allocator,
     verts: std.ArrayList(sk.Vertex) = .empty,
     idx: std.ArrayList(u32) = .empty,
-
     pub fn init(gpa: std.mem.Allocator) CadMesh {
         return .{ .gpa = gpa };
     }
-
     pub fn deinit(m: *CadMesh) void {
         m.verts.deinit(m.gpa);
         m.idx.deinit(m.gpa);
     }
-
     pub fn makeVertex(p: Vec3, n: Vec3, uv: [2]f32, tan: Vec3, tan_sign: f32, s: Surf) sk.Vertex {
         const mt = style.materials.get(s.mat);
-        const glow = s.glow_override orelse mt.glow;
-        const metal = s.metal_override orelse mt.metal;
-        const rough = s.rough_override orelse mt.rough;
-        const team = s.team_override orelse (if (mt.team) @as(f32, 1.0) else 0.0);
-        const nn = if (n.dot(n) > 1e-10) n.norm() else Vec3.init(0, 1, 0);
-        return .{
-            .p = .{ p.x, p.y, p.z },
-            .n = sk.packNormal(nn.x, nn.y, nn.z),
-            .uv = .{ @floatCast(uv[0]), @floatCast(uv[1]) },
-            .tan = if (s.band != null) sk.packTangent(tan.x, tan.y, tan.z, tan_sign) else .{ 0, 0, 0, 0 },
-            .color = .{ u8f(mt.col[0]), u8f(mt.col[1]), u8f(mt.col[2]), u8f(glow) },
-            .mat = .{ u8f(metal), u8f(rough), u8f(s.ao), u8f(s.edge) },
-            .bones = .{ s.bone, s.bone, @intFromEnum(s.mat), @intFromEnum(mt.fam) },
-            .weights = .{ 255, 0, 0, u8f(team) },
-        };
+        const nn = if (n.dot(n) > 1e-10) n.norm() else v3(0, 1, 0);
+        return .{ .p = .{ p.x, p.y, p.z }, .n = sk.packNormal(nn.x, nn.y, nn.z), .uv = .{ @floatCast(uv[0]), @floatCast(uv[1]) }, .tan = if (s.band != null) sk.packTangent(tan.x, tan.y, tan.z, tan_sign) else .{ 0, 0, 0, 0 }, .color = .{ u8f(mt.col[0]), u8f(mt.col[1]), u8f(mt.col[2]), u8f(s.glow_override orelse mt.glow) }, .mat = .{ u8f(s.metal_override orelse mt.metal), u8f(s.rough_override orelse mt.rough), u8f(s.ao), u8f(s.edge) }, .bones = .{ s.bone, s.bone, @backingInt(s.mat), @backingInt(mt.fam) }, .weights = .{ 255, 0, 0, u8f(s.team_override orelse (if (mt.team) @as(f32, 1.0) else 0.0)) } };
     }
-
     pub fn addTri(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, uva: [2]f32, uvb: [2]f32, uvc: [2]f32, s: Surf) !void {
         const e1 = b.sub(a);
         const e2 = c.sub(a);
@@ -79,107 +66,55 @@ pub const CadMesh = struct {
         const nn = n.norm();
         const t = tangentFor(e1, e2, uva, uvb, uvc, nn);
         const base: u32 = @intCast(m.verts.items.len);
-        try m.verts.appendSlice(m.gpa, &.{
-            makeVertex(a, nn, uva, t.t, t.sign, s),
-            makeVertex(b, nn, uvb, t.t, t.sign, s),
-            makeVertex(c, nn, uvc, t.t, t.sign, s),
-        });
+        try m.verts.appendSlice(m.gpa, &.{ makeVertex(a, nn, uva, t.t, t.sign, s), makeVertex(b, nn, uvb, t.t, t.sign, s), makeVertex(c, nn, uvc, t.t, t.sign, s) });
         try m.idx.appendSlice(m.gpa, &.{ base, base + 1, base + 2 });
     }
-
     pub fn addQuad(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, s: Surf) !void {
         const w_len = b.sub(a).len();
         if (s.isConcrete4x1()) {
             const h_len = @max(d.sub(a).len(), 0.05);
-            var s_adj = s;
-            const is_horiz = @abs(b.sub(a).cross(d.sub(a)).norm().y) > 0.65;
+            var sa = s;
+            const horiz = @abs(b.sub(a).cross(d.sub(a)).norm().y) > 0.65;
             if (s.v_sub[0] == 0.0 and s.v_sub[1] == 1.0) {
-                if (is_horiz and s.band.? == .concrete_panel) {
-                    s_adj.v_sub = .{ 0.22, 0.78 };
+                if (horiz and s.band.? == .concrete_panel) {
+                    sa.v_sub = .{ 0.22, 0.78 };
                 } else if (h_len < 1.85) {
-                    const frac = std.math.clamp(h_len / 2.40, 0.14, 1.0);
-                    s_adj.v_sub = if (is_horiz) .{ 0.08, @min(0.92, 0.08 + frac * 0.84) } else .{ 1.0 - frac, 1.0 };
+                    const fr = std.math.clamp(h_len / 2.40, 0.14, 1.0);
+                    sa.v_sub = if (horiz) .{ 0.08, @min(0.92, 0.08 + fr * 0.84) } else .{ 1.0 - fr, 1.0 };
                 }
             }
-            const v_span = @max(s_adj.v_sub[1] - s_adj.v_sub[0], 0.05);
-            const h_eff = h_len / v_span;
-            const u_rep = @max(4.0 * h_eff, 0.25);
-            try m.addQuadUV(a, b, c, d, 0.0, w_len / u_rep, s_adj);
-            return;
+            return m.addQuadUV(a, b, c, d, 0.0, w_len / @max(4.0 * (h_len / @max(sa.v_sub[1] - sa.v_sub[0], 0.05)), 0.25), sa);
         }
         try m.addQuadUV(a, b, c, d, 0.0, w_len / @max(s.u_scale, 0.05), s);
     }
-
-    pub fn addQuadUV(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, ua: f32, ub: f32, s: Surf) !void {
-        const e_u = b.sub(a);
-        const e_v = d.sub(a);
-        const n_raw = e_u.cross(e_v);
-        if (n_raw.dot(n_raw) < 1e-12) return;
-        const nn = n_raw.norm();
-        const t = if (e_u.dot(e_u) > 1e-10) e_u.norm() else anyPerp(nn);
-        const sign: f32 = if (nn.cross(t).dot(e_v.mul(-1.0)) >= 0.0) 1.0 else -1.0;
+    fn emitQuad(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, na: Vec3, nb: Vec3, ta: Vec3, tb: Vec3, sa: f32, sb: f32, ua: f32, ub: f32, s: Surf) !void {
         const vb = s.vBounds();
         const base: u32 = @intCast(m.verts.items.len);
-        try m.verts.appendSlice(m.gpa, &.{
-            makeVertex(a, nn, .{ ua, vb[1] }, t, sign, s),
-            makeVertex(b, nn, .{ ub, vb[1] }, t, sign, s),
-            makeVertex(c, nn, .{ ub, vb[0] }, t, sign, s),
-            makeVertex(d, nn, .{ ua, vb[0] }, t, sign, s),
-        });
+        try m.verts.appendSlice(m.gpa, &.{ makeVertex(a, na, .{ ua, vb[1] }, ta, sa, s), makeVertex(b, nb, .{ ub, vb[1] }, tb, sb, s), makeVertex(c, nb, .{ ub, vb[0] }, tb, sb, s), makeVertex(d, na, .{ ua, vb[0] }, ta, sa, s) });
         try m.idx.appendSlice(m.gpa, &.{ base, base + 1, base + 2, base, base + 2, base + 3 });
     }
-
-    pub fn addSmoothQuad(
-        m: *CadMesh,
-        a: Vec3,
-        b: Vec3,
-        c: Vec3,
-        d: Vec3,
-        na: Vec3,
-        nb: Vec3,
-        ua: f32,
-        ub: f32,
-        s: Surf,
-    ) !void {
-        const vb = s.vBounds();
-        const e_v = d.sub(a);
+    pub fn addQuadUV(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, ua: f32, ub: f32, s: Surf) !void {
+        const eu = b.sub(a);
+        const ev = d.sub(a);
+        const nr = eu.cross(ev);
+        if (nr.dot(nr) < 1e-12) return;
+        const nn = nr.norm();
+        const t = if (eu.dot(eu) > 1e-10) eu.norm() else anyPerp(nn);
+        const sgn: f32 = if (nn.cross(t).dot(ev.mul(-1.0)) >= 0.0) 1.0 else -1.0;
+        try emitQuad(m, a, b, c, d, nn, nn, t, t, sgn, sgn, ua, ub, s);
+    }
+    pub fn addSmoothQuad(m: *CadMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, na: Vec3, nb: Vec3, ua: f32, ub: f32, s: Surf) !void {
+        const ev = d.sub(a);
         const ta = anyTan(na, b.sub(a));
         const tb = anyTan(nb, b.sub(a));
-        const sa: f32 = if (na.cross(ta).dot(e_v.mul(-1.0)) >= 0.0) 1.0 else -1.0;
-        const sb: f32 = if (nb.cross(tb).dot(e_v.mul(-1.0)) >= 0.0) 1.0 else -1.0;
-        const base: u32 = @intCast(m.verts.items.len);
-        try m.verts.appendSlice(m.gpa, &.{
-            makeVertex(a, na, .{ ua, vb[1] }, ta, sa, s),
-            makeVertex(b, nb, .{ ub, vb[1] }, tb, sb, s),
-            makeVertex(c, nb, .{ ub, vb[0] }, tb, sb, s),
-            makeVertex(d, na, .{ ua, vb[0] }, ta, sa, s),
-        });
-        try m.idx.appendSlice(m.gpa, &.{ base, base + 1, base + 2, base, base + 2, base + 3 });
+        try emitQuad(m, a, b, c, d, na, nb, ta, tb, if (na.cross(ta).dot(ev.mul(-1.0)) >= 0.0) 1.0 else -1.0, if (nb.cross(tb).dot(ev.mul(-1.0)) >= 0.0) 1.0 else -1.0, ua, ub, s);
     }
-
     pub fn addBox(m: *CadMesh, center: Vec3, half: Vec3, side: Surf, top: Surf) !void {
-        const x0 = center.x - half.x;
-        const x1 = center.x + half.x;
-        const y0 = center.y - half.y;
-        const y1 = center.y + half.y;
-        const z0 = center.z - half.z;
-        const z1 = center.z + half.z;
-        const p000 = Vec3.init(x0, y0, z0);
-        const p100 = Vec3.init(x1, y0, z0);
-        const p110 = Vec3.init(x1, y1, z0);
-        const p010 = Vec3.init(x0, y1, z0);
-        const p001 = Vec3.init(x0, y0, z1);
-        const p101 = Vec3.init(x1, y0, z1);
-        const p111 = Vec3.init(x1, y1, z1);
-        const p011 = Vec3.init(x0, y1, z1);
-        try m.addQuad(p001, p101, p111, p011, side);
-        try m.addQuad(p100, p000, p010, p110, side);
-        try m.addQuad(p101, p100, p110, p111, side);
-        try m.addQuad(p000, p001, p011, p010, side);
-        try m.addQuad(p011, p111, p110, p010, top);
-        try m.addQuad(p000, p100, p101, p001, top);
+        const s0 = center.sub(half);
+        const s1 = center.add(half);
+        const c = [8]Vec3{ v3(s0.x, s0.y, s0.z), v3(s1.x, s0.y, s0.z), v3(s1.x, s1.y, s0.z), v3(s0.x, s1.y, s0.z), v3(s0.x, s0.y, s1.z), v3(s1.x, s0.y, s1.z), v3(s1.x, s1.y, s1.z), v3(s0.x, s1.y, s1.z) };
+        for (box_faces, 0..) |f, fi| try m.addQuad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], if (fi >= 4) top else side);
     }
-
     pub fn addBoxBeveled(m: *CadMesh, center: Vec3, half: Vec3, bevel: f32, side: Surf, top: Surf) !void {
         const b = @min(bevel, @min(half.x, @min(half.y, half.z)) * 0.45);
         if (b < 0.0015) return m.addBox(center, half, side, top);
@@ -190,109 +125,51 @@ pub const CadMesh = struct {
         bev_s.edge = @min(1.0, side.edge + 0.24);
         var bev_t = top;
         bev_t.edge = @min(1.0, top.edge + 0.24);
-
-        const q = struct {
-            fn pt(cx: Vec3, x: f32, y: f32, z: f32) Vec3 {
-                return Vec3.init(cx.x + x, cx.y + y, cx.z + z);
-            }
-        }.pt;
-
-        const zp0 = q(center, -ix, -iy, half.z);
-        const zp1 = q(center, ix, -iy, half.z);
-        const zp2 = q(center, ix, iy, half.z);
-        const zp3 = q(center, -ix, iy, half.z);
-        try m.addQuad(zp0, zp1, zp2, zp3, side);
-        const zm0 = q(center, ix, -iy, -half.z);
-        const zm1 = q(center, -ix, -iy, -half.z);
-        const zm2 = q(center, -ix, iy, -half.z);
-        const zm3 = q(center, ix, iy, -half.z);
-        try m.addQuad(zm0, zm1, zm2, zm3, side);
-        const xp0 = q(center, half.x, -iy, iz);
-        const xp1 = q(center, half.x, -iy, -iz);
-        const xp2 = q(center, half.x, iy, -iz);
-        const xp3 = q(center, half.x, iy, iz);
-        try m.addQuad(xp0, xp1, xp2, xp3, side);
-        const xm0 = q(center, -half.x, -iy, -iz);
-        const xm1 = q(center, -half.x, -iy, iz);
-        const xm2 = q(center, -half.x, iy, iz);
-        const xm3 = q(center, -half.x, iy, -iz);
-        try m.addQuad(xm0, xm1, xm2, xm3, side);
-        const yp0 = q(center, -ix, half.y, iz);
-        const yp1 = q(center, ix, half.y, iz);
-        const yp2 = q(center, ix, half.y, -iz);
-        const yp3 = q(center, -ix, half.y, -iz);
-        try m.addQuad(yp0, yp1, yp2, yp3, top);
-        const ym0 = q(center, -ix, -half.y, -iz);
-        const ym1 = q(center, ix, -half.y, -iz);
-        const ym2 = q(center, ix, -half.y, iz);
-        const ym3 = q(center, -ix, -half.y, iz);
-        try m.addQuad(ym0, ym1, ym2, ym3, top);
-
-        try m.addQuad(zp1, xp0, xp3, zp2, bev_s);
-        try m.addQuad(xp1, zm0, zm3, xp2, bev_s);
-        try m.addQuad(zm1, xm0, xm3, zm2, bev_s);
-        try m.addQuad(xm1, zp0, zp3, xm2, bev_s);
-
-        try m.addQuad(zp3, zp2, yp1, yp0, bev_t);
-        try m.addQuad(xp3, xp2, yp2, yp1, bev_t);
-        try m.addQuad(zm3, zm2, yp3, yp2, bev_t);
-        try m.addQuad(xm3, xm2, yp0, yp3, bev_t);
-
-        try m.addQuad(ym3, ym2, zp1, zp0, bev_s);
-        try m.addQuad(ym2, ym1, xp1, xp0, bev_s);
-        try m.addQuad(ym1, ym0, zm1, zm0, bev_s);
-        try m.addQuad(ym0, ym3, xm1, xm0, bev_s);
-
+        const sides = [4][4]Vec3{
+            .{ center.add(v3(-ix, -iy, half.z)), center.add(v3(ix, -iy, half.z)), center.add(v3(ix, iy, half.z)), center.add(v3(-ix, iy, half.z)) },
+            .{ center.add(v3(half.x, -iy, iz)), center.add(v3(half.x, -iy, -iz)), center.add(v3(half.x, iy, -iz)), center.add(v3(half.x, iy, iz)) },
+            .{ center.add(v3(ix, -iy, -half.z)), center.add(v3(-ix, -iy, -half.z)), center.add(v3(-ix, iy, -half.z)), center.add(v3(ix, iy, -half.z)) },
+            .{ center.add(v3(-half.x, -iy, -iz)), center.add(v3(-half.x, -iy, iz)), center.add(v3(-half.x, iy, iz)), center.add(v3(-half.x, iy, -iz)) },
+        };
+        const yp = [4]Vec3{ center.add(v3(-ix, half.y, iz)), center.add(v3(ix, half.y, iz)), center.add(v3(ix, half.y, -iz)), center.add(v3(-ix, half.y, -iz)) };
+        const ym = [4]Vec3{ center.add(v3(-ix, -half.y, -iz)), center.add(v3(ix, -half.y, -iz)), center.add(v3(ix, -half.y, iz)), center.add(v3(-ix, -half.y, iz)) };
+        for ([4]usize{ 0, 2, 1, 3 }) |si| try m.addQuad(sides[si][0], sides[si][1], sides[si][2], sides[si][3], side);
+        try m.addQuad(yp[0], yp[1], yp[2], yp[3], top);
+        try m.addQuad(ym[0], ym[1], ym[2], ym[3], top);
         const vb = bev_t.vBounds();
-        const uv0 = [2]f32{ 0.0, vb[0] };
-        const uv1 = [2]f32{ 0.05, vb[1] };
-        const uv2 = [2]f32{ 0.10, vb[0] };
-        try m.addTri(zp2, xp3, yp1, uv0, uv1, uv2, bev_t);
-        try m.addTri(xp2, zm3, yp2, uv0, uv1, uv2, bev_t);
-        try m.addTri(zm2, xm3, yp3, uv0, uv1, uv2, bev_t);
-        try m.addTri(xm2, zp3, yp0, uv0, uv1, uv2, bev_t);
-        try m.addTri(xp0, zp1, ym2, uv0, uv1, uv2, bev_s);
-        try m.addTri(zm0, xp1, ym1, uv0, uv1, uv2, bev_s);
-        try m.addTri(xm0, zm1, ym0, uv0, uv1, uv2, bev_s);
-        try m.addTri(zp0, xm1, ym3, uv0, uv1, uv2, bev_s);
+        const uv = [3][2]f32{ .{ 0.0, vb[0] }, .{ 0.05, vb[1] }, .{ 0.10, vb[0] } };
+        for (0..4) |i| try m.addQuad(sides[i][1], sides[(i + 1) % 4][0], sides[(i + 1) % 4][3], sides[i][2], bev_s);
+        for (0..4) |i| try m.addQuad(sides[i][3], sides[i][2], yp[(i + 1) % 4], yp[i], bev_t);
+        for (0..4) |i| try m.addQuad(ym[3 - i], ym[(6 - i) % 4], sides[i][1], sides[i][0], bev_s);
+        for (0..4) |i| try m.addTri(sides[i][2], sides[(i + 1) % 4][3], yp[(i + 1) % 4], uv[0], uv[1], uv[2], bev_t);
+        for (0..4) |i| try m.addTri(sides[(i + 1) % 4][0], sides[i][1], ym[(6 - i) % 4], uv[0], uv[1], uv[2], bev_s);
     }
-
     pub fn transformRange(m: *CadMesh, start_v: usize, offset: Vec3, yaw: f32) void {
         const ca = @cos(yaw);
         const sa = @sin(yaw);
         for (m.verts.items[start_v..]) |*vt| {
-            const x = vt.p[0];
-            const z = vt.p[2];
-            vt.p[0] = x * ca + z * sa + offset.x;
-            vt.p[1] += offset.y;
-            vt.p[2] = -x * sa + z * ca + offset.z;
+            vt.p = .{ vt.p[0] * ca + vt.p[2] * sa + offset.x, vt.p[1] + offset.y, -vt.p[0] * sa + vt.p[2] * ca + offset.z };
             const n = sk.unpackNormal(vt.n);
             vt.n = sk.packNormal(n[0] * ca + n[2] * sa, n[1], -n[0] * sa + n[2] * ca);
             if (vt.tan[3] != 0) {
                 const tx = @as(f32, @floatFromInt(vt.tan[0])) / 127.0;
                 const ty = @as(f32, @floatFromInt(vt.tan[1])) / 127.0;
                 const tz = @as(f32, @floatFromInt(vt.tan[2])) / 127.0;
-                const sg = @as(f32, @floatFromInt(vt.tan[3])) / 127.0;
-                vt.tan = sk.packTangent(tx * ca + tz * sa, ty, -tx * sa + tz * ca, sg);
+                vt.tan = sk.packTangent(tx * ca + tz * sa, ty, -tx * sa + tz * ca, @as(f32, @floatFromInt(vt.tan[3])) / 127.0);
             }
         }
     }
-
     pub fn applyGroundAO(m: *CadMesh, start_v: usize, floor_y: f32, span: f32, min_k: f32) void {
         for (m.verts.items[start_v..]) |*vt| {
             const h = std.math.clamp((vt.p[1] - floor_y) / @max(span, 0.05), 0.0, 1.0);
-            const k = min_k + (1.0 - min_k) * (h * h * (3.0 - 2.0 * h));
-            const cur = @as(f32, @floatFromInt(vt.mat[2])) / 255.0;
-            vt.mat[2] = u8f(cur * k);
+            vt.mat[2] = u8f((@as(f32, @floatFromInt(vt.mat[2])) / 255.0) * (min_k + (1.0 - min_k) * (h * h * (3.0 - 2.0 * h))));
         }
     }
 };
 
 fn anyPerp(n: Vec3) Vec3 {
-    const up = if (@abs(n.y) < 0.9) Vec3.init(0, 1, 0) else Vec3.init(1, 0, 0);
-    return up.cross(n).norm();
+    return (if (@abs(n.y) < 0.9) v3(0, 1, 0) else v3(1, 0, 0)).cross(n).norm();
 }
-
 fn anyTan(n: Vec3, hint: Vec3) Vec3 {
     const p = hint.sub(n.mul(n.dot(hint)));
     return if (p.dot(p) > 1e-10) p.norm() else anyPerp(n);
@@ -306,9 +183,6 @@ fn tangentFor(e1: Vec3, e2: Vec3, uva: [2]f32, uvb: [2]f32, uvc: [2]f32, n: Vec3
     const det = du1 * dv2 - du2 * dv1;
     if (@abs(det) < 1e-8) return .{ .t = anyPerp(n), .sign = 1.0 };
     const inv = 1.0 / det;
-    const t_raw = e1.mul(dv2 * inv).sub(e2.mul(dv1 * inv));
-    const b_raw = e2.mul(du1 * inv).sub(e1.mul(du2 * inv));
-    const t = anyTan(n, t_raw);
-    const sign: f32 = if (n.cross(t).dot(b_raw) >= 0.0) 1.0 else -1.0;
-    return .{ .t = t, .sign = sign };
+    const t = anyTan(n, e1.mul(dv2 * inv).sub(e2.mul(dv1 * inv)));
+    return .{ .t = t, .sign = if (n.cross(t).dot(e2.mul(du1 * inv).sub(e1.mul(du2 * inv))) >= 0.0) 1.0 else -1.0 };
 }

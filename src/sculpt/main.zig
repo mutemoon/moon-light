@@ -18,31 +18,25 @@ const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").al
 comptime {
     std.debug.assert(hero_count + sculpts.len + modular_count == assets.named);
     const mod_start = hero_count + sculpts.len;
-    for (std.enums.values(studio_bake.BodyArchetype), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + i)))));
-    for (std.enums.values(studio_bake.WeaponAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + i)))));
-    for (std.enums.values(studio_bake.HairAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + wpn_count + i)))));
-    for (std.enums.values(studio_bake.AccAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + wpn_count + hair_count + i)))));
+    for (.{ .{ studio_bake.BodyArchetype, 0 }, .{ studio_bake.WeaponAsset, arch_count }, .{ studio_bake.HairAsset, arch_count + wpn_count }, .{ studio_bake.AccAsset, arch_count + wpn_count + hair_count } }) |pair| {
+        for (std.enums.values(pair[0]), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @fromBackingInt(@intCast(mod_start + pair[1] + i))))));
+    }
     std.debug.assert(@sizeOf(sk.Vertex) == @sizeOf(studio_bake.BakeVertex));
-    std.debug.assert(@offsetOf(sk.Vertex, "p") == @offsetOf(studio_bake.BakeVertex, "p"));
-    std.debug.assert(@offsetOf(sk.Vertex, "n") == @offsetOf(studio_bake.BakeVertex, "n"));
-    std.debug.assert(@offsetOf(sk.Vertex, "uv") == @offsetOf(studio_bake.BakeVertex, "uv"));
-    std.debug.assert(@offsetOf(sk.Vertex, "tan") == @offsetOf(studio_bake.BakeVertex, "tan"));
-    std.debug.assert(@offsetOf(sk.Vertex, "color") == @offsetOf(studio_bake.BakeVertex, "color"));
-    std.debug.assert(@offsetOf(sk.Vertex, "mat") == @offsetOf(studio_bake.BakeVertex, "mat"));
-    std.debug.assert(@offsetOf(sk.Vertex, "bones") == @offsetOf(studio_bake.BakeVertex, "bones"));
-    std.debug.assert(@offsetOf(sk.Vertex, "weights") == @offsetOf(studio_bake.BakeVertex, "weights"));
-    std.debug.assert(@intFromEnum(style.Family.anime_skin) == studio_bake.Fam.anime_skin);
-    std.debug.assert(@intFromEnum(style.Family.anime_hair) == studio_bake.Fam.anime_hair);
-    std.debug.assert(@intFromEnum(style.Family.anime_cloth) == studio_bake.Fam.anime_cloth);
-    std.debug.assert(@intFromEnum(style.Family.anime_metal) == studio_bake.Fam.anime_metal);
-    std.debug.assert(@intFromEnum(style.Family.anime_eye) == studio_bake.Fam.anime_eye);
-    std.debug.assert(@intFromEnum(style.Mat.glaze_amber) == studio_bake.MatId.anime_accent);
-    std.debug.assert(@intFromEnum(style.Mat.anime_skin) == studio_bake.MatId.anime_skin);
-    std.debug.assert(@intFromEnum(style.Mat.anime_cloth_team) == studio_bake.MatId.anime_cloth_team);
-    std.debug.assert(@intFromEnum(style.Mat.anime_glow) == studio_bake.MatId.anime_glow);
+    for (.{ "p", "n", "uv", "tan", "color", "mat", "bones", "weights" }) |f| std.debug.assert(@offsetOf(sk.Vertex, f) == @offsetOf(studio_bake.BakeVertex, f));
+    for (.{
+        .{ style.Family.anime_skin, studio_bake.Fam.anime_skin },
+        .{ style.Family.anime_hair, studio_bake.Fam.anime_hair },
+        .{ style.Family.anime_cloth, studio_bake.Fam.anime_cloth },
+        .{ style.Family.anime_metal, studio_bake.Fam.anime_metal },
+        .{ style.Family.anime_eye, studio_bake.Fam.anime_eye },
+        .{ style.Mat.glaze_amber, studio_bake.MatId.anime_accent },
+        .{ style.Mat.anime_skin, studio_bake.MatId.anime_skin },
+        .{ style.Mat.anime_cloth_team, studio_bake.MatId.anime_cloth_team },
+        .{ style.Mat.anime_glow, studio_bake.MatId.anime_glow },
+    }) |pair| std.debug.assert(@backingInt(pair[0]) == pair[1]);
 }
 fn material(i: u8) style.Material {
-    return style.materials.get(@enumFromInt(i));
+    return style.materials.get(@fromBackingInt(@intCast(i)));
 }
 const Meter = @import("meter.zig").Meter;
 const V = sdf.V;
@@ -56,11 +50,11 @@ fn u8f(x: f32) u8 {
 
 fn mirrorBone(b: u8) u8 {
     const B = sk.Bone;
-    return switch (@as(B, @enumFromInt(b))) {
+    return switch (@as(B, @fromBackingInt(@intCast(b)))) {
         .arm_r, .fore_r, .hand_r, .thigh_r, .shin_r, .foot_r => b - 3,
-        .weapon => @intFromEnum(B.offhand),
-        .skirt_r => @intFromEnum(B.skirt_l),
-        .shell_r => @intFromEnum(B.shell_l),
+        .weapon => @backingInt(B.offhand),
+        .skirt_r => @backingInt(B.skirt_l),
+        .shell_r => @backingInt(B.shell_l),
         else => b,
     };
 }
@@ -179,7 +173,8 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
     var sum: [6]f32 = @splat(0);
     var team: f32 = 0;
     var plain: f32 = 0;
-    const centre = material(part.f(p).m);
+    const centre_mat = part.f(p).m;
+    const centre = material(centre_mat);
     for (0..13) |i| {
         const a = @as(f32, @floatFromInt(i)) * 2.399;
         const rr = h * 0.75 * @sqrt(@as(f32, @floatFromInt(i)) / 12.0);
@@ -195,11 +190,9 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
         }
     }
     for (0..3) |k| sum[k] /= @max(plain, 1);
-    const t1 = (if (@abs(nrm.y) < 0.9) v(0, 1, 0) else v(1, 0, 0)).cross(nrm).norm();
-    const t2 = nrm.cross(t1);
     const e = h * 1.3;
     var curv: f32 = 0;
-    for ([_]V{ t1, t2, t1.mul(-1), t2.mul(-1) }) |t| curv += part.f(p.add(t.mul(e))).d;
+    for ([_]V{ s1, s2, s1.mul(-1), s2.mul(-1) }) |t| curv += part.f(p.add(t.mul(e))).d;
     const edge = std.math.clamp(0.5 + curv / e * 0.55, 0, 1);
 
     var vt: sk.Vertex = .{
@@ -207,7 +200,7 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
         .n = sk.packNormal(nrm.x, nrm.y, nrm.z),
         .color = .{ u8f(sum[0]), u8f(sum[1]), u8f(sum[2]), u8f(sum[3] / 13) },
         .mat = .{ u8f(sum[4] / 13), u8f(sum[5] / 13), u8f(ao), u8f(edge) },
-        .bones = .{ 0, 0, part.f(p).m, @intFromEnum(centre.fam) },
+        .bones = .{ 0, 0, centre_mat, @backingInt(centre.fam) },
         .weights = .{ 255, 0, 0, u8f(team / 13) },
     };
     skin(part, p, &vt);
@@ -217,7 +210,7 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
 fn skin(part: *const heroes.Part, p: V, vt: *sk.Vertex) void {
     const ch = part.chain;
     if (ch.len == 1) {
-        vt.bones[0] = @intFromEnum(ch[0].b);
+        vt.bones[0] = @backingInt(ch[0].b);
         return;
     }
     var best: [2]f32 = .{ 1, 0 };
@@ -233,8 +226,8 @@ fn skin(part: *const heroes.Part, p: V, vt: *sk.Vertex) void {
             best = .{ 1 - t, t };
         }
     }
-    vt.bones[0] = @intFromEnum(ch[idx[0]].b);
-    vt.bones[1] = @intFromEnum(ch[idx[1]].b);
+    vt.bones[0] = @backingInt(ch[idx[0]].b);
+    vt.bones[1] = @backingInt(ch[idx[1]].b);
     vt.weights[0] = u8f(best[0]);
     vt.weights[1] = 255 - vt.weights[0];
 }
@@ -251,7 +244,7 @@ fn build(gpa: std.mem.Allocator, j: *Job) !void {
     const part = &parts[j.part];
     const out = &j.out;
     try polygonise(gpa, out, parts, j.part, cellScale(j.asset, j.lod));
-    if (out.verts.items.len == 0) std.debug.print("sculpt: {t} part '{s}' is empty\n", .{ @as(assets.Asset, @enumFromInt(j.asset)), part.name });
+    if (out.verts.items.len == 0) std.debug.print("sculpt: {t} part '{s}' is empty\n", .{ @as(assets.Asset, @fromBackingInt(@intCast(j.asset))), part.name });
     try @import("foliage.zig").append(gpa, &out.verts, &out.idx, part.leaves);
     if (!part.mirror) return;
     const ve = out.verts.items.len;
@@ -294,6 +287,28 @@ pub fn main(init: std.process.Init) !void {
     try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(gpa, init.io, &meter) });
 }
 
+fn bakeSet(gpa: std.mem.Allocator, meter: *Meter, dst: [][lod_count]studio_bake.BakedOutput, ready: *usize, comptime Enum: type, comptime bakeFn: anytype) !void {
+    for (0..std.enums.values(Enum).len) |i| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        dst[i] = try bakeFn(gpa, @fromBackingInt(@intCast(i)));
+        ready.* += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+}
+
+fn freeBaked(gpa: std.mem.Allocator, buf: [][lod_count]studio_bake.BakedOutput, n: usize) void {
+    for (buf[0..n]) |pair| for (pair) |o| {
+        gpa.free(o.verts);
+        gpa.free(o.indices);
+    };
+}
+
+fn pushIndexed(gpa: std.mem.Allocator, verts: *std.ArrayList(sk.Vertex), idx: *std.ArrayList(u32), src_v: []const sk.Vertex, src_i: []const u32) !void {
+    const base: u32 = @intCast(verts.items.len);
+    try verts.appendSlice(gpa, src_v);
+    for (src_i) |i| try idx.append(gpa, i + base);
+}
+
 pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -301,53 +316,22 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
 
     var baked: [hero_count][lod_count]studio_bake.BakedOutput = undefined;
     var baked_ready: usize = 0;
-    defer for (0..baked_ready) |hi| for (0..lod_count) |li| {
-        gpa.free(baked[hi][li].verts);
-        gpa.free(baked[hi][li].indices);
-    };
+    defer freeBaked(gpa, &baked, baked_ready);
     var baked_mod: [modular_count][lod_count]studio_bake.BakedOutput = undefined;
     var mod_ready: usize = 0;
-    defer for (0..mod_ready) |mi| for (0..lod_count) |li| {
-        gpa.free(baked_mod[mi][li].verts);
-        gpa.free(baked_mod[mi][li].indices);
-    };
+    defer freeBaked(gpa, &baked_mod, mod_ready);
     _ = meter.total.fetchAdd(@intCast(hero_count + modular_count), .monotonic);
     studio_bake.initJobs(io);
     defer studio_bake.deinitJobs();
-    for (0..hero_count) |hi| {
-        if (meter.stop.load(.acquire)) return error.Stopped;
-        baked[hi] = try studio_bake.bakeHeroPair(gpa, @enumFromInt(hi));
-        baked_ready += 1;
-        _ = meter.done.fetchAdd(1, .monotonic);
-    }
-    for (0..arch_count) |ai| {
-        if (meter.stop.load(.acquire)) return error.Stopped;
-        baked_mod[ai] = try studio_bake.bakeModularBody(gpa, @enumFromInt(ai));
-        mod_ready += 1;
-        _ = meter.done.fetchAdd(1, .monotonic);
-    }
-    for (0..wpn_count) |wi| {
-        if (meter.stop.load(.acquire)) return error.Stopped;
-        baked_mod[arch_count + wi] = try studio_bake.bakeWeapon(gpa, @enumFromInt(wi));
-        mod_ready += 1;
-        _ = meter.done.fetchAdd(1, .monotonic);
-    }
-    for (0..hair_count) |hi| {
-        if (meter.stop.load(.acquire)) return error.Stopped;
-        baked_mod[arch_count + wpn_count + hi] = try studio_bake.bakeHair(gpa, @enumFromInt(hi));
-        mod_ready += 1;
-        _ = meter.done.fetchAdd(1, .monotonic);
-    }
-    for (0..acc_count) |ai| {
-        if (meter.stop.load(.acquire)) return error.Stopped;
-        baked_mod[arch_count + wpn_count + hair_count + ai] = try studio_bake.bakeAcc(gpa, @enumFromInt(ai));
-        mod_ready += 1;
-        _ = meter.done.fetchAdd(1, .monotonic);
-    }
+    try bakeSet(gpa, meter, &baked, &baked_ready, studio_bake.HeroId, studio_bake.bakeHeroPair);
+    try bakeSet(gpa, meter, baked_mod[0..arch_count], &mod_ready, studio_bake.BodyArchetype, studio_bake.bakeModularBody);
+    try bakeSet(gpa, meter, baked_mod[arch_count .. arch_count + wpn_count], &mod_ready, studio_bake.WeaponAsset, studio_bake.bakeWeapon);
+    try bakeSet(gpa, meter, baked_mod[arch_count + wpn_count .. arch_count + wpn_count + hair_count], &mod_ready, studio_bake.HairAsset, studio_bake.bakeHair);
+    try bakeSet(gpa, meter, baked_mod[arch_count + wpn_count + hair_count ..], &mod_ready, studio_bake.AccAsset, studio_bake.bakeAcc);
 
     var list: std.ArrayList(Job) = .empty;
     for (0..lod_count) |l| for (sculpts, hero_count..) |parts, a| {
-        if (arch_props.hasCadAsset(@enumFromInt(a))) continue;
+        if (arch_props.hasCadAsset(@fromBackingInt(@intCast(a)))) continue;
         for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
     };
     const jobs = list.items;
@@ -370,29 +354,16 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
         const v0 = verts.items.len;
         const first = idx.items.len;
         if (a < hero_count) {
-            const b = baked[a][l];
-            const base: u32 = @intCast(verts.items.len);
-            const b_verts: []const sk.Vertex = @ptrCast(b.verts);
-            try verts.appendSlice(gpa, b_verts);
-            for (b.indices) |i| try idx.append(gpa, i + base);
+            try pushIndexed(gpa, &verts, &idx, @ptrCast(baked[a][l].verts), baked[a][l].indices);
         } else if (a >= mod_start) {
-            const b = baked_mod[a - mod_start][l];
-            const base: u32 = @intCast(verts.items.len);
-            const b_verts: []const sk.Vertex = @ptrCast(b.verts);
-            try verts.appendSlice(gpa, b_verts);
-            for (b.indices) |i| try idx.append(gpa, i + base);
-        } else if (arch_props.hasCadAsset(@enumFromInt(a))) {
-            var cm = try arch_props.build(gpa, @enumFromInt(a), l);
+            try pushIndexed(gpa, &verts, &idx, @ptrCast(baked_mod[a - mod_start][l].verts), baked_mod[a - mod_start][l].indices);
+        } else if (arch_props.hasCadAsset(@fromBackingInt(@intCast(a)))) {
+            var cm = try arch_props.build(gpa, @fromBackingInt(@intCast(a)), l);
             defer cm.deinit();
-            const base: u32 = @intCast(verts.items.len);
-            try verts.appendSlice(gpa, cm.verts.items);
-            for (cm.idx.items) |i| try idx.append(gpa, i + base);
+            try pushIndexed(gpa, &verts, &idx, cm.verts.items, cm.idx.items);
         } else {
             for (jobs) |*j| {
-                if (j.asset != a or j.lod != l) continue;
-                const base: u32 = @intCast(verts.items.len);
-                try verts.appendSlice(gpa, j.out.verts.items);
-                for (j.out.idx.items) |i| try idx.append(gpa, i + base);
+                if (j.asset == a and j.lod == l) try pushIndexed(gpa, &verts, &idx, j.out.verts.items, j.out.idx.items);
             }
         }
         heads[a * 2 + l] = .{ .first_index = @intCast(first), .index_count = @intCast(idx.items.len - first), .first_vertex = @intCast(v0), .vertex_count = @intCast(verts.items.len - v0) };

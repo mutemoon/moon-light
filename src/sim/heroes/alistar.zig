@@ -1,658 +1,322 @@
 const c = @import("common.zig");
-const std = c.std;
-const data = c.data;
-const comp = c.comp;
-const Game = c.Game;
-const Entity = c.Entity;
-const Vec2 = c.Vec2;
 
-const passive_stack_max: u8 = 7;
-const passive_minion_range: f32 = 1000;
-const passive_heal_range: f32 = 950;
-const passive_self_heal_pct: f32 = 0.05;
-const passive_ally_heal_pct: f32 = 0.07;
+const K = .{ .q_r = @as(f32, 375), .w_range = @as(f32, 650), .w_hit_r = @as(f32, 400), .e_r = @as(f32, 350), .tpi = @as(u8, @intFromFloat(@max(1.0, @round(0.5 / c.dt)))) };
 
-const q_radius: f32 = 375;
-const q_stun_dur: f32 = 1.0;
-
-const w_range: f32 = 650;
-const w_hit_radius: f32 = 400;
-const w_dash_speed: f32 = 1500;
-const w_knockback: f32 = 700;
-const w_stun_dur: f32 = 0.75;
-
-const e_radius: f32 = 350;
-const e_intervals: u8 = 10;
-const e_interval_sec: f32 = 0.5;
-const e_empower_stacks: u8 = 5;
-const e_empower_dur: f32 = 6.0;
-const e_stun_dur: f32 = 1.0;
-
-const r_dur: f32 = 7.0;
-
-pub const def: data.HeroDef = .{
+pub const def: c.data.HeroDef = .{
     .name = "阿利斯塔",
     .title = "牛头酋长",
     .role = "坦克 / 辅助",
     .lore = "来自古老部族的强大战士，以坚不可摧的身躯冲阵护友。",
     .passive = .{ "胜利怒吼", "用技能眩晕或位移敌人、或附近小兵与野怪死亡时叠层；7 层时治疗自身 5% 最大生命值并治疗附近友军 7% 自身最大生命值。" },
-    .base = .{
-        .hp = 685,
-        .mp = 350,
-        .hp_regen = 1.7,
-        .mp_regen = 1.7,
-        .ad = 62,
-        .armor = 47,
-        .mr = 32,
-        .attack_speed = 0.625,
-        .ms = 330,
-        .range = 125,
-    },
-    .per = .{
-        .hp = 120,
-        .mp = 40,
-        .hp_regen = 0.17,
-        .mp_regen = 0.16,
-        .ad = 3.75,
-        .armor = 4.7,
-        .mr = 2.05,
-        .as_pct = 0.02125,
-    },
+    .base = .{ .hp = 685, .mp = 350, .hp_regen = 1.7, .mp_regen = 1.7, .ad = 62, .armor = 47, .mr = 32, .attack_speed = 0.625, .ms = 330, .range = 125 },
+    .per = .{ .hp = 120, .mp = 40, .hp_regen = 0.17, .mp_regen = 0.16, .ad = 3.75, .armor = 4.7, .mr = 2.05, .as_pct = 0.02125 },
     .projectile_speed = 0,
     .visual_base = .warden,
-    .resource = .mana,
     .abilities = .{
-        .{
-            .name = "大地粉碎",
-            .desc = "锤击地面，对 375 范围内敌人造成魔法伤害并击飞与眩晕 1 秒。",
-            .kind = .special,
-            .style = .zone_magic,
-            .cd = 14,
-            .cd_per = 1,
-            .mana = 50,
-            .dmg = 60,
-            .dmg_per = 40,
-            .ap = 0.80,
-            .dtype = .magic,
-            .radius = q_radius,
-            .windup = 0.25,
-            .recover = 0.15,
-            .cc = .knockup,
-            .cc_dur = q_stun_dur,
-        },
-        .{
-            .name = "野蛮冲撞",
-            .desc = "向目标方向冲刺，到达时若目标在 400 范围内则造成魔法伤害、击退 700 并眩晕 0.75 秒。",
-            .kind = .special,
-            .style = .dash_strike,
-            .cd = 14,
-            .cd_per = 1,
-            .mana = 50,
-            .dmg = 55,
-            .dmg_per = 55,
-            .ap = 1.00,
-            .dtype = .magic,
-            .range = w_range,
-            .radius = w_hit_radius,
-            .speed = w_dash_speed,
-            .windup = 0,
-            .recover = 0.10,
-            .cc = .stun,
-            .cc_dur = w_stun_dur,
-        },
-        .{
-            .name = "践踏",
-            .desc = "每 0.5 秒对 350 范围内敌人造成魔法伤害并获幽灵状态（5 秒）；命中英雄叠层，5 层时下次对英雄普攻附额外魔伤并眩晕 1 秒。",
-            .kind = .special,
-            .style = .whirl,
-            .cd = 12,
-            .cd_per = 0.5,
-            .mana = 50,
-            .dmg = 8,
-            .dmg_per = 3,
-            .ap = 0.07,
-            .dtype = .magic,
-            .radius = e_radius,
-            .windup = 0,
-            .recover = 0,
-        },
-        .{
-            .name = "坚定意志",
-            .desc = "清除所有控制效果并在 7 秒内获得 55/65/75% 伤害减免。",
-            .kind = .special,
-            .style = .ult_control,
-            .cd = 120,
-            .cd_per = 20,
-            .mana = 100,
-            .windup = 0,
-            .recover = 0,
-        },
+        .{ .name = "大地粉碎", .desc = "锤击地面，对 375 范围内敌人造成魔法伤害并击飞与眩晕 1 秒。", .kind = .special, .style = .zone_magic, .cd = 14, .cd_per = 1, .mana = 50, .dmg = 60, .dmg_per = 40, .ap = 0.80, .dtype = .magic, .radius = K.q_r, .windup = 0.25, .recover = 0.15, .cc = .knockup, .cc_dur = 1.0 },
+        .{ .name = "野蛮冲撞", .desc = "向目标方向冲刺，到达时若目标在 400 范围内则造成魔法伤害、击退 700 并眩晕 0.75 秒。", .kind = .special, .style = .dash_strike, .cd = 14, .cd_per = 1, .mana = 50, .dmg = 55, .dmg_per = 55, .ap = 1.00, .dtype = .magic, .range = K.w_range, .radius = K.w_hit_r, .speed = 1500, .windup = 0, .recover = 0.10, .cc = .stun, .cc_dur = 0.75 },
+        .{ .name = "践踏", .desc = "每 0.5 秒对 350 范围内敌人造成魔法伤害并获幽灵状态（5 秒）；命中英雄叠层，5 层时下次对英雄普攻附额外魔伤并眩晕 1 秒。", .kind = .special, .style = .whirl, .cd = 12, .cd_per = 0.5, .mana = 50, .dmg = 8, .dmg_per = 3, .ap = 0.07, .dtype = .magic, .radius = K.e_r, .windup = 0, .recover = 0 },
+        .{ .name = "坚定意志", .desc = "清除所有控制效果并在 7 秒内获得 55/65/75% 伤害减免。", .kind = .special, .style = .ult_control, .cd = 120, .cd_per = 20, .mana = 100, .windup = 0, .recover = 0 },
     },
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_shield, .merc_treads, .sunfire_aegis, .heartsteel, .thornmail, .jaksho, .spirit_visage },
 };
 
-fn secToTicks(sec: f32) u16 {
-    return @intFromFloat(@ceil(sec / c.dt));
+fn readU16(h: *const c.comp.Hero, idx: usize) u16 {
+    return (@as(u16, h.kit.dyn.u[idx] & 0xff) << 8) | @as(u16, h.kit.dyn.u[idx + 1] & 0xff);
 }
-
-fn ticksPerInterval() u8 {
-    return @intFromFloat(@max(1.0, @round(e_interval_sec / c.dt)));
+fn writeU16(h: *c.comp.Hero, idx: usize, v: u16) void {
+    h.kit.dyn.u[idx..][0..2].* = .{ @intCast((v >> 8) & 0xff), @intCast(v & 0xff) };
 }
-
-fn readU16(h: *const comp.Hero, idx: usize) u16 {
-    const hi: u16 = @intCast(h.kit.dyn.u[idx] & 0xff);
-    const lo: u16 = @intCast(h.kit.dyn.u[idx + 1] & 0xff);
-    return (hi << 8) | lo;
-}
-
-fn writeU16(h: *comp.Hero, idx: usize, v: u16) void {
-    h.kit.dyn.u[idx] = @intCast((v >> 8) & 0xff);
-    h.kit.dyn.u[idx + 1] = @intCast(v & 0xff);
-}
-
-fn addPassiveStack(g: *Game, e: Entity, h: *comp.Hero, n: u8) void {
+fn addPassiveStack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, n: u8) void {
     if (n == 0 or g.aliveUnit(e) == null) return;
     const total = h.kit.dyn.u[0] +| n;
-    if (total < passive_stack_max) {
+    if (total < 7) {
         h.kit.dyn.u[0] = total;
         return;
     }
-    h.kit.dyn.u[0] = total - passive_stack_max;
-    const my_hp = g.w.get(e, .health) orelse return;
+    h.kit.dyn.u[0] = total - 7;
+    const my_hp = c.hp(g, e) orelse return;
     const my_team = c.teamOf(g, e);
     const my_pos = c.posOf(g, e);
-    _ = c.effect.healUnit(g, e, e, my_hp.max * passive_self_heal_pct);
-
+    _ = c.healUnit(g, e, e, my_hp.max * 0.05);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (!u.alive or u.team != my_team or u.kind != .hero or r.e.eql(e)) continue;
-        if (c.kits.realmIsolated(g, e, r.e)) continue;
-        if (r.get(.pos).p.dist(my_pos) <= passive_heal_range) {
-            _ = c.effect.healUnit(g, e, r.e, my_hp.max * passive_ally_heal_pct);
-        }
+        if (!u.alive or u.team != my_team or u.kind != .hero or r.e.eql(e) or c.kits.realmIsolated(g, e, r.e)) continue;
+        if (r.get(.pos).p.dist(my_pos) <= 950) _ = c.healUnit(g, e, r.e, my_hp.max * 0.07);
     }
-    g.fx(my_pos, .{ .kind = .ring, .dur = 0.5, .radius = passive_heal_range, .color = def.abilities[0].color });
+    g.fx(my_pos, .{ .kind = .ring, .dur = 0.5, .radius = 950, .color = def.abilities[0].color });
 }
-
-fn clearTrampleTether(g: *Game, e: Entity) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) f.* = .{};
-    }
+fn findTrampleTether(g: *c.Game, e: c.Entity) ?*c.field.Field {
+    for (&g.fields.list) |*f| if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) return f;
+    return null;
 }
-
-fn upsertTrampleTether(g: *Game, e: Entity, team: u8, pos: Vec2, target: Entity, dur: f32) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) {
-            f.target = target;
-            f.p = pos;
-            f.left = dur;
-            f.dur = dur;
-            return;
-        }
+fn clearTrampleTether(g: *c.Game, e: c.Entity) void {
+    if (findTrampleTether(g, e)) |f| f.* = .{};
+}
+fn upsertTrampleTether(g: *c.Game, e: c.Entity, team: u8, p: c.Vec2, target: c.Entity, dur: f32) void {
+    if (findTrampleTether(g, e)) |f| {
+        f.target = target;
+        f.p = p;
+        f.left = dur;
+        f.dur = dur;
+        return;
     }
-    if (g.fields.spawnTether(e, target, team, pos, e_radius * 1.6, dur, 0, .magic)) |ti| {
-        g.fields.list[ti].slot = 2;
-        g.fields.list[ti].anchor_ent = e;
-        g.fields.list[ti].resolve_pull = false;
+    if (g.fields.spawnTether(e, target, team, p, K.e_r * 1.6, dur, 0, .magic)) |ti| {
+        const f = &g.fields.list[ti];
+        f.slot = 2;
+        f.anchor_ent = e;
+        f.resolve_pull = false;
     }
 }
-
-fn fireQ(g: *Game, e: Entity, h: *comp.Hero, dmg: f32) void {
-    const pos = c.posOf(g, e);
-    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-    const team = c.teamOf(g, e);
-    const targets = c.effect.queryCircle(g, e, team, pos, q_radius, .{});
+fn fireQ(g: *c.Game, e: c.Entity, h: *c.comp.Hero, dmg: f32) void {
+    const p = c.posOf(g, e);
+    const face = if (c.pos(g, e)) |ps| ps.face else 0;
     var cc_any = false;
-    for (targets.slice()) |dst| {
-        if (dmg > 0) {
-            g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
-        }
-        if (c.effect.applyCc(g, e, dst, .knockup, q_stun_dur, 0)) {
-            _ = c.effect.applyCc(g, e, dst, .stun, q_stun_dur, 0);
+    for (c.effect.queryCircle(g, e, c.teamOf(g, e), p, K.q_r, .{}).slice()) |dst| {
+        if (dmg > 0) g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
+        if (c.applyCc(g, e, dst, .knockup, 1.0, 0)) {
+            _ = c.applyCc(g, e, dst, .stun, 1.0, 0);
             cc_any = true;
         }
     }
     if (cc_any) addPassiveStack(g, e, h, 1);
-    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = q_radius, .a = &def.abilities[0], .src = e } });
+    g.emit(.{ .area = .{ .p = p, .dir = face, .radius = K.q_r, .a = &def.abilities[0], .src = e } });
 }
-
-fn tramplePulse(g: *Game, e: Entity, h: *comp.Hero) void {
-    const pos = c.posOf(g, e);
-    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
+fn tramplePulse(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const p = c.posOf(g, e);
     const team = c.teamOf(g, e);
-    const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
-    const rank = @max(@as(u8, 1), @min(@as(u8, 5), h.kit.dyn.u[7]));
-    const tick_dmg = def.abilities[2].damage(rank, st);
-    _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], tick_dmg, .{}, .{});
-    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
-
-    if (h.kit.dyn.f[1] == 0) {
-        const heroes = c.effect.queryCircle(g, e, team, pos, e_radius, .{ .heroes_only = true });
-        if (heroes.len > 0) {
-            const stacks = h.kit.dyn.u[1] + 1;
-            const tgt = heroes.slice()[0];
-            if (stacks >= e_empower_stacks) {
-                h.kit.dyn.u[1] = e_empower_stacks;
-                h.kit.dyn.f[1] = 1;
-                if (g.w.get(e, .buffs)) |b| {
-                    b.add(.{ .kind = .empower, .value = 1, .time = e_empower_dur, .src = e });
-                }
-                upsertTrampleTether(g, e, team, pos, tgt, e_empower_dur);
-            } else {
-                h.kit.dyn.u[1] = stacks;
-                upsertTrampleTether(g, e, team, pos, tgt, 1.25);
-            }
-        }
+    _ = c.circleHit(g, e, p, K.e_r, &def.abilities[2], def.abilities[2].damage(@max(@as(u8, 1), @min(@as(u8, 5), h.kit.dyn.u[7])), c.combat.heroStats(h, c.buf(g, e).?)), .{}, .{});
+    g.emit(.{ .area = .{ .p = p, .dir = if (c.pos(g, e)) |ps| ps.face else 0, .radius = K.e_r, .a = &def.abilities[2], .src = e, .variant = 0 } });
+    if (h.kit.dyn.f[1] != 0) return;
+    const heroes = c.effect.queryCircle(g, e, team, p, K.e_r, .{ .heroes_only = true });
+    if (heroes.len == 0) return;
+    const stacks = h.kit.dyn.u[1] + 1;
+    const done = stacks >= 5;
+    h.kit.dyn.u[1] = if (done) 5 else stacks;
+    if (done) {
+        h.kit.dyn.f[1] = 1;
+        c.addBuff(g, e, .{ .kind = .empower, .value = 1, .time = 6.0, .src = e });
     }
+    upsertTrampleTether(g, e, team, p, heroes.slice()[0], if (done) 6.0 else 1.25);
 }
-
-fn cleanseAllCc(g: *Game, e: Entity) void {
-    if (g.w.get(e, .buffs)) |b| {
-        const cc_kinds = [_]comp.BuffKind{
-            .slow, .root, .grounded, .silence, .disarm, .blind,
-            .stun, .knockup, .fear, .charm, .taunt, .suppress, .polymorph,
-        };
-        for (cc_kinds) |k| b.remove(k);
-    }
-    if (g.w.get(e, .mover)) |m| {
-        if (m.dash_t > 0 and m.dash_slot == 254) c.movement.stop(m);
-    }
-}
-
-pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
+pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     if (slot >= 4) return 0;
     const sp = c.spellbook.resolveSlot(h, slot);
     if (sp.is_override) return c.spellbook.effectiveManaCost(sp);
-    if (slot == 3) return 100;
-    const rank = @max(@as(u8, 1), h.rank[slot]);
-    return 50.0 + 5.0 * @as(f32, @floatFromInt(rank - 1));
+    return if (slot == 3) 100 else c.manaLinear(h.rank[slot], 50.0, 5.0);
 }
-
-pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
-    _ = h;
-    _ = cursor;
-    const b = g.w.get(e, .buffs) orelse return true;
+pub fn canCast(g: *c.Game, e: c.Entity, _: *const c.comp.Hero, slot: u8, _: ?c.Vec2) bool {
+    const b = c.buf(g, e) orelse return true;
     if (slot == 1 and c.effect.blocksDash(b)) return false;
-    if (slot == 3) return !b.has(.stasis);
-    return true;
+    return if (slot == 3) !b.has(.stasis) else true;
 }
-
-pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
+pub fn canCastDuringDash(h: *const c.comp.Hero, slot: u8) bool {
     return slot == 0 and (h.kit.dyn.u[4] & 0x10) != 0;
 }
-
-pub fn ghost(h: *const comp.Hero) bool {
+pub fn ghost(h: *const c.comp.Hero) bool {
     return h.kit.dyn.u[2] > 0;
 }
-
-pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
-    _ = h;
-    return if (g.w.get(e, .buffs)) |b| b.has(.empower) else false;
+pub fn empoweredAttack(g: *const c.Game, e: c.Entity, _: *const c.comp.Hero) bool {
+    return if (c.buf(g, e)) |b| b.has(.empower) else false;
 }
-
-pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
-    const b = g.w.get(e, .buffs) orelse return .{};
+pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, target: c.Entity) c.kit_api.BasicAttackMod {
+    const b = c.buf(g, e) orelse return .{};
     if (!b.has(.empower)) return .{};
-    const tu = g.w.get(target, .unit) orelse return .{};
+    const tu = c.unit(g, target) orelse return .{};
     if (tu.kind != .hero) return .{};
-    return .{
-        .magic_bonus = c.effect.levelLerp(h.level, 20, 305),
-        .hit_style = def.abilities[2].style,
-    };
+    return .{ .magic_bonus = c.effect.levelLerp(h.level, 20, 305), .hit_style = def.abilities[2].style };
 }
-
-pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    const h = g.w.get(e, .hero) orelse return;
-    const b = g.w.get(e, .buffs) orelse return;
+pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
+    const h = c.hero(g, e) orelse return;
+    const b = c.buf(g, e) orelse return;
     if (!b.has(.empower)) return;
-    const tu = g.w.get(target, .unit) orelse return;
+    const tu = c.unit(g, target) orelse return;
     if (tu.kind != .hero) return;
     b.remove(.empower);
     h.kit.dyn.u[1] = 0;
     clearTrampleTether(g, e);
-    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-    g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = face, .radius = 180, .a = &def.abilities[2], .src = e, .variant = 1 } });
-    if (c.effect.applyCc(g, e, target, .stun, e_stun_dur, 0)) {
-        addPassiveStack(g, e, h, 1);
-    }
+    g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = if (c.pos(g, e)) |p| p.face else 0, .radius = 180, .a = &def.abilities[2], .src = e, .variant = 1 } });
+    if (c.applyCc(g, e, target, .stun, 1.0, 0)) addPassiveStack(g, e, h, 1);
 }
-
-pub fn damageMult(g: *const Game, dst: Entity, h: *const comp.Hero, dtype: data.DamageType) f32 {
-    _ = g;
-    _ = dst;
+pub fn damageMult(_: *const c.Game, _: c.Entity, h: *const c.comp.Hero, dtype: c.data.DamageType) f32 {
     if (readU16(h, 5) == 0 or dtype == .true_damage) return 1.0;
-    const rank = @max(@as(u8, 1), @min(@as(u8, 3), h.rank[3]));
-    const dr = 0.55 + 0.10 * @as(f32, @floatFromInt(rank - 1));
-    return 1.0 - dr;
+    return 1.0 - (0.55 + 0.10 * @as(f32, @floatFromInt(@max(@as(u8, 1), @min(@as(u8, 3), h.rank[3])) - 1)));
 }
-
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    const g = ctx.g;
-    const e = ctx.e;
-    const h = ctx.h;
+    const d = c.dyn(ctx.h);
     switch (ctx.slot) {
         0 => {
-            if ((h.kit.dyn.u[4] & 0x10) != 0) {
-                if (g.w.get(e, .mover)) |m| if (m.dash_t > 0) {
-                    h.kit.dyn.u[4] |= 0x20;
-                    return;
-                };
+            if ((d.u[4] & 0x10) != 0 and if (c.mov(ctx.g, ctx.e)) |m| m.dash_t > 0 else false) {
+                d.u[4] |= 0x20;
+                return;
             }
-            fireQ(g, e, h, ctx.dmg);
+            fireQ(ctx.g, ctx.e, ctx.h, ctx.dmg);
         },
         1 => {
-            const my_pos = c.posOf(g, e);
-            const near_cursor = c.effect.nearestTarget(g, e, c.teamOf(g, e), ctx.cursor, 200, .{});
-            var dest = ctx.cursor;
-            if (!near_cursor.isNone()) {
-                const tp = c.posOf(g, near_cursor);
-                if (tp.dist(my_pos) <= w_range + 50) dest = tp;
-            }
-            const dir = c.dirTo(my_pos, dest);
-            if (g.w.get(e, .pos)) |p| p.face = dir.angle();
-            if (c.effect.dashUnit(g, e, .{
-                .cursor = dest,
-                .range = w_range,
-                .speed = w_dash_speed,
-                .slot = 1,
-                .wall_mode = .cross_if_landable,
-            })) {
-                h.kit.dyn.u[4] = (ctx.spell.rank & 0x0f) | 0x10;
-            }
+            const my_pos = c.posOf(ctx.g, ctx.e);
+            const near = c.effect.nearestTarget(ctx.g, ctx.e, c.teamOf(ctx.g, ctx.e), ctx.cursor, 200, .{});
+            const near_p = c.posOf(ctx.g, near);
+            const dest = if (!near.isNone() and near_p.dist(my_pos) <= K.w_range + 50) near_p else ctx.cursor;
+            if (c.pos(ctx.g, ctx.e)) |p| p.face = c.dirTo(my_pos, dest).angle();
+            if (c.dashUnit(ctx.g, ctx.e, .{ .cursor = dest, .range = K.w_range, .speed = 1500, .slot = 1, .wall_mode = .cross_if_landable })) d.u[4] = (ctx.spell.rank & 0x0f) | 0x10;
         },
         2 => {
-            h.kit.dyn.u[1] = 0;
-            h.kit.dyn.f[1] = 0;
-            h.kit.dyn.u[2] = e_intervals;
-            h.kit.dyn.u[3] = ticksPerInterval();
-            h.kit.dyn.u[7] = ctx.spell.rank;
-            g.fields.clearSlot(g, e, 2);
-            const my_pos = c.posOf(g, e);
-            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), my_pos, e_radius, @as(f32, e_intervals) * e_interval_sec, 0, 0, .magic)) |zi| {
-                g.fields.list[zi].follow_owner = true;
-                g.fields.list[zi].slot = 2;
-            }
-            tramplePulse(g, e, h);
+            d.u[1..4].* = .{ 0, 10, K.tpi };
+            d.f[1] = 0;
+            d.u[7] = ctx.spell.rank;
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 2);
+            _ = c.spawnZone(ctx.g, ctx.e, c.posOf(ctx.g, ctx.e), K.e_r, 5.0, .{ .follow_owner = true, .slot = 2 });
+            tramplePulse(ctx.g, ctx.e, ctx.h);
         },
         3 => {
-            cleanseAllCc(g, e);
-            writeU16(h, 5, secToTicks(r_dur));
-            h.kit.dyn.f[0] = r_dur;
-            const pos = c.posOf(g, e);
-            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 320, .a = &def.abilities[3], .src = e } });
+            if (c.buf(ctx.g, ctx.e)) |b| for ([_]c.comp.BuffKind{ .slow, .root, .grounded, .silence, .disarm, .blind, .stun, .knockup, .fear, .charm, .taunt, .suppress, .polymorph }) |k| b.remove(k);
+            if (c.mov(ctx.g, ctx.e)) |m| if (m.dash_t > 0 and m.dash_slot == 254) c.movement.stop(m);
+            writeU16(ctx.h, 5, @intFromFloat(@ceil(7.0 / c.dt)));
+            d.f[0] = 7.0;
+            ctx.g.emit(.{ .area = .{ .p = c.posOf(ctx.g, ctx.e), .dir = if (c.pos(ctx.g, ctx.e)) |p| p.face else 0, .radius = 320, .a = &def.abilities[3], .src = ctx.e } });
         },
         else => {},
     }
 }
-
-pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
     const r_ticks = readU16(h, 5);
-    if (r_ticks > 0) {
-        writeU16(h, 5, r_ticks - 1);
-        h.kit.dyn.f[0] = if (r_ticks > 1) @max(0.0, h.kit.dyn.f[0] - c.dt) else 0;
-    } else {
-        h.kit.dyn.f[0] = 0;
-    }
-
+    writeU16(h, 5, r_ticks -| 1);
+    d.f[0] = if (r_ticks > 1) @max(0.0, d.f[0] - c.dt) else 0;
     if (g.aliveUnit(e) == null) {
-        h.kit.dyn.u[1] = 0;
-        h.kit.dyn.u[2] = 0;
-        h.kit.dyn.u[4] = 0;
-        h.kit.dyn.f[0] = 0;
-        h.kit.dyn.f[1] = 0;
+        d.u[1..3].* = .{ 0, 0 };
+        d.u[4] = 0;
+        d.f[0..2].* = .{ 0, 0 };
         g.fields.clearSlot(g, e, 2);
         return;
     }
-
     const my_pos = c.posOf(g, e);
-
     var dq = g.w.query(&.{ .unit, .pos, .health });
     while (dq.next()) |r| {
         const u = r.get(.unit);
         if (u.alive or u.kind == .hero or u.kind.structure() or u.kind == .summon) continue;
-        if (r.get(.health).last_hit < g.time - c.dt * 0.5) continue;
-        if (r.get(.pos).p.dist(my_pos) <= passive_minion_range) {
-            addPassiveStack(g, e, h, 1);
-        }
+        if (r.get(.health).last_hit >= g.time - c.dt * 0.5 and r.get(.pos).p.dist(my_pos) <= 1000) addPassiveStack(g, e, h, 1);
     }
-
-    if ((h.kit.dyn.u[4] & 0x10) != 0) {
-        const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
-        if (!dashing) {
-            const rank = @max(@as(u8, 1), @min(@as(u8, 5), h.kit.dyn.u[4] & 0x0f));
-            const wq_combo = (h.kit.dyn.u[4] & 0x20) != 0;
-            h.kit.dyn.u[4] = 0;
-
-            const team = c.teamOf(g, e);
-            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
-            var tgt = c.effect.nearestTarget(g, e, team, my_pos, w_hit_radius, .{ .heroes_only = true });
-            if (tgt.isNone()) tgt = c.nearestEnemy(g, e, my_pos, w_hit_radius);
-            const impact_p = if (!tgt.isNone()) c.posOf(g, tgt) else my_pos;
-            if (!tgt.isNone()) {
-                const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
-                const w_dmg = def.abilities[1].damage(rank, st);
-                g.hit(.{ .src = e, .dst = tgt, .amount = w_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[1].style });
-                if (!wq_combo) {
-                    const origin = my_pos.sub(Vec2.fromAngle(face).mul(80));
-                    c.effect.displaceUnit(g, tgt, origin, w_knockback);
-                }
-                if (c.effect.applyCc(g, e, tgt, .stun, w_stun_dur, 0)) {
-                    addPassiveStack(g, e, h, 1);
-                }
-            }
-            g.emit(.{ .area = .{ .p = impact_p, .dir = face, .radius = w_hit_radius, .a = &def.abilities[1], .src = e, .variant = if (!tgt.isNone()) 1 else 0 } });
-            if (wq_combo) {
-                const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
-                const q_rank = @max(@as(u8, 1), h.rank[0]);
-                fireQ(g, e, h, def.abilities[0].damage(q_rank, st));
-            }
+    if ((d.u[4] & 0x10) != 0 and !(if (c.mov(g, e)) |m| m.dash_t > 0 else false)) {
+        const wq_combo = (d.u[4] & 0x20) != 0;
+        const face = if (c.pos(g, e)) |p| p.face else 0;
+        var tgt = c.effect.nearestTarget(g, e, c.teamOf(g, e), my_pos, K.w_hit_r, .{ .heroes_only = true });
+        if (tgt.isNone()) tgt = c.nearestEnemy(g, e, my_pos, K.w_hit_r);
+        if (!tgt.isNone()) {
+            const st = c.combat.heroStats(h, c.buf(g, e).?);
+            g.hit(.{ .src = e, .dst = tgt, .amount = def.abilities[1].damage(@max(@as(u8, 1), @min(@as(u8, 5), d.u[4] & 0x0f)), st), .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[1].style });
+            if (!wq_combo) c.displaceUnit(g, tgt, my_pos.sub(c.Vec2.fromAngle(face).mul(80)), 700);
+            if (c.applyCc(g, e, tgt, .stun, 0.75, 0)) addPassiveStack(g, e, h, 1);
         }
+        d.u[4] = 0;
+        g.emit(.{ .area = .{ .p = if (!tgt.isNone()) c.posOf(g, tgt) else my_pos, .dir = face, .radius = K.w_hit_r, .a = &def.abilities[1], .src = e, .variant = @intFromBool(!tgt.isNone()) } });
+        if (wq_combo) fireQ(g, e, h, def.abilities[0].damage(@max(@as(u8, 1), h.rank[0]), c.combat.heroStats(h, c.buf(g, e).?)));
     }
-
-    if (h.kit.dyn.u[2] > 0) {
-        if (h.kit.dyn.u[3] > 0) h.kit.dyn.u[3] -= 1;
-        if (h.kit.dyn.u[3] == 0) {
-            h.kit.dyn.u[2] -= 1;
-            if (h.kit.dyn.u[2] > 0) {
-                h.kit.dyn.u[3] = ticksPerInterval();
+    if (d.u[2] > 0) {
+        d.u[3] -|= 1;
+        if (d.u[3] == 0) {
+            d.u[2] -= 1;
+            if (d.u[2] > 0) {
+                d.u[3] = K.tpi;
                 tramplePulse(g, e, h);
             } else {
-                h.kit.dyn.u[1] = 0;
-                h.kit.dyn.f[1] = 0;
-                if (!empoweredAttack(g, e, h)) clearTrampleTether(g, e);
+                d.u[1] = 0;
+                d.f[1] = 0;
             }
         }
-    } else if (!empoweredAttack(g, e, h)) {
-        clearTrampleTether(g, e);
     }
+    if (d.u[2] == 0 and !empoweredAttack(g, e, h)) clearTrampleTether(g, e);
+}
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const my_hp = c.hp(ctx.g, ctx.e) orelse return false;
+    return switch (ctx.slot) {
+        3 => if (ctx.dist <= 550 and my_hp.hp < my_hp.max * 0.45) ctx.cast(ctx.p) else false,
+        2 => c.aiSelf(ctx, K.e_r),
+        1 => c.aiBand(ctx, ctx.st.range + 60, K.w_range, ctx.tp),
+        0 => if (ctx.dist <= K.q_r * 0.9 or ((ctx.h.kit.dyn.u[4] & 0x10) != 0 and ctx.dist <= K.q_r * 1.4)) ctx.cast(ctx.p) else false,
+        else => false,
+    };
 }
 
-pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
-    const g = ctx.g;
-    const e = ctx.e;
-    const p = ctx.p;
-    const dist = ctx.dist;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (ctx.slot) {
-        3 => if (dist <= 550 and my_hp.hp < my_hp.max * 0.45) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
-            return true;
-        },
-        2 => if (dist <= e_radius) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
-            return true;
-        },
-        1 => if (dist > ctx.st.range + 60 and dist <= w_range) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
-            return true;
-        },
-        0 => if (dist <= q_radius * 0.9 or ((ctx.h.kit.dyn.u[4] & 0x10) != 0 and dist <= q_radius * 1.4)) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
-            return true;
-        },
-        else => {},
-    }
+fn setup(r: *c.Rig, mx: f32, fx: f32) void {
+    c.hero(r.g, r.me).?.cd = @splat(0);
+    r.fullMp();
+    r.meAt(mx, 7000);
+    r.foeAt(fx, 7000);
+}
+fn rigAt(mx: f32, fx: f32) !c.Rig {
+    var r = try c.Rig.init(.alistar);
+    r.maxFoe();
+    setup(&r, mx, fx);
+    return r;
+}
+fn go(r: *c.Rig, slot: u8, at: c.Vec2, sec: f32) void {
+    r.cast(slot, at);
+    r.run(sec);
+}
+fn hasEField(r: *const c.Rig, kind: c.field.Kind) bool {
+    for (r.g.fields.list) |f| if (f.kind == kind and f.owner.eql(r.me) and f.slot == 2) return true;
     return false;
 }
 
 test "alistar Q pulverize damages, knocks up, stuns, and grants passive stack" {
-    const g = try c.testDuel(.alistar);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6600, .y = 7000 });
-    g.tick();
-
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.45);
-
-    const foe_hp_after = g.w.get(foe, .health).?.hp;
-    const fb = g.w.get(foe, .buffs).?;
-    try std.testing.expect(foe_hp_after < foe_hp_before);
-    try std.testing.expect(fb.has(.knockup) or fb.has(.stun));
-    try std.testing.expectEqual(@as(u8, 1), ph.kit.dyn.u[0]);
+    var r = try rigAt(6400, 6600);
+    defer r.deinit();
+    const hp0 = r.foeHp(r.foe);
+    go(&r, 0, r.myPos(), 0.45);
+    try c.std.testing.expect(r.foeHp(r.foe) < hp0 and (r.hasBuff(r.foe, .knockup) or r.hasBuff(r.foe, .stun)) and c.hero(r.g, r.me).?.kit.dyn.u[0] == 1);
 }
-
 test "alistar passive heals self and nearby ally at 7 stacks" {
-    const g = try c.testDuel(.alistar);
-    defer g.destroy();
-    const p = g.player;
-    const ally = g.heroes[0][1];
-    const ph = g.w.get(p, .hero).?;
+    var r = try rigAt(6400, 7200);
+    defer r.deinit();
+    const ph = c.hero(r.g, r.me).?;
     ph.kit.dyn.u[0] = 6;
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(ally, .{ .x = 6700, .y = 7000 });
-    g.tick();
-
-    const my_hp = g.w.get(p, .health).?;
-    const ally_hp = g.w.get(ally, .health).?;
+    r.g.teleport(r.ally, .{ .x = 6700, .y = 7000 });
+    r.tick();
+    const my_hp = c.hp(r.g, r.me).?;
+    const ally_hp = c.hp(r.g, r.ally).?;
     my_hp.hp = my_hp.max * 0.5;
     ally_hp.hp = ally_hp.max * 0.5;
-    const my_before = my_hp.hp;
-    const ally_before = ally_hp.hp;
-
-    const creep_p = Vec2{ .x = 6550, .y = 7000 };
-    const creep = g.w.spawnWith(.{
-        .pos = comp.Position{ .p = creep_p, .prev = creep_p },
-        .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 35 },
-        .health = comp.Health{ .hp = 50, .max = 50 },
-        .stats = data.Stats{ .hp = 50 },
-        .buffs = comp.Buffs{},
-    });
-    g.tick();
-    g.hit(.{ .src = p, .dst = creep, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
-    c.runSim(g, 0.05);
-
-    try std.testing.expectEqual(@as(u8, 0), ph.kit.dyn.u[0]);
-    try std.testing.expect(my_hp.hp > my_before + my_hp.max * 0.04);
-    try std.testing.expect(ally_hp.hp > ally_before + my_hp.max * 0.06);
+    const creep = r.g.w.spawnWith(.{ .pos = c.comp.Position{ .p = .{ .x = 6550, .y = 7000 }, .prev = .{ .x = 6550, .y = 7000 } }, .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 35 }, .health = c.comp.Health{ .hp = 50, .max = 50 }, .stats = c.data.Stats{ .hp = 50 }, .buffs = c.comp.Buffs{} });
+    r.tick();
+    r.g.hit(.{ .src = r.me, .dst = creep, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
+    r.run(0.05);
+    try c.std.testing.expect(ph.kit.dyn.u[0] == 0 and my_hp.hp > my_hp.max * 0.54 and ally_hp.hp > ally_hp.max * 0.5 + my_hp.max * 0.06);
 }
-
 test "alistar W dashes, knocks back, and stuns; W+Q cancels knockback" {
-    const g = try c.testDuel(.alistar);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.teleport(p, .{ .x = 6000, .y = 7000 });
-    g.teleport(foe, .{ .x = 6450, .y = 7000 });
-    g.tick();
-
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.5);
-
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
-    try std.testing.expect(c.posOf(g, foe).x > 6650);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-
-    ph.cd = @splat(0);
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.teleport(p, .{ .x = 6000, .y = 7000 });
-    g.teleport(foe, .{ .x = 6500, .y = 7000 });
-    g.tick();
-    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.1);
-    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.7);
-    try std.testing.expect(c.posOf(g, foe).x < 6700);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup) or g.w.get(foe, .buffs).?.has(.stun));
+    var r = try rigAt(6000, 6450);
+    defer r.deinit();
+    const foe_hp0 = r.foeHp(r.foe);
+    go(&r, 1, r.foePos(), 0.5);
+    try c.std.testing.expect(r.foeHp(r.foe) < foe_hp0 and r.foePos().x > 6650 and r.hasBuff(r.foe, .stun));
+    setup(&r, 6000, 6500);
+    go(&r, 1, r.foePos(), 0.1);
+    go(&r, 0, r.myPos(), 0.7);
+    try c.std.testing.expect(r.foePos().x < 6700 and (r.hasBuff(r.foe, .knockup) or r.hasBuff(r.foe, .stun)));
 }
-
 test "alistar E trample ghosts, stacks 5 hits, and empowers next hero basic attack" {
-    const g = try c.testDuel(.alistar);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6490, .y = 7000 });
-    g.tick();
-
-    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.05);
-    try std.testing.expect(ghost(ph));
-    var has_e_zone = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) has_e_zone = true;
-    }
-    try std.testing.expect(has_e_zone);
-    c.runSim(g, 2.15);
-
-    try std.testing.expect(empoweredAttack(g, p, ph));
-    var has_e_tether = false;
-    for (g.fields.list) |f| {
-        if (f.kind == .tether and f.owner.eql(p) and f.slot == 2) has_e_tether = true;
-    }
-    try std.testing.expect(has_e_tether);
-    const foe_hp_before = g.w.get(foe, .health).?.hp;
-    g.command(p, .{ .attack = foe });
-    c.runSim(g, 1.2);
-    g.command(p, .{ .move = c.posOf(g, p) });
-
-    try std.testing.expect(!empoweredAttack(g, p, ph));
-    for (g.fields.list) |f| {
-        try std.testing.expect(!(f.kind == .tether and f.owner.eql(p) and f.slot == 2));
-    }
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before - 120);
-    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    var r = try rigAt(6400, 6490);
+    defer r.deinit();
+    const ph = c.hero(r.g, r.me).?;
+    go(&r, 2, r.myPos(), 0.05);
+    try c.std.testing.expect(ghost(ph) and hasEField(&r, .ground_zone));
+    r.run(2.15);
+    try c.std.testing.expect(empoweredAttack(r.g, r.me, ph) and hasEField(&r, .tether));
+    const foe_hp0 = r.foeHp(r.foe);
+    r.attack(r.foe);
+    r.run(1.2);
+    r.g.command(r.me, .{ .move = r.myPos() });
+    try c.std.testing.expect(!empoweredAttack(r.g, r.me, ph) and !hasEField(&r, .tether) and r.foeHp(r.foe) < foe_hp0 - 120 and r.hasBuff(r.foe, .stun));
 }
-
 test "alistar R cleanses CC and reduces incoming damage by 75%" {
-    const g = try c.testDuel(.alistar);
-    defer g.destroy();
-    const p = g.player;
-    const foe = g.heroes[1][0];
-    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
-    const ph = g.w.get(p, .hero).?;
-    ph.mp = g.w.get(p, .stats).?.mp;
-    g.teleport(p, .{ .x = 6400, .y = 7000 });
-    g.teleport(foe, .{ .x = 6800, .y = 7000 });
-    g.tick();
-
-    _ = c.effect.applyCc(g, foe, p, .root, 3.0, 0);
-    _ = c.effect.applyCc(g, foe, p, .slow, 3.0, 0.5);
-    try std.testing.expect(g.w.get(p, .buffs).?.has(.root));
-
-    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.05);
-
-    const pb = g.w.get(p, .buffs).?;
-    try std.testing.expect(!pb.has(.root));
-    try std.testing.expect(!pb.has(.slow));
-    try std.testing.expect(ph.kit.dyn.f[0] > 6.5);
-    try std.testing.expectApproxEqAbs(@as(f32, 0.25), damageMult(g, p, ph, .magic), 0.001);
-    try std.testing.expectApproxEqAbs(@as(f32, 1.0), damageMult(g, p, ph, .true_damage), 0.001);
+    var r = try rigAt(6400, 6800);
+    defer r.deinit();
+    const ph = c.hero(r.g, r.me).?;
+    _ = c.applyCc(r.g, r.foe, r.me, .root, 3.0, 0);
+    _ = c.applyCc(r.g, r.foe, r.me, .slow, 3.0, 0.5);
+    try c.std.testing.expect(r.hasBuff(r.me, .root));
+    go(&r, 3, r.myPos(), 0.05);
+    try c.std.testing.expect(!r.hasBuff(r.me, .root) and !r.hasBuff(r.me, .slow) and ph.kit.dyn.f[0] > 6.5 and @abs(damageMult(r.g, r.me, ph, .magic) - 0.25) < 0.001 and @abs(damageMult(r.g, r.me, ph, .true_damage) - 1.0) < 0.001);
 }
