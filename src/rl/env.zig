@@ -51,6 +51,15 @@ pub const Config = struct {
     arena_min: f32 = 0.0,
     arena_rate: f32 = 0.0,
     arena_delay: f32 = 0.0,
+    start_level_max: u8 = 0,
+    arena_rand_center: bool = false,
+    rand_cd_prob: f32 = 0.0,
+    rand_cd_max: f32 = 0.0,
+    rand_disable_prob: f32 = 0.0,
+    rand_blink_prob: f32 = 0.0,
+    hero_pool_mask: u16 = 0,
+    hero_pair_offset: u32 = 0,
+    hero_pool_shuffle: bool = true,
 };
 
 const default_seats = blk: {
@@ -73,7 +82,11 @@ pub const off_glob = off_self + self_f;
 pub const off_hero = off_glob + glob_f;
 pub const off_struct = off_hero + seats * hero_f;
 pub const off_ent = off_struct + 2 * struct_n * struct_f;
-pub const obs_n = off_ent + ent_k * ent_f;
+pub const terrain_f = 2 * rays;
+pub const off_terrain = off_ent + ent_k * ent_f;
+pub const combat_f = 152;
+pub const off_combat = off_terrain + terrain_f;
+pub const obs_n = off_combat + combat_f;
 
 pub const ActType = enum(u8) { noop, move, attack_move, attack, q, w, e, r, blink, recall, stop, potion };
 pub const act_types = std.enums.values(ActType).len;
@@ -82,7 +95,7 @@ pub const dists = [_]f32{ 150, 400, 800 };
 pub const action_dims = [4]u32{ act_types, dirs, dists.len, 1 + ent_k };
 pub const mask_n = act_types + 1 + ent_k;
 
-pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit", "taken_hero", "taken_tower", "taken_other" };
+pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit", "taken_hero", "taken_tower", "taken_other", "hero", "foe" };
 pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
@@ -359,7 +372,8 @@ pub const Batch = struct {
         }
         if (env.g) |g| g.destroy();
         const record = env.episode < b.cfg.record;
-        const seed = b.seedOf(i, env.episode);
+        const ep = env.episode;
+        const seed = b.seedOf(i, ep);
         env.episode += 1;
         env.swapped = b.cfg.swap_sides and (seed >> 40) & 1 == 1;
         var roster: types.Roster = undefined;
@@ -371,6 +385,29 @@ pub const Batch = struct {
                 .none => .none,
             } };
         }
+        if (b.cfg.hero_pool_mask != 0) {
+            var pool: [16]data.HeroKind = undefined;
+            var k: usize = 0;
+            for (0..data.core_hero_count) |hk_i| {
+                const hk: data.HeroKind = @enumFromInt(hk_i);
+                if ((b.cfg.hero_pool_mask & (@as(u16, 1) << @intCast(hk_i))) != 0) {
+                    pool[k] = hk;
+                    k += 1;
+                }
+            }
+            if (k >= 2) {
+                const p_cnt = k * (k - 1);
+                const pair_idx: usize = if (!b.cfg.hero_pool_shuffle or ep == 0)
+                    (i + b.cfg.hero_pair_offset + ep * b.cfg.num_envs) % p_cnt
+                else
+                    @intCast(((seed >> 16) & 0xFFFFFF) % p_cnt);
+                const a_idx = pair_idx / (k - 1);
+                const b_raw = pair_idx % (k - 1);
+                const b_idx = if (b_raw >= a_idx) b_raw + 1 else b_raw;
+                roster[teamOf(env.swapped, 0)][0].hero = pool[a_idx];
+                roster[teamOf(env.swapped, 5)][0].hero = pool[b_idx];
+            }
+        }
         const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog, .lanes = b.cfg.waves }) catch @panic("oom");
         env.g = g;
         for (0..b.na) |a| {
@@ -380,14 +417,41 @@ pub const Batch = struct {
         }
         var setup: replay.Setup = .{};
         const has_foe_hp = b.cfg.foe_hp_min > 0 or b.cfg.foe_hp_max > 0;
-        if (b.cfg.start_level > 1 or b.cfg.start_gold > 0 or b.cfg.spawn_mid > 0 or b.cfg.spawn_mid_max > 0 or b.cfg.start_hp_min < 1.0 or b.cfg.start_hp_max < 1.0 or has_foe_hp or b.cfg.no_tower_attack or b.cfg.arena_radius > 0) {
-            setup.start_level = b.cfg.start_level;
+        const has_rand_cd = b.cfg.rand_cd_prob > 0 or b.cfg.rand_disable_prob > 0 or b.cfg.rand_blink_prob > 0;
+        if (b.cfg.start_level > 1 or b.cfg.start_level_max > 1 or b.cfg.start_gold > 0 or b.cfg.spawn_mid > 0 or b.cfg.spawn_mid_max > 0 or b.cfg.start_hp_min < 1.0 or b.cfg.start_hp_max < 1.0 or has_foe_hp or b.cfg.no_tower_attack or b.cfg.arena_radius > 0 or b.cfg.arena_rand_center or has_rand_cd) {
+            var rng = std.Random.DefaultPrng.init(b.seedOf(i, env.episode) ^ 0x9e3779b97f4a7c15);
+            const rand = rng.random();
+            setup.start_level = if (b.cfg.start_level_max > b.cfg.start_level) rand.intRangeAtMost(u8, b.cfg.start_level, b.cfg.start_level_max) else b.cfg.start_level;
             setup.start_gold = @intFromFloat(std.math.clamp(@round(b.cfg.start_gold), 0, 65535));
             setup.no_tower_attack = b.cfg.no_tower_attack;
             setup.arena_radius = @intFromFloat(std.math.clamp(@round(b.cfg.arena_radius), 0, 65535));
             setup.arena_min = @intFromFloat(std.math.clamp(@round(b.cfg.arena_min), 0, 65535));
             setup.arena_rate = @intFromFloat(std.math.clamp(@round(b.cfg.arena_rate), 0, 65535));
             setup.arena_delay_ds = @intFromFloat(std.math.clamp(@round(b.cfg.arena_delay * 10.0), 0, 65535));
+            if (b.cfg.arena_rand_center) {
+                var cx: f32 = map.wf * 0.5;
+                var cy: f32 = map.hf * 0.5;
+                var tries: usize = 0;
+                while (tries < 32) : (tries += 1) {
+                    const tx = 2200.0 + rand.float(f32) * (map.wf - 4400.0);
+                    const ty = 2200.0 + rand.float(f32) * (map.hf - 4400.0);
+                    const cand = Vec2.init(tx, ty);
+                    if (!g.nav.walkable(cand)) continue;
+                    var ok_n: usize = 0;
+                    for (0..8) |k| {
+                        const p8 = cand.add(Vec2.fromAngle(@as(f32, @floatFromInt(k)) * std.math.tau / 8.0).mul(200.0));
+                        if (g.nav.walkable(p8)) ok_n += 1;
+                    }
+                    if (ok_n >= 4) {
+                        cx = tx;
+                        cy = ty;
+                        break;
+                    }
+                }
+                setup.arena_cx = @intFromFloat(@round(cx));
+                setup.arena_cy = @intFromFloat(@round(cy));
+                setup.spawn_angle_deg = rand.intRangeLessThan(u16, 0, 360);
+            }
             const sp_lo = b.cfg.spawn_mid;
             const sp_hi = @max(sp_lo, b.cfg.spawn_mid_max);
             const sp_u = @as(f32, @floatFromInt((b.seedOf(i, env.episode) >> 24) & 0xFFFF)) / 65535.0;
@@ -406,6 +470,17 @@ pub const Batch = struct {
                 } else {
                     setup.hp_bp[seat_idx] = 10000;
                 }
+                for (0..4) |slot| {
+                    if (b.cfg.rand_disable_prob > 0 and rand.float(f32) < b.cfg.rand_disable_prob) {
+                        setup.skill_cd_ds[seat_idx][slot] = 255;
+                    } else if (b.cfg.rand_cd_prob > 0 and b.cfg.rand_cd_max > 0 and rand.float(f32) < b.cfg.rand_cd_prob) {
+                        const hi: u16 = @intFromFloat(std.math.clamp(@round(b.cfg.rand_cd_max * 10.0), 5, 250));
+                        setup.skill_cd_ds[seat_idx][slot] = @intCast(rand.intRangeAtMost(u16, 5, hi));
+                    }
+                }
+                if (b.cfg.rand_blink_prob > 0 and rand.float(f32) < b.cfg.rand_blink_prob) {
+                    setup.skill_cd_ds[seat_idx][4] = if (rand.boolean()) 255 else @intCast(rand.intRangeAtMost(u16, 20, 80));
+                }
             }
             const bots = replay.applySetup(g, setup);
             for (env.agents[0..b.na]) |*ag| {
@@ -418,7 +493,11 @@ pub const Batch = struct {
             t.* = .{ .rec = replay.Recorder.initWithSetup(b.gpa, g, seed, roster, setup) catch @panic("oom") };
             env.tape = t;
         }
-        env.structs = @splat(@splat(.none));
+        env.structs = scanStructs(g);
+    }
+
+    pub fn scanStructs(g: *Game) [2][struct_n]Entity {
+        var out: [2][struct_n]Entity = @splat(@splat(.none));
         var q = g.w.query(&.{ .tower, .unit, .pos });
         scan: while (q.next()) |r| {
             const u = r.get(.unit);
@@ -432,8 +511,9 @@ pub const Batch = struct {
                     if (map.forTeam(s.p, u.team).dist(p) < 1) break l;
                 } else continue :scan,
             };
-            env.structs[u.team][idx] = r.e;
+            out[u.team][idx] = r.e;
         }
+        return out;
     }
 
     fn save(b: *Batch, t: *Tape, row: usize, episode: u64, outcome: []const u8) void {
@@ -510,7 +590,7 @@ pub const Batch = struct {
             g.events.clearRetainingCapacity();
         }
         var forfeit: ?u8 = null;
-        if (b.cfg.leash > 0 and g.winner == null) for (agents) |*ag| {
+        if (b.cfg.leash > 0 and g.arena_radius <= 0 and g.winner == null) for (agents) |*ag| {
             const off = offLane(g, ag, b.cfg.leash);
             ag.off_run = if (off) ag.off_run + 1 else 0;
             ag.off_steps += @intFromBool(off);
@@ -564,7 +644,14 @@ pub const Batch = struct {
                     0.5;
                 const off = @as(f32, @floatFromInt(ag.off_steps)) / @as(f32, @floatFromInt(@max(ag.steps, 1)));
                 const lost_lane: f32 = @floatFromInt(@intFromBool(forfeit == ag.team));
-                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane, ag.taken_by[0], ag.taken_by[1], ag.taken_by[2] };
+                var foe_kind: f32 = 0;
+                for (g.heroes[1 - ag.team], 0..) |fe, fs| {
+                    if (!g.absent[1 - ag.team][fs]) {
+                        foe_kind = @floatFromInt(@intFromEnum(g.w.get(fe, .hero).?.kind));
+                        break;
+                    }
+                }
+                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane, ag.taken_by[0], ag.taken_by[1], ag.taken_by[2], @floatFromInt(@intFromEnum(h.kind)), foe_kind };
             }
         }
         if (over or trunc) {
@@ -589,6 +676,10 @@ fn frame(team: u8, p: Vec2) Vec2 {
 
 fn frameDir(team: u8, d: Vec2) Vec2 {
     return if (team == 0) d else d.mul(-1);
+}
+
+pub fn applyAction(g: *Game, ag: *Agent, a: [4]i32) void {
+    act(g, ag, a);
 }
 
 fn act(g: *Game, ag: *Agent, a: [4]i32) void {
@@ -657,14 +748,307 @@ fn slotReady(g: *Game, e: Entity, h: *const comp.Hero, s: u8) bool {
         if (s == 2 and k.phase == .vault and k.t > 0) return true;
         if (k.phase != .none) return false;
     }
-    if (h.kind == .irelia and s == 1 and h.kit.irelia.w_t > 0) return true;
-    if (h.kind == .camille and s == 2 and h.kit.camille.e_wall_t > 0) return true;
+    if (h.kind == .irelia and s == 1 and h.kit.irelia.w_t > 0) {
+        return (data.irelia.w_max_hold - h.kit.irelia.w_t) >= data.irelia.w_min_hold;
+    }
+    if (h.kind == .camille) {
+        if (s == 0) {
+            if (h.kit.camille.q_ready) return false;
+            if (h.kit.camille.q_stage == 2) return true;
+        }
+        if (s == 2 and h.kit.camille.e_wall_t > 0) return true;
+    }
     if (h.kind == .mordekaiser and s == 1 and h.kit.mordekaiser.w_shield_t > 0) return true;
     return abilities.ready(h, s) and kits.canCast(g, e, h, s, null);
 }
 
+fn markTimerOn(h: *const comp.Hero, dst: Entity) ?f32 {
+    return switch (h.kind) {
+        .aatrox => if (h.kit.aatrox.tether_t > 0 and h.kit.aatrox.tether_dst.eql(dst)) h.kit.aatrox.tether_t else null,
+        .fiora => blk: {
+            const gk = h.kit.fiora;
+            if (gk.r_t > 0 and gk.r_dst.eql(dst) and gk.r_mask != 0) break :blk gk.r_t;
+            if (gk.vital_t > 0 and gk.vital_dst.eql(dst)) break :blk gk.vital_t;
+            break :blk null;
+        },
+        .irelia => blk: {
+            for (h.kit.irelia.mark_dst, h.kit.irelia.mark_t) |md, mt| {
+                if (mt > 0 and md.eql(dst)) break :blk mt;
+            }
+            break :blk null;
+        },
+        .camille => if (h.kit.camille.r_arena_t > 0 and h.kit.camille.r_target.eql(dst)) h.kit.camille.r_arena_t else null,
+        .mordekaiser => if (h.kit.mordekaiser.realm_t > 0 and h.kit.mordekaiser.realm_dst.eql(dst)) h.kit.mordekaiser.realm_t else null,
+        .volibear => if (h.kit.volibear.w_mark_t > 0 and h.kit.volibear.w_mark_dst.eql(dst)) h.kit.volibear.w_mark_t else null,
+        else => null,
+    };
+}
+
+fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *const comp.Hero, opp_e: Entity, o: *Out) void {
+    const start = o.i;
+    const subj_hp_max = if (g.w.get(subj_e, .health)) |shp| shp.max else 1000.0;
+    switch (subj_h.kind) {
+        .aatrox => {
+            const k = &subj_h.kit.aatrox;
+            o.bit(k.passive_cd <= 0);
+            o.put(std.math.clamp(k.passive_cd / 22.0, 0, 1));
+            o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
+            o.put(std.math.clamp(k.q_win / 4.0, 0, 1));
+            if (k.q_win > 0 or subj_h.cast.slot == 0) {
+                const qd = frameDir(team, Vec2.fromAngle(k.q_dir));
+                o.put(qd.x);
+                o.put(qd.y);
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.tether_t > 0);
+            o.put(std.math.clamp(k.tether_t, 0, 1));
+            if (k.tether_t > 0) {
+                const tr = frameDir(team, k.tether_p.sub(viewer_p));
+                o.put(std.math.clamp(tr.x / 1000.0, -5, 5));
+                o.put(std.math.clamp(tr.y / 1000.0, -5, 5));
+                const td_frac: f32 = if (!k.tether_dst.isNone()) if (g.w.get(k.tether_dst, .pos)) |dp| std.math.clamp(dp.p.dist(k.tether_p) / data.aatrox.w_cage.far, 0, 1.5) else 0 else 0;
+                o.put(td_frac);
+            } else {
+                o.put(0);
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.ult_t > 0);
+            o.put(std.math.clamp(k.ult_t / 10.0, 0, 1));
+            o.put(std.math.clamp(k.ult_ms_t / 10.0, 0, 1));
+        },
+        .riven => {
+            const k = &subj_h.kit.riven;
+            o.put(@as(f32, @floatFromInt(k.passive_stacks)) / 3.0);
+            o.put(std.math.clamp(k.passive_t / 6.0, 0, 1));
+            o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
+            o.put(std.math.clamp(k.q_win / 4.0, 0, 1));
+            o.bit(k.ult_t > 0);
+            o.put(std.math.clamp(k.ult_t / 15.0, 0, 1));
+            o.bit(k.ult_t > 0 and !k.r2_used);
+        },
+        .fiora => {
+            const k = &subj_h.kit.fiora;
+            const r_match = k.r_t > 0 and (if (opp_e.isNone()) !k.r_dst.isNone() else k.r_dst.eql(opp_e));
+            const v_match = k.vital_t > 0 and (if (opp_e.isNone()) !k.vital_dst.isNone() else k.vital_dst.eql(opp_e));
+            var vbits: u4 = 0;
+            if (r_match) {
+                for (0..4) |si| if ((k.r_mask & (@as(u8, 1) << @intCast(si))) != 0) {
+                    const rot: u2 = @intCast((si + 2 * @as(usize, team)) % 4);
+                    vbits |= @as(u4, 1) << rot;
+                };
+            } else if (v_match) {
+                const rot: u2 = @intCast((@as(usize, k.vital_dir) + 2 * @as(usize, team)) % 4);
+                vbits = @as(u4, 1) << rot;
+            }
+            o.put(if (r_match) std.math.clamp(k.r_t / 8.0, 0, 1) else if (v_match) std.math.clamp(k.vital_t / 4.0, 0, 1) else 0);
+            o.bit((vbits & 1) != 0);
+            o.bit((vbits & 2) != 0);
+            o.bit((vbits & 4) != 0);
+            o.bit((vbits & 8) != 0);
+            o.put(std.math.clamp(k.parry_t / 0.75, 0, 1));
+            if (k.parry_t > 0) {
+                const pd = frameDir(team, Vec2.fromAngle(k.parry_dir));
+                o.put(pd.x);
+                o.put(pd.y);
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.parry_t > 0 and k.parried_cc);
+            o.put(std.math.clamp(@as(f32, @floatFromInt(k.e_hits)) / 2.0, 0, 1));
+            o.put(std.math.clamp(k.e_t / 4.0, 0, 1));
+            o.put(std.math.clamp(k.r_t / 8.0, 0, 1));
+            o.put(@as(f32, @floatFromInt(k.r_popped)) / 4.0);
+            o.put(std.math.clamp(k.zone_t / 4.0, 0, 1));
+            if (k.zone_t > 0) {
+                const zr = frameDir(team, k.zone_p.sub(viewer_p));
+                o.put(std.math.clamp(zr.x / 1000.0, -5, 5));
+                o.put(std.math.clamp(zr.y / 1000.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+        },
+        .irelia => {
+            const k = &subj_h.kit.irelia;
+            o.put(@as(f32, @floatFromInt(k.stacks)) / 4.0);
+            o.bit(k.stacks >= 4);
+            o.put(std.math.clamp(k.stack_t / 6.0, 0, 1));
+            o.bit(k.w_t > 0);
+            o.put(std.math.clamp(k.w_t / 2.0, 0, 1));
+            o.put(if (k.w_t > 0) std.math.clamp((data.irelia.w_max_hold - k.w_t) / 1.0, 0, 1) else 0);
+            if (k.w_t > 0) {
+                const wd = frameDir(team, Vec2.fromAngle(k.w_dir));
+                o.put(wd.x);
+                o.put(wd.y);
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.e1_t > 0);
+            o.put(std.math.clamp(k.e1_t / 4.0, 0, 1));
+            if (k.e1_t > 0) {
+                const er = frameDir(team, k.e1_p.sub(viewer_p));
+                o.put(std.math.clamp(er.x / 1000.0, -5, 5));
+                o.put(std.math.clamp(er.y / 1000.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            var mt_max: f32 = 0;
+            for (k.mark_dst, k.mark_t) |md, mt| if (mt > 0 and !md.isNone()) {
+                if (!opp_e.isNone()) {
+                    if (md.eql(opp_e)) mt_max = @max(mt_max, mt);
+                } else if (g.w.get(md, .unit)) |mu| if (mu.kind == .hero) {
+                    mt_max = @max(mt_max, mt);
+                };
+            };
+            o.bit(mt_max > 0);
+            o.put(std.math.clamp(mt_max / 4.0, 0, 1));
+            o.put(std.math.clamp(k.cage_t / 3.5, 0, 1));
+            o.bit(k.cage_t > 0 and viewer_p.dist(k.cage_p) <= data.irelia.cage_r);
+        },
+        .camille => {
+            const k = &subj_h.kit.camille;
+            o.bit(k.shield_cd <= 0);
+            o.put(std.math.clamp(k.shield_cd / 14.0, 0, 1));
+            o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
+            o.bit(k.q_ready);
+            o.put(std.math.clamp(k.q_win / 3.0, 0, 1));
+            o.bit(k.q_stage == 2 and k.q_elapsed >= data.camille.q_true_delay);
+            o.put(if (k.q_stage == 2) std.math.clamp(k.q_elapsed / data.camille.q_true_delay, 0, 1) else 0);
+            o.bit(k.e_wall_t > 0);
+            o.put(std.math.clamp(k.e_wall_t, 0, 1));
+            o.bit(k.e_dash_t > 0);
+            if (k.e_dash_t > 0) {
+                const ed = frameDir(team, k.e_dash_dir);
+                o.put(ed.x);
+                o.put(ed.y);
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.put(std.math.clamp(k.r_leap_t / 0.30, 0, 1));
+            o.put(std.math.clamp(k.r_arena_t / 4.0, 0, 1));
+            if (k.r_arena_t > 0) {
+                const rr = frameDir(team, k.r_center.sub(viewer_p));
+                o.put(std.math.clamp(rr.x / 600.0, -5, 5));
+                o.put(std.math.clamp(rr.y / 600.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+        },
+        .darius => {
+            const k = &subj_h.kit.darius;
+            var mb: u8 = 0;
+            var bt: f32 = 0;
+            for (k.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) {
+                if (!opp_e.isNone()) {
+                    if (bl.dst.eql(opp_e) and bl.stacks >= mb) {
+                        mb = bl.stacks;
+                        bt = @max(bt, bl.t);
+                    }
+                } else if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bl.stacks >= mb) {
+                    mb = bl.stacks;
+                    bt = @max(bt, bl.t);
+                };
+            };
+            o.put(@as(f32, @floatFromInt(mb)) / 5.0);
+            o.put(std.math.clamp(bt / 5.0, 0, 1));
+            o.bit(k.wrath_t > 0);
+            o.put(std.math.clamp(k.wrath_t / 5.0, 0, 1));
+            o.bit(k.w_ready);
+            o.put(std.math.clamp(k.w_t / 4.0, 0, 1));
+            o.bit(k.r_win > 0);
+            o.put(std.math.clamp(k.r_win / 6.0, 0, 1));
+        },
+        .mordekaiser => {
+            const k = &subj_h.kit.mordekaiser;
+            const cap = @max(subj_hp_max * data.mordekaiser.pool_max_pct, 1.0);
+            o.put(@as(f32, @floatFromInt(k.stacks)) / 3.0);
+            o.put(std.math.clamp(k.stack_t / 4.0, 0, 1));
+            o.bit(k.aura_t > 0);
+            o.put(std.math.clamp(k.aura_t / 4.0, 0, 1));
+            o.put(std.math.clamp(k.pool / cap, 0, 1));
+            o.bit(k.w_shield_t > 0);
+            o.put(std.math.clamp(k.w_shield_t / 5.0, 0, 1));
+            o.put(std.math.clamp(k.w_shield_val / cap, 0, 1));
+            o.bit(k.realm_t > 0);
+            o.put(std.math.clamp(k.realm_t / 7.0, 0, 1));
+            if (k.realm_t > 0) {
+                const rr = frameDir(team, k.realm_center.sub(viewer_p));
+                o.put(std.math.clamp(rr.x / 1200.0, -5, 5));
+                o.put(std.math.clamp(rr.y / 1200.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(!k.steal_dst.isNone());
+            o.put(std.math.clamp(k.echo_t / 7.0, 0, 1));
+        },
+        .volibear => {
+            const k = &subj_h.kit.volibear;
+            const wm_hit = k.w_mark_t > 0 and (if (opp_e.isNone()) !k.w_mark_dst.isNone() else k.w_mark_dst.eql(opp_e));
+            o.put(std.math.clamp(k.passive_icd / 0.5, 0, 1));
+            o.bit(k.q_t > 0);
+            o.put(std.math.clamp(k.q_t / 4.0, 0, 1));
+            o.bit(wm_hit);
+            o.put(if (wm_hit) std.math.clamp(k.w_mark_t / 8.0, 0, 1) else 0);
+            o.bit(k.e_t > 0);
+            o.put(std.math.clamp(k.e_t / 1.2, 0, 1));
+            if (k.e_t > 0) {
+                const er = frameDir(team, k.e_p.sub(viewer_p));
+                o.put(std.math.clamp(er.x / 1200.0, -5, 5));
+                o.put(std.math.clamp(er.y / 1200.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.e_t > 0 and viewer_p.dist(k.e_p) <= data.hero(.volibear).abilities[2].radius);
+            o.put(std.math.clamp(k.r_leap_t / 0.35, 0, 1));
+            if (k.r_leap_t > 0) {
+                const rr = frameDir(team, k.r_land.sub(viewer_p));
+                o.put(std.math.clamp(rr.x / 800.0, -5, 5));
+                o.put(std.math.clamp(rr.y / 800.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+            o.bit(k.r_t > 0);
+            o.put(std.math.clamp(k.r_t / 12.0, 0, 1));
+        },
+        .sett => {
+            const k = &subj_h.kit.sett;
+            const cap = @max(subj_hp_max * data.sett.grit_cap_pct, 1.0);
+            o.put(std.math.clamp(k.grit / cap, 0, 1));
+            o.put(std.math.clamp(k.grit / 1000.0, 0, 2));
+            o.put(@as(f32, @floatFromInt(k.q_hits)) / 2.0);
+            o.put(std.math.clamp(k.q_t / 4.0, 0, 1));
+            o.bit(k.r_t > 0);
+            o.put(std.math.clamp(k.r_t / 0.55, 0, 1));
+            if (k.r_t > 0) {
+                const rr = frameDir(team, k.r_land.sub(viewer_p));
+                o.put(std.math.clamp(rr.x / 800.0, -5, 5));
+                o.put(std.math.clamp(rr.y / 800.0, -5, 5));
+            } else {
+                o.put(0);
+                o.put(0);
+            }
+        },
+        else => {},
+    }
+    o.pad(start + 16);
+}
+
 fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mask_n]u8) void {
-    const g = env.g.?;
+    observeGame(env.g.?, &env.structs, ag, b.cfg.view, b.cfg.solo_cs, obs, mask);
+}
+
+pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, view_r: f32, solo_cs: u16, obs: *[obs_n]f32, mask: *[mask_n]u8) void {
     const me = ag.e;
     const team = ag.team;
     const u = g.w.get(me, .unit).?;
@@ -735,30 +1119,62 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     o.put(@as(f32, @floatFromInt(h.kills)) / 10);
     o.put(@as(f32, @floatFromInt(h.deaths)) / 10);
     o.put(@as(f32, @floatFromInt(h.cs)) / 200);
-    const mid_c = Vec2.init(wf * 0.5, wf * 0.5);
+    const mid_c = g.arena_center;
+    var ray_brush: [rays]f32 = @splat(0);
+    var ray_blink: [rays]f32 = @splat(0);
     for (0..rays) |k| {
         const d = frameDir(team, Vec2.fromAngle(@as(f32, @floatFromInt(k)) * std.math.tau / rays));
         var s: f32 = 50;
+        var brush_val: f32 = 0;
         while (s <= 800) : (s += 50) {
             const rp = p.add(d.mul(s));
             if (!g.nav.walkable(rp) or (g.arena_radius > 0 and rp.dist(mid_c) > g.arena_radius)) break;
+            if (brush_val == 0 and map.terrain.brushAt(rp.mul(1 / map.unit_per_m)) != 0) {
+                brush_val = (850.0 - s) / 800.0;
+            }
         }
         o.put((s - 50) / 750);
+        ray_brush[k] = brush_val;
+        const p500 = p.add(d.mul(game.blink_range));
+        if (g.nav.walkable(p500) and (g.arena_radius <= 0 or p500.dist(mid_c) <= g.arena_radius)) {
+            ray_blink[k] = 1.0;
+        } else {
+            const p400 = p.add(d.mul(dists[1]));
+            if (g.nav.walkable(p400) and (g.arena_radius <= 0 or p400.dist(mid_c) <= g.arena_radius)) {
+                ray_blink[k] = 0.5;
+            }
+        }
+    }
+    var fiora_vitals: u4 = 0;
+    if (h.kind == .fiora) {
+        const gk = h.kit.fiora;
+        if (gk.r_t > 0 and !gk.r_dst.isNone()) {
+            for (0..4) |si| if ((gk.r_mask & (@as(u8, 1) << @intCast(si))) != 0) {
+                const rot: u2 = @intCast((si + 2 * @as(usize, team)) % 4);
+                fiora_vitals |= @as(u4, 1) << rot;
+            };
+        } else if (!gk.vital_dst.isNone() and gk.vital_t > 0) {
+            const rot: u2 = @intCast((@as(usize, gk.vital_dir) + 2 * @as(usize, team)) % 4);
+            fiora_vitals = @as(u4, 1) << rot;
+        }
     }
     o.bit(h.kind == .riven);
     o.bit(h.kind == .darius);
-    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.passive_stacks)) / 3.0 else if (h.kind == .darius) std.math.clamp(h.kit.darius.wrath_t / 5.0, 0, 1) else 0);
-    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.q_stage)) / 3.0 else if (h.kind == .darius) @floatFromInt(@intFromBool(h.kit.darius.w_ready)) else 0);
-    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.q_win / 4.0, 0, 1) else if (h.kind == .darius) std.math.clamp(h.kit.darius.r_win / 20.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.passive_stacks)) / 3.0 else if (h.kind == .darius) std.math.clamp(h.kit.darius.wrath_t / 5.0, 0, 1) else if (h.kind == .fiora) std.math.clamp(@as(f32, @floatFromInt(h.kit.fiora.e_hits)) / 2.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.q_stage)) / 3.0 else if (h.kind == .darius) @floatFromInt(@intFromBool(h.kit.darius.w_ready)) else if (h.kind == .fiora) std.math.clamp(h.kit.fiora.parry_t / 0.75, 0, 1) else 0);
+    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.q_win / 4.0, 0, 1) else if (h.kind == .darius) std.math.clamp(h.kit.darius.r_win / 20.0, 0, 1) else if (h.kind == .fiora) std.math.clamp(h.kit.fiora.r_t / 8.0, 0, 1) else 0);
     o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.ult_t / 15.0, 0, 1) else if (h.kind == .darius) blk: {
         var mb: u8 = 0;
         for (h.kit.darius.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
             mb = @max(mb, bl.stacks);
         };
         break :blk @as(f32, @floatFromInt(mb)) / 5.0;
-    } else 0);
-    o.put(if (h.kind == .riven) @floatFromInt(@intFromBool(h.kit.riven.ult_t > 0 and !h.kit.riven.r2_used)) else 0);
-    o.put(if (b.cfg.solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(b.cfg.solo_cs)), 0, 1) else 0);
+    } else if (h.kind == .fiora) @floatFromInt(@intFromBool((fiora_vitals & 1) != 0)) else 0);
+    o.put(if (h.kind == .riven) @floatFromInt(@intFromBool(h.kit.riven.ult_t > 0 and !h.kit.riven.r2_used)) else if (h.kind == .fiora) @floatFromInt(@intFromBool((fiora_vitals & 2) != 0)) else 0);
+    o.put(if (solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(solo_cs)), 0, 1) else 0);
+    o.bit(h.kind == .fiora);
+    o.bit(h.kind == .fiora and (fiora_vitals & 4) != 0);
+    o.bit(h.kind == .fiora and (fiora_vitals & 8) != 0);
     o.pad(off_glob);
 
     const foe = 1 - team;
@@ -793,7 +1209,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         o.pad(o.i + hero_f - 10 - data.core_hero_count);
     };
 
-    for ([2]u8{ team, foe }) |t| for (env.structs[t]) |e| {
+    for ([2]u8{ team, foe }) |t| for (structs[t]) |e| {
         const su = g.w.get(e, .unit) orelse {
             o.pad(o.i + struct_f);
             continue;
@@ -814,7 +1230,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         const ou = r.get(.unit);
         if (!ou.alive or r.e.eql(me)) continue;
         const d = r.get(.pos).p.dist(p);
-        if (d > b.cfg.view or (n == ent_k and d >= near[n - 1].d)) continue;
+        if (d > view_r or (n == ent_k and d >= near[n - 1].d)) continue;
         if (!g.seen(r.e, team)) continue;
         var k = if (n < ent_k) n else n - 1;
         while (k > 0 and near[k - 1].d > d) : (k -= 1) near[k] = near[k - 1];
@@ -840,9 +1256,9 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         const est = g.w.get(e, .stats).?;
         const rel = frameDir(team, epos.p.sub(p));
         o.put(1);
-        o.put(rel.x / b.cfg.view);
-        o.put(rel.y / b.cfg.view);
-        o.put(near[k].d / b.cfg.view);
+        o.put(rel.x / view_r);
+        o.put(rel.y / view_r);
+        o.put(near[k].d / view_r);
         o.bit(eu.team == team);
         o.bit(eu.team == foe);
         o.bit(eu.team >= 2);
@@ -886,7 +1302,225 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
             o.bit(eh.recall > 0);
             o.bit(eh.kind == .ash and eh.kit.ash.phase != .none);
         } else o.pad(o.i + 6 + data.core_hero_count);
-        o.pad(start + ent_f);
+        const m_t = markTimerOn(h, e);
+        const bleed_n: f32 = if (h.kind == .darius) @as(f32, @floatFromInt(kits.darius.bleedStacks(&h.kit.darius, e))) / 5.0 else 0;
+        o.bit(m_t != null or bleed_n > 0);
+        o.put(if (h.kind == .darius) bleed_n else if (m_t) |t_left| std.math.clamp(t_left / 8.0, 0, 1) else 0);
+        o.bit(kits.untargetable(g, e));
+        std.debug.assert(o.i == start + ent_f);
+    }
+    std.debug.assert(o.i == off_terrain);
+    for (ray_brush) |v| o.put(v);
+    for (ray_blink) |v| o.put(v);
+    std.debug.assert(o.i == off_combat);
+    const my_at = g.w.get(me, .attack).?;
+    o.put(std.math.clamp(my_at.cd / @max(st.attackPeriod(), 0.05), 0, 1));
+    o.bit(my_at.cd <= 0.02);
+    var foe_e: Entity = .none;
+    var best_fd: f32 = view_r;
+    for (g.heroes[foe]) |fe| {
+        if (g.absent[foe][g.w.get(fe, .hero).?.slot] or !g.w.get(fe, .unit).?.alive or !g.seen(fe, team)) continue;
+        const fd = g.w.get(fe, .pos).?.p.dist(p);
+        if (fd <= best_fd) {
+            best_fd = fd;
+            foe_e = fe;
+        }
+    }
+    if (foe_e.isNone()) {
+        o.pad(off_combat + 16);
+    } else {
+        const fpos = g.w.get(foe_e, .pos).?;
+        const fh = g.w.get(foe_e, .hero).?;
+        const fst = g.w.get(foe_e, .stats).?;
+        const fface = frameDir(team, Vec2.fromAngle(fpos.face));
+        o.put(fface.x);
+        o.put(fface.y);
+        const aim_dir = if (fh.kind == .fiora and fh.kit.fiora.parry_t > 0)
+            frameDir(team, Vec2.fromAngle(fh.kit.fiora.parry_dir))
+        else if (fh.cast.slot < 4)
+            frameDir(team, fh.cast.at.sub(fpos.p).norm())
+        else
+            Vec2{};
+        o.put(aim_dir.x);
+        o.put(aim_dir.y);
+        o.put(if (fh.kind == .fiora) std.math.clamp(fh.kit.fiora.parry_t / 0.75, 0, 1) else 0);
+        o.put(switch (fh.kind) {
+            .fiora => std.math.clamp(fh.kit.fiora.r_t / 8.0, 0, 1),
+            .darius => std.math.clamp(fh.kit.darius.wrath_t / 5.0, 0, 1),
+            .riven => std.math.clamp(fh.kit.riven.ult_t / 15.0, 0, 1),
+            else => 0,
+        });
+        o.put(switch (fh.kind) {
+            .fiora => std.math.clamp(@as(f32, @floatFromInt(fh.kit.fiora.e_hits)) / 2.0, 0, 1),
+            .darius => blk: {
+                var mb: u8 = 0;
+                for (fh.kit.darius.bleeds) |bl| if (bl.t > 0 and bl.dst.eql(me)) {
+                    mb = @max(mb, bl.stacks);
+                };
+                break :blk @as(f32, @floatFromInt(mb)) / 5.0;
+            },
+            .riven => @as(f32, @floatFromInt(fh.kit.riven.q_stage)) / 3.0,
+            else => 0,
+        });
+        o.put(switch (fh.kind) {
+            .riven => @floatFromInt(@intFromBool(fh.kit.riven.ult_t > 0 and !fh.kit.riven.r2_used)),
+            .darius => @floatFromInt(@intFromBool(fh.kit.darius.w_ready)),
+            .fiora => @floatFromInt(@intFromBool(fh.kit.fiora.zone_t > 0)),
+            else => 0,
+        });
+        var foe_vitals: u4 = 0;
+        if (fh.kind == .fiora) {
+            const gk = fh.kit.fiora;
+            if (gk.r_t > 0 and gk.r_dst.eql(me)) {
+                for (0..4) |si| if ((gk.r_mask & (@as(u8, 1) << @intCast(si))) != 0) {
+                    const rot: u2 = @intCast((si + 2 * @as(usize, team)) % 4);
+                    foe_vitals |= @as(u4, 1) << rot;
+                };
+            } else if (gk.vital_dst.eql(me) and gk.vital_t > 0) {
+                const rot: u2 = @intCast((@as(usize, gk.vital_dir) + 2 * @as(usize, team)) % 4);
+                foe_vitals = @as(u4, 1) << rot;
+            }
+        }
+        o.bit((foe_vitals & 1) != 0);
+        o.bit((foe_vitals & 2) != 0);
+        o.bit((foe_vitals & 4) != 0);
+        o.bit((foe_vitals & 8) != 0);
+        o.put(fst.armor / 200);
+        o.put(fst.mr / 200);
+    }
+    std.debug.assert(o.i == off_combat + 16);
+
+    for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(h.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
+    o.put(st.ap / 300);
+    o.put(st.armor_pen);
+    o.put(st.lethality / 60);
+    o.put(st.magic_pen);
+    o.put(st.haste / 100);
+    o.put(st.omnivamp);
+    o.put((st.range + kits.extraRange(h)) / 600);
+    const my_m = g.w.get(me, .mover).?;
+    const my_vel = frameDir(team, p.sub(pos.prev).mul(1 / types.dt));
+    o.put(std.math.clamp(my_vel.x / 500, -5, 5));
+    o.put(std.math.clamp(my_vel.y / 500, -5, 5));
+    o.bit(my_m.dash_t > 0);
+    o.put(@min(my_m.dash_t, 1));
+    o.put(if (h.cast.slot < 4) @as(f32, @floatFromInt(h.cast.slot + 1)) / 4 else 0);
+    o.put(@min(h.cast.t, 1));
+    o.bit(kits.empoweredAttack(g, me));
+    o.bit(bf.has(.burn));
+    o.bit(bf.has(.grievous));
+    o.bit(bf.has(.stasis));
+    o.bit(kits.untargetable(g, me));
+    o.put(1.0 - kits.damageMult(g, me, .physical));
+    var hard_cc_t: f32 = 0;
+    var max_slow: f32 = 0;
+    for (bf.list) |b_ent| {
+        if (b_ent.kind == .stun or b_ent.kind == .root) hard_cc_t = @max(hard_cc_t, b_ent.time);
+        if (b_ent.kind == .slow) max_slow = @max(max_slow, b_ent.value);
+    }
+    o.put(std.math.clamp(hard_cc_t / 2.0, 0, 1));
+    o.put(std.math.clamp(max_slow, 0, 1));
+    o.bit(h.item.spellblade_t > 0);
+    o.put(std.math.clamp(h.item.spellblade_cd / 1.5, 0, 1));
+    o.put(std.math.clamp(h.item.eclipse_cd / 6.0, 0, 1));
+    o.put(std.math.clamp(h.item.sunder_cd / 6.0, 0, 1));
+    o.bit(h.hasPassive(.steraks_gage) and h.lifeline_cd <= 0);
+    o.put(std.math.clamp(h.item.dd_pool / @max(hp.max, 1), 0, 1));
+    o.put(std.math.clamp(h.item.combat_ramp / 5.0, 0, 1));
+    o.put(std.math.clamp((@as(f32, @floatFromInt(h.item.armor_shred)) / 6.0 + @as(f32, @floatFromInt(h.item.mr_shred)) / 4.0) * 0.5, 0, 1));
+    o.bit(g.arena_radius > 0);
+    o.put(g.arena_radius / 1200);
+    o.put(g.arena_min / 1200);
+    if (g.arena_radius > 0) {
+        const ar_rel = frameDir(team, g.arena_center.sub(p));
+        o.put(std.math.clamp(ar_rel.x / 1200, -5, 5));
+        o.put(std.math.clamp(ar_rel.y / 1200, -5, 5));
+        o.put(std.math.clamp((g.arena_radius - p.dist(g.arena_center)) / 1000, -1, 1));
+        o.put(std.math.clamp((g.arena_delay - g.time) / 5.0, 0, 1));
+    } else {
+        o.put(0);
+        o.put(0);
+        o.put(0);
+        o.put(0);
+    }
+    o.put(g.arena_rate / 100);
+    std.debug.assert(o.i == off_combat + 64);
+
+    writeHeroKit(g, team, p, me, h, foe_e, &o);
+    std.debug.assert(o.i == off_combat + 80);
+
+    if (foe_e.isNone()) {
+        o.pad(off_combat + 120);
+    } else {
+        const fh = g.w.get(foe_e, .hero).?;
+        const fst = g.w.get(foe_e, .stats).?;
+        const fat = g.w.get(foe_e, .attack).?;
+        const fm = g.w.get(foe_e, .mover).?;
+        const fb = g.w.get(foe_e, .buffs).?;
+        o.put(frac(fh.mp, fst.mp));
+        o.put(fst.ad / 300);
+        o.put(fst.ap / 300);
+        o.put(fst.ms / 600);
+        o.put((fst.range + kits.extraRange(fh)) / 600);
+        o.put(fst.attackPeriod());
+        o.put(std.math.clamp(fat.cd / @max(fst.attackPeriod(), 0.05), 0, 1));
+        o.bit(fat.windup > 0);
+        for (0..4) |s_idx| o.bit(fh.cast.slot == s_idx);
+        o.put(@min(fh.cast.t, 1));
+        o.put(std.math.clamp(fh.cast_lock / 2.0, 0, 1));
+        o.bit(fm.dash_t > 0);
+        o.put(@min(fm.dash_t, 1));
+        o.bit(fb.has(.stun));
+        o.bit(fb.has(.root));
+        o.bit(fb.has(.slow));
+        o.bit(fb.has(.ms));
+        o.bit(fb.has(.shield));
+        o.bit(kits.untargetable(g, foe_e));
+        o.put(1.0 - kits.damageMult(g, foe_e, .physical));
+        o.bit(kits.empoweredAttack(g, foe_e));
+        writeHeroKit(g, team, p, foe_e, fh, me, &o);
+    }
+    std.debug.assert(o.i == off_combat + 120);
+
+    const proj_k = 4;
+    var pnear: [proj_k]struct { sc: f32, e: Entity } = undefined;
+    var pn: usize = 0;
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |r| {
+        const pr = r.get(.proj);
+        if (pr.team == team) continue;
+        const pp = r.get(.pos).p;
+        const d = pp.dist(p);
+        if (d > view_r) continue;
+        if (g.fog and !g.inSight(team, pp)) continue;
+        const sc = d - (if (pr.ability != null) @as(f32, 10000.0) else @as(f32, 0.0));
+        if (pn == proj_k and sc >= pnear[pn - 1].sc) continue;
+        var idx = if (pn < proj_k) pn else pn - 1;
+        while (idx > 0 and pnear[idx - 1].sc > sc) : (idx -= 1) pnear[idx] = pnear[idx - 1];
+        pnear[idx] = .{ .sc = sc, .e = r.e };
+        if (pn < proj_k) pn += 1;
+    }
+    for (0..proj_k) |pi| {
+        if (pi >= pn) {
+            o.pad(o.i + 8);
+            continue;
+        }
+        const pe = pnear[pi].e;
+        const pr = g.w.get(pe, .proj).?;
+        const pp = g.w.get(pe, .pos).?.p;
+        const prel = frameDir(team, pp.sub(p));
+        const raw_dir = if (pr.target.isNone()) pr.dir else if (g.w.get(pr.target, .pos)) |tp| tp.p.sub(pp).norm() else pr.dir;
+        const pdir = frameDir(team, raw_dir);
+        const rem_d = if (pr.target.isNone()) pr.left else if (g.w.get(pr.target, .pos)) |tp| tp.p.dist(pp) else 0;
+        const t_left = rem_d / @max(pr.speed, 1.0);
+        o.put(1.0);
+        o.bit(pr.ability != null);
+        o.put(std.math.clamp(prel.x / view_r, -5, 5));
+        o.put(std.math.clamp(prel.y / view_r, -5, 5));
+        o.put(pdir.x);
+        o.put(pdir.y);
+        o.put(std.math.clamp(pr.width / 150.0, 0, 2));
+        o.put(std.math.clamp(t_left / 1.5, 0, 1));
     }
     std.debug.assert(o.i == obs_n);
 
@@ -906,7 +1540,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
 
 pub fn describe(cfg: Config, w: *std.Io.Writer) !void {
     try w.print("{{\"obs\":{d},\"mask\":{d},\"action_dims\":[{d},{d},{d},{d}],\"agents_per_env\":{d},\"num_envs\":{d},", .{ obs_n, mask_n, action_dims[0], action_dims[1], action_dims[2], action_dims[3], Batch.agentsPerEnv(cfg), cfg.num_envs });
-    try w.print("\"blocks\":{{\"self\":[{d},{d}],\"global\":[{d},{d}],\"heroes\":[{d},{d}],\"structures\":[{d},{d}],\"entities\":[{d},{d}]}},", .{ off_self, self_f, off_glob, glob_f, off_hero, hero_f, off_struct, struct_f, off_ent, ent_f });
+    try w.print("\"blocks\":{{\"self\":[{d},{d}],\"global\":[{d},{d}],\"heroes\":[{d},{d}],\"structures\":[{d},{d}],\"entities\":[{d},{d}],\"terrain\":[{d},{d}],\"combat\":[{d},{d}]}},", .{ off_self, self_f, off_glob, glob_f, off_hero, hero_f, off_struct, struct_f, off_ent, ent_f, off_terrain, terrain_f, off_combat, combat_f });
     try w.print("\"frameskip\":{d},\"ent_k\":{d},\"stats\":[", .{ cfg.frameskip, ent_k });
     for (stat_names, 0..) |s, i| try w.print("{s}\"{s}\"", .{ if (i == 0) "" else ",", s });
     try w.writeAll("],\"actions\":[");

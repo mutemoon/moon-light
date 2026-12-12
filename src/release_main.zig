@@ -1,6 +1,8 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const update = @import("update.zig");
+const policy = @import("rl/policy.zig");
+const weights = @import("rl/weights.zig");
 const Ed25519 = std.crypto.sign.Ed25519;
 const Dir = std.Io.Dir;
 
@@ -25,19 +27,14 @@ pub fn main(init: std.process.Init) !void {
         try w.interface.print("{s}\n", .{std.fmt.bytesToHex(pair.public_key.toBytes(), .lower)});
         return w.interface.flush();
     }
+    if (std.mem.eql(u8, cmd, "pack-ai")) return packAi(io, arena, &it);
     if (!std.mem.eql(u8, cmd, "pack")) return error.Usage;
     const root_path = it.next() orelse return error.Usage;
     const platform = it.next() orelse return error.Usage;
     const build = try std.fmt.parseInt(u32, it.next() orelse return error.Usage, 10);
     const key_path = it.next() orelse return error.Usage;
     const out_path = it.next() orelse return error.Usage;
-    var raw_buf: [128]u8 = undefined;
-    const raw = try Dir.cwd().readFile(io, key_path, &raw_buf);
-    const got = std.mem.trim(u8, raw, " \t\r\n");
-    if (got.len != 64) return error.BadKey;
-    var seed: [32]u8 = undefined;
-    _ = try std.fmt.hexToBytes(&seed, got);
-    const pair = try Ed25519.KeyPair.generateDeterministic(seed);
+    const pair = try loadSigningKey(io, key_path);
 
     var root = try Dir.cwd().openDir(io, root_path, .{ .iterate = true });
     defer root.close(io);
@@ -74,4 +71,51 @@ pub fn main(init: std.process.Init) !void {
     try Dir.cwd().writeFile(io, .{ .sub_path = try std.fmt.allocPrint(arena, "{s}.sig", .{base}), .data = &sig });
     try update.verify(list, &sig, pair.public_key.toBytes());
     std.debug.print("{s} build {d}: {d} files\n", .{ platform, build, files.items.len });
+}
+
+fn loadSigningKey(io: std.Io, key_path: []const u8) !Ed25519.KeyPair {
+    var raw_buf: [128]u8 = undefined;
+    const raw = try Dir.cwd().readFile(io, key_path, &raw_buf);
+    const got = std.mem.trim(u8, raw, " \t\r\n");
+    if (got.len != 64) return error.BadKey;
+    var seed: [32]u8 = undefined;
+    _ = try std.fmt.hexToBytes(&seed, got);
+    return try Ed25519.KeyPair.generateDeterministic(seed);
+}
+
+fn writeGzip(arena: std.mem.Allocator, io: std.Io, src_path: []const u8, out_dir: []const u8, sha_hex: []const u8) !void {
+    const gz = try std.fmt.allocPrint(arena, "{s}/f/{s}.gz", .{ out_dir, sha_hex });
+    if (Dir.cwd().access(io, gz, .{})) |_| return else |_| {}
+    const z = try std.process.run(arena, io, .{ .argv = &.{ "gzip", "-9nc", src_path }, .stdout_limit = .unlimited });
+    if (z.term != .exited or z.term.exited != 0) return error.Gzip;
+    try Dir.cwd().writeFile(io, .{ .sub_path = gz, .data = z.stdout });
+}
+
+fn packAi(io: std.Io, arena: std.mem.Allocator, it: anytype) !void {
+    const in_path = it.next() orelse return error.Usage;
+    const key_path = it.next() orelse return error.Usage;
+    const out_path = it.next() orelse return error.Usage;
+    const pair = try loadSigningKey(io, key_path);
+    const bytes = try Dir.cwd().readFileAlloc(io, in_path, arena, .limited(weights.max_weight_bytes));
+    const hdr = try policy.parseHeader(bytes);
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(bytes, &digest, .{});
+    const sha_hex = std.fmt.bytesToHex(digest, .lower);
+    try Dir.cwd().createDirPath(io, try std.fmt.allocPrint(arena, "{s}/f", .{out_path}));
+    try writeGzip(arena, io, in_path, out_path, &sha_hex);
+    const list = try std.json.Stringify.valueAlloc(arena, weights.Manifest{
+        .channel = weights.channel_name,
+        .version = hdr.version,
+        .format = policy.format_version,
+        .obs_n = hdr.obs_n,
+        .tag = hdr.tagSlice(),
+        .size = bytes.len,
+        .sha256 = &sha_hex,
+    }, .{});
+    const base = try std.fmt.allocPrint(arena, "{s}/{s}.json", .{ out_path, weights.channel_name });
+    try Dir.cwd().writeFile(io, .{ .sub_path = base, .data = list });
+    const sig = (try pair.sign(list, null)).toBytes();
+    try Dir.cwd().writeFile(io, .{ .sub_path = try std.fmt.allocPrint(arena, "{s}.sig", .{base}), .data = &sig });
+    try update.verify(list, &sig, pair.public_key.toBytes());
+    std.debug.print("ai-duel v{d} ({s}): {d} bytes, sha256={s}\n", .{ hdr.version, hdr.tagSlice(), bytes.len, &sha_hex });
 }

@@ -79,6 +79,7 @@ pub const Game = struct {
     sandbox: bool = false,
     no_tower_attack: bool = false,
     arena_radius: f32 = 0, arena_min: f32 = 0, arena_rate: f32 = 0, arena_delay: f32 = 0,
+    arena_center: Vec2 = .{ .x = map.wf * 0.5, .y = map.hf * 0.5 },
     camps: [jungle.count]jungle.Camp = @splat(.{}),
     wards: wards.Pool = .{},
     fields: field.Pool = .{},

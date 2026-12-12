@@ -37,13 +37,21 @@ pub fn build(b: *std.Build) void {
         .strip = if (stripped) true else null,
     });
     mod.addImport("c", c.createModule());
+    const control_opt = b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/light";
+    const update_url_opt = b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "";
+    const update_key_opt = b.option([]const u8, "update-key", "Release public key, hex") orelse "";
+    const ai_url_opt = b.option([]const u8, "ai-url", "URL base for signed AI weight updates") orelse (if (update_url_opt.len > 0) update_url_opt else if (control_opt.len > 0) b.fmt("{s}/update", .{control_opt}) else "");
+    const ai_key_opt = b.option([]const u8, "ai-key", "Ed25519 public key hex for AI weights") orelse update_key_opt;
     const config = b.addOptions();
-    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/light");
-    config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
-    config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
+    config.addOption([]const u8, "control", control_opt);
+    config.addOption([]const u8, "update_url", update_url_opt);
+    config.addOption([]const u8, "update_key", update_key_opt);
+    config.addOption([]const u8, "ai_url", ai_url_opt);
+    config.addOption([]const u8, "ai_key", ai_key_opt);
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
     config.addOption(bool, "forge", forged);
     mod.addOptions("config", config);
+    mod.addAnonymousImport("release.pub", .{ .root_source_file = b.path("deploy/release.pub") });
     if (windows) {
         for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
     } else if (!ios) {
@@ -529,7 +537,7 @@ pub fn build(b: *std.Build) void {
     const release = b.addExecutable(.{ .name = "moba-release", .root_module = b.createModule(.{ .root_source_file = b.path("src/release_main.zig"), .target = host, .optimize = .safe }) });
     const run_release = b.addRunArtifact(release);
     run_release.addPassthruArgs();
-    b.step("release", "Signing key and update packages: -- keygen|pack").dependOn(&run_release.step);
+    b.step("release", "Signing key and update packages: -- keygen|pack|pack-ai").dependOn(&run_release.step);
 
     const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe, .strip = if (stripped) true else null });
     gamed_mod.addImport("math", math_tgt_safe);

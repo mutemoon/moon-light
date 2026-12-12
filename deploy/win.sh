@@ -9,6 +9,10 @@ mkdir -p "$out"
 cp zig-out/win/bin/moba.exe zig-out/win/sounds.bin "$out/"
 mkdir -p "$out/assets"
 cp -R assets/vfx "$out/assets/vfx"
+if [ -f zig-out/ai/duel.moonai ]; then
+  mkdir -p "$out/ai"
+  cp zig-out/ai/duel.moonai "$out/ai/duel.moonai"
+fi
 # A byte-order mark, so that Notepad reads it as UTF-8.
 printf '\357\273\277' > "$out/readme.txt"
 cat deploy/win-readme.txt >> "$out/readme.txt"

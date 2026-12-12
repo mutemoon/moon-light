@@ -80,7 +80,7 @@ fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: 
 
 pub fn clampArena(g: *const Game, p: Vec2) Vec2 {
     if (g.arena_radius <= 0) return p;
-    const c = Vec2.init(map.wf * 0.5, map.hf * 0.5);
+    const c = g.arena_center;
     const d = p.sub(c);
     const l = d.len();
     if (l <= g.arena_radius) return p;

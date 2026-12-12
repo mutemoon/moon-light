@@ -10,8 +10,9 @@ const join = @import("net/join.zig");
 const load = @import("net/load.zig");
 const wire = @import("net/wire.zig");
 const rep = @import("net/rep.zig");
+const rl_weights = @import("rl/weights.zig");
 
-const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...] | load [key=value ...] | join INVITE [seconds]\n";
+const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | update ROOT URL KEY BUILD PLAT | ai-update CACHE URL KEY [OBS_N] | soak [key=value ...] | load [key=value ...] | join INVITE [seconds]\n";
 
 pub fn main(init: std.process.Init) !void {
     var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
@@ -47,6 +48,28 @@ pub fn main(init: std.process.Init) !void {
         u.once();
         const state = u.state.load(.acquire);
         try report(init.io, .{ .ok = state != .failed, .state = state, .problem = u.problem.load(.acquire), .fetched = u.done.load(.acquire) });
+        return;
+    }
+    if (eq(u8, cmd, "ai-update")) {
+        var key: [32]u8 = undefined;
+        const cache_dir = it.next() orelse return error.MissingArgument;
+        const url = it.next() orelse return error.MissingArgument;
+        _ = try std.fmt.hexToBytes(&key, it.next() orelse return error.MissingArgument);
+        const obs_n = if (it.next()) |s| try std.fmt.parseInt(u32, s, 10) else 1808;
+        const st = try rl_weights.Store.init(init.gpa, init.io, .{ .cache_dir = cache_dir, .url = url, .key = key, .expected_obs_n = obs_n });
+        defer st.finish();
+        st.loadLocal();
+        st.once();
+        const sn = st.snapshot();
+        try report(init.io, .{
+            .ok = sn.state != .failed,
+            .state = sn.state,
+            .active_version = sn.active_version,
+            .latest_version = sn.latest_version,
+            .source = sn.source,
+            .tag = sn.tagSlice(),
+            .fetched = st.last_fetched.load(.acquire),
+        });
         return;
     }
     if (eq(u8, cmd, "join")) {

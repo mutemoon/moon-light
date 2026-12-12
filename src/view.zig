@@ -360,7 +360,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             b.light(.init(mp.x, y + 1.4, -mp.y), style.k(style.ember, 0.9 + 0.25 * breath(time, mp)), 5.0);
         }
     }
-    if (g.arena_radius > 0) b.ring(Vec2.init(map.wf * 0.5, map.hf * 0.5).mul(to_m), g.arena_radius * to_m, 0.25, style.gold, 0.75);
+    if (g.arena_radius > 0) b.ring(g.arena_center.mul(to_m), g.arena_radius * to_m, 0.25, style.gold, 0.75);
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
         const u = row.get(.unit);

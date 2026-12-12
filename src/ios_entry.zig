@@ -6,6 +6,7 @@ const plat_mod = @import("platform.zig");
 const touch_mod = @import("touch.zig");
 const online = @import("online.zig");
 const net_play = @import("net_play.zig");
+const ai_weights = @import("rl/weights.zig");
 const profile_mod = @import("gfx/profile.zig");
 const swapchain = @import("gfx/swapchain.zig");
 
@@ -44,6 +45,16 @@ export fn moon_init(
     app.ident = net_play.identity(io, h.cache_dir) catch 1;
     if (config.control.len > 0) {
         app.online = online.Online.start(gpa, io, config.control, h.cache_dir) catch null;
+    }
+    {
+        const ai_cache = ai_weights.cacheFolder(gpa, null, h.cache_dir);
+        defer if (ai_cache) |p| gpa.free(p);
+        app.ai_weights = ai_weights.Store.start(gpa, io, .{
+            .url = config.ai_url,
+            .key = ai_weights.resolveKey(config.ai_key, @embedFile("release.pub")),
+            .cache_dir = ai_cache,
+            .bundle_dir = h.bundle_dir,
+        }) catch null;
     }
     h.app = app;
     return h;

@@ -104,6 +104,15 @@ class MoonEnv:
         arena_min: float = 0.0,
         arena_rate: float = 0.0,
         arena_delay: float = 0.0,
+        start_level_max: int = 0,
+        arena_rand_center: bool = False,
+        rand_cd_prob: float = 0.0,
+        rand_cd_max: float = 0.0,
+        rand_disable_prob: float = 0.0,
+        rand_blink_prob: float = 0.0,
+        hero_pool_mask: int = 0,
+        hero_pair_offset: int = 0,
+        hero_pool_shuffle: bool = True,
     ):
         """`record`: write the first `record` matches of every row as replays into `record_dir` (one
         `r<row>-e<episode>-<win|loss|draw>.moonrep` each); watch them with `zig build run -- --replay <file or dir>`."""
@@ -139,6 +148,15 @@ class MoonEnv:
             "arena_min": float(arena_min),
             "arena_rate": float(arena_rate),
             "arena_delay": float(arena_delay),
+            "start_level_max": int(start_level_max),
+            "arena_rand_center": bool(arena_rand_center),
+            "rand_cd_prob": float(rand_cd_prob),
+            "rand_cd_max": float(rand_cd_max),
+            "rand_disable_prob": float(rand_disable_prob),
+            "rand_blink_prob": float(rand_blink_prob),
+            "hero_pool_mask": int(hero_pool_mask),
+            "hero_pair_offset": int(hero_pair_offset),
+            "hero_pool_shuffle": bool(hero_pool_shuffle),
         }
         cfg = json.dumps(self.config).encode()
         out = ctypes.create_string_buffer(1 << 14)

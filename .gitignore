@@ -22,3 +22,4 @@ replays/
 python/runs/**/replays/
 python/replays-latest/
 python/runs/**/replays-live/
+assets/ai/*.moonai
